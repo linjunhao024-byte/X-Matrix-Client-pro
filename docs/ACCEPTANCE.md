@@ -2602,3 +2602,59 @@ DOTNET_ROOT=D:\CODE.config\dotnet D:\CODE.config\dotnet\dotnet.exe \
 ### 一句实话
 
 19 条逐个打过，12 条 200、7 条是我自己给的空体/错 id/错字段名（产品全部正确），另补测 2 条把 `profile_merge_set` 的正确形状跑成 200。真机**没验**：`service_install`/`service_uninstall`（会装/卸 SCM，本机与云电脑都不许）、`kernel_install`（下 16 MB，cloudpc 到 GitHub 5 kB/s）、`webdav_upload`/`webdav_restore`（要真实 WebDAV 服务器）、以及 11 条 `NOT_ROUTED` 的壳行为（它们本来就不在 core 里）。这些都在 `P1-REPORT.md` §5 与本节判据里如实登记，没有一条是「跑通了所以没说」。
+
+## §71 P2 切片 1：Avalonia 的壳、首页与节点页
+
+> 2026-11-29。P1 把 91 条 HTTP 路由交出去之后，壳终于可以只做「画界面」。
+> 这一片要证的不是「能跑」，而是**看起来像个桌面程序**：自绘标题栏、自绘侧栏、卡片与分区、深色模式，而不是 Fluent 默认控件堆在一起。
+
+### 验法
+
+1. `dotnet build desktop/XMatrix.Desktop -c Release`（全路径 `D:\CODE.config\dotnet\dotnet.exe`，`DOTNET_ROOT` 同目录）。
+2. `dotnet publish … -r win-x64 --self-contained true -o /d/tmp/p2pub`。
+3. `D:/tmp/shots/p2-accept.sh <label>`：把 219 个文件的发布目录 + `x-matrix.exe` + 两节点种子推到 `C:\p2`，在交互会话里起 core 与壳，驱动（`D:/tmp/shots/p2-e2e.ps1`）依次：读 `/health` → 截首页 → 点「节点」→ 截节点页 → 点「深色模式」→ 截深色 → 点节点卡上的「启动」→ 等 `xray.exe` 与 `ProxyEnable=1` → 回首页点「停止内核」→ 等 `ProxyEnable=0` → `/shutdown`。
+4. 截图三张（`shot-home.png` / `shot-nodes.png` / `shot-dark.png`）人工看：是不是 Fluent 默认样、有没有被裁。
+
+### 判据（实测）
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | 构建干净 | `已成功生成。 0 个警告 0 个错误` |
+| 2 | 能出包 | `dotnet publish` → `/d/tmp/p2pub` **219 个文件** |
+| 3 | 窗口完整落在屏幕内 | `window rect: 3,0 849x755`（云电脑屏 844x795，随后一次是 `837x720`） |
+| 4 | 首页读到真状态 | UIA 文本含 `core 已连接`、`当前节点`、`已停止`、`未运行`、`内核 未运行`、`系统代理 关`、`代理模式 规则`、`127.0.0.1:3551 · pid 2016` |
+| 5 | 节点页读到真节点 | `2 个节点`、`Xray`/`sing-box`、`刷新`/`全部测速`、`The-One-Line-in-US 8.134.34.136:10101 VLESS 未测速 测速 启动`、`香港-HK-02 203.0.113.7:8443` |
+| 6 | 深色模式真的换了主题 | 点后按钮自述变成「浅色模式」，截图整体转深（`shot-dark.png`），文字对比度保持 |
+| 7 | 窗内点「启动」能起内核并接管系统代理 | `started: True after 0s`、`kernels: xray#4024`、`ProxyEnable=1 ProxyServer=127.0.0.1:7890`、页头变 `2 个节点 · 正在运行 Xray · The-One-Line-in-US` |
+| 8 | 窗内点「停止内核」能释放 | `stopped: True after 0s`、`ProxyEnable=0 ProxyServer=` |
+| 9 | 收尾不留东西 | `/shutdown` → `endpoint gone: True`；`ProxyEnable=0x0`；无 `xmp2` 任务；无 `XMatrix.Desktop.exe` / `xray.exe` 残留 |
+| 10 | 壳不链接 Rust 工程 | `grep -rn "src-tauri" desktop/XMatrix.Desktop/*.csproj` 无输出 |
+| 11 | 没有假开关 | 9 个未迁的页统一显示「P2 之后接入」，没有可点但无效的按钮 |
+
+### 这一片里我当场改掉的四个缺陷
+
+验收第一轮（`s1`）截图暴露的不是「没做完」，而是四个真实的布局/可访问性问题：
+
+1. **窗口最小宽度 960 DIP 挡住了小屏**：云电脑是 844×795、150% 缩放，逻辑工作区只有 ~560 DIP。`FitsScreen()` 会把 `MinWidth` 压到工作区内，但 XAML 里写死的 `MinWidth="960"` 让内容仍按 960 排版，右侧被裁。改成 `Width=1100 Height=720 MinWidth=620 MinHeight=480`——设计面仍是 1100，但允许缩到 620。
+2. **首页两张大卡与四张统计卡是硬一行**：`Grid ColumnDefinitions="*,300"` 和 `*,*,*,*` 在 300 DIP 宽的内容区必然溢出。两张卡改成 `WrapPanel`，统计卡改成定宽 184 的 `WrapPanel`，窄屏自动换行。
+3. **节点页工具栏溢出，且搜索框诡异地靠右**：先是 `WrapPanel` 把分段控件挤在第一行尾部被切；改成两行后又发现 `HorizontalAlignment="Stretch"` + `MaxWidth` 的 `TextBox` 在列里被**居中**，于是它半个身子跑到屏幕外。最终定稿：第一行「定宽 190 的搜索框（左对齐）+ 计数」，第二行「分段 + 刷新 + 全部测速」用 `WrapPanel`。
+4. **UIA 把节点卡片读成 `XMatrix.Desktop.Models.NodeItem`**：Avalonia 没有 `AutomationProperties.Name` 时用 `ToString()` 当名字。给 `NodeItem` 加 `public override string ToString() => Name;`，读屏与自动化拿到的是节点名。
+
+### 设计理由
+
+- **设计 token 只从 `src/styles/tokens.css` 抄**，不新造颜色：浅/深两套 `ResourceDictionary`，控件样式一律 `DynamicResource`，换主题时不需要重建控件。Vue 那边改配色，Avalonia 这边照抄同一个值即可。
+- **标题栏与侧栏自绘**：`ExtendClientAreaToDecorationsHint` + `NoChrome` 去掉系统标题栏，自己画 40px 条与 208px 侧栏。这是「像桌面程序」与「像网页套壳」的分界线——系统标题栏在，用户第一眼就知道是原生程序。
+- **页面用 `ContentControl` + 缓存**：切页不销毁重建，滚动位置和筛选条件留在原处；页与页之间不走导航栈（桌面程序的侧栏不是浏览器历史）。
+- **不许有假开关**：没有后端能力的页面就写「P2 之后接入」。宁可少一个按钮，也不要一个点了没反应的按钮。
+
+### 坑
+
+1. **`ContentControl` 默认 `HorizontalContentAlignment` 不是 `Stretch`**：页面按内容宽撑开、右侧被裁。必须在宿主上写 `HorizontalContentAlignment="Stretch"`。
+2. **`WrapPanel` 不是万能**：它只在「整块放不下」时换行，块本身超出可用宽度时照样被裁。工具栏那种「一块里还有三个控件」的布局，要先用「行」把必然同行的东西分组。
+3. **`Stretch` + `MaxWidth` 的组合会居中**：元素在列里居中而不是靠左，窄屏上就跑到屏幕外。定宽元素一律显式 `HorizontalAlignment="Left"`（或用定宽 + 不设 Stretch）。
+4. **Avalonia 没有 `backdrop-filter`**：玻璃卡片只能做半透明 `SurfaceGlass`，**没有真正模糊背后内容**。`--bg-glow` 的三层 `radial-gradient` + `color-mix` 也用单层线性渐变近似。这两条都写进了 `desktop/README.md`，不假装做到了。
+5. **XAML 改动后先 build 再 publish**：我删旧工具栏时把 `</StackPanel>` 之后的一小段留下了，`AVLN1001` 只报在 `GenerateAvaloniaResourcesTask`，看不出是哪个标签；靠肉眼对 `sed -n '1,45p'` 才定位到重复尾巴。
+
+### 一句实话
+
+窗内启停这条最关键的链路是真机点出来的（`xray#4024` + `ProxyEnable=1` → 停止后 `0`）。**没验**：9 个占位页（本来就没做）、托盘/单实例/提权（P2 后续切片）、深色模式**重启后是否保持**（当前只改 `RequestedThemeVariant`，没写进 store，重启回浅色——这是已知缺口，不是 bug）、125%/200% 缩放下字重与间距的微调、9 个占位页之外的英/繁两套文案。

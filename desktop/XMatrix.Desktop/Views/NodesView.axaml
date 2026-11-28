@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:XMatrix.Desktop.Models"
+             x:Class="XMatrix.Desktop.Views.NodesView">
+
+  <Grid RowDefinitions="Auto,*">
+
+    <!-- Two explicit rows: search + count, then the segment and the buttons.
+         The search box is a fixed 190 DIP and left-aligned on purpose: a
+         stretched box with MaxWidth gets centred in its column, which pushed it
+         off the right edge on a 560-DIP-wide screen. -->
+    <StackPanel Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBox x:Name="SearchBox" Classes="input" Width="190"
+                 Watermark="搜索节点 / 地址 / 协议" />
+        <TextBlock x:Name="SummaryText" Classes="muted" VerticalAlignment="Center" />
+      </StackPanel>
+      <WrapPanel Orientation="Horizontal">
+        <Border Classes="seg" VerticalAlignment="Center" Margin="0,0,8,8">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button x:Name="SegXray" Classes="active" Content="Xray" Tag="xray" Click="OnEngineKind" />
+            <Button x:Name="SegSingBox" Content="sing-box" Tag="sing-box" Click="OnEngineKind" />
+          </StackPanel>
+        </Border>
+        <Button Classes="btn" Content="刷新" Margin="0,0,8,8" Click="OnRefresh" />
+        <Button Classes="btn" Content="全部测速" Margin="0,0,0,8" Click="OnTestAll" />
+      </WrapPanel>
+    </StackPanel>
+
+    <Grid Grid.Row="1" Margin="0,14,0,0">
+      <ListBox x:Name="NodeList" Classes="transparent"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               SelectionMode="Single" SelectionChanged="OnSelectionChanged">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="models:NodeItem">
+            <Border Classes="nodecard" Width="308" Padding="16" Margin="0,0,12,12">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="3">
+                    <TextBlock Text="{Binding Name}" Classes="card-title"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Address}" Classes="mono"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                              VerticalAlignment="Top">
+                    <Border Classes="badge accent">
+                      <TextBlock Text="{Binding ProtocolLabel}" />
+                    </Border>
+                    <Border Classes="badge success" IsVisible="{Binding RunningBadgeVisible}">
+                      <TextBlock Text="运行中" />
+                    </Border>
+                  </StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Classes="badge latency"
+                          Classes.good="{Binding IsLatencyGood}"
+                          Classes.mid="{Binding IsLatencyMid}"
+                          Classes.bad="{Binding IsLatencyBad}"
+                          ToolTip.Tip="{Binding LatencyDetail}">
+                    <TextBlock Text="{Binding LatencyText}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                              HorizontalAlignment="Right">
+                    <Button Classes="btn sm" Content="测速" Click="OnTestOne" />
+                    <Button Classes="primary sm" Content="启动" Click="OnStartOne"
+                            IsEnabled="{Binding CanStart}" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
+        <TextBlock Text="没有节点" FontSize="15" FontWeight="SemiBold"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="core 的 /nodes 返回了空列表。先在 store.json 里放节点，再点刷新。"
+                   Classes="muted" TextWrapping="Wrap" MaxWidth="360" TextAlignment="Center" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

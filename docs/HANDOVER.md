@@ -635,3 +635,16 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - 验收文档：`docs/ACCEPTANCE.md` §70。
 
 **计数**：IPC 98、Rust **647**、vitest 136、i18n 873。P1 收官，下一阶段 P2（11 个视图迁到 Avalonia）。
+
+## §0.27 P2 切片 1：Avalonia 的壳、首页与节点页（2026-11-29）
+
+- 新增 `desktop/XMatrix.Desktop/Resources/Theme.axaml`（浅/深两套 token，值逐项取自 `src/styles/tokens.css`）、`Resources/Controls.axaml`（btn/primary/danger/ghost/sm、nav、titlebar、input、card/panel/nodecard、badge、seg、滚动条、空态，全部 `DynamicResource`）、`Views/{HomeView,NodesView,PlaceholderView}.axaml(.cs)`。
+- `MainWindow.axaml(.cs)`：自绘 40px 标题栏（拖动/双击最大化/最小化/关闭）+ 208px 侧栏（总览/配置/运行/系统 四组 11 入口）+ `ContentControl` 页面缓存；`FitsScreen/SettlePlacement/WorkArea/Log` 原样保留。窗口设计面改 `1100×720`、`MinWidth=620`。
+- 9 个未迁页统一 `PlaceholderView`「P2 之后接入」，无假开关。
+- 云电脑实测（`D:/tmp/shots/p2-accept.sh` + `p2-e2e.ps1`）：窗口 837×720 完整在屏内；`core 已连接` / 两行节点 / 深色模式生效；窗内点「启动」→ `xray#4024` + `ProxyEnable=1 ProxyServer=127.0.0.1:7890`、页头 `2 个节点 · 正在运行 Xray · The-One-Line-in-US`；点「停止内核」→ `ProxyEnable=0`；`/shutdown` 后端点消失、无残留。
+- 当场修掉四个缺陷：窗口 `MinWidth=960` 在 150% 缩放的 844×795 屏上仍按 960 排版导致右侧被裁（改 620）；首页两卡与四张统计卡硬一行（改 `WrapPanel`）；节点页工具栏溢出 + `Stretch`+`MaxWidth` 的搜索框被居中跑到屏外（改两行、定宽 190 左对齐）；`NodeItem` 没重写 `ToString()` 让 UIA 读出 CLR 类型名（已重写为节点名）。
+- 无 Avalonia 等价物的 token（README 已写）：`--bg-glow` 三层 radial+color-mix → 单层线性渐变近似；`backdrop-filter` 无真模糊，只做半透明；`--shadow-*` 用 `BoxShadows` 近似；过渡动画未实现。
+- 已知缺口：深色模式不持久化（只改 `RequestedThemeVariant`，重启回浅色）；托盘/单实例/提权未做。
+- 验收文档：`docs/ACCEPTANCE.md` §71。
+
+**计数**：IPC 98、Rust 647、vitest 136、i18n 873（本片只动桌面工程，均未变）。

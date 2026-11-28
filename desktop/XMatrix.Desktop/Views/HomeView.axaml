@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="XMatrix.Desktop.Views.HomeView">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="16" Margin="0,0,4,8">
+
+      <!-- Current node + quick start/stop. A WrapPanel so a narrow window
+           pushes the quick-start card onto its own line instead of clipping it. -->
+      <WrapPanel Orientation="Horizontal">
+        <Border Classes="card" Padding="22" MinWidth="300" Margin="0,0,16,0">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="当前节点" Classes="label" VerticalAlignment="Center" />
+                <Border x:Name="HomeRunBadge" Classes="badge">
+                  <TextBlock x:Name="HomeRunBadgeText" Text="未运行" />
+                </Border>
+              </StackPanel>
+              <TextBlock x:Name="HomeNodeName" Text="未连接" FontSize="24" FontWeight="Bold"
+                         Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="HomeNodeMeta" Text="—" Classes="mono" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource BorderSubtle}" />
+
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+              <StackPanel Spacing="3">
+                <TextBlock Text="内核" Classes="label" />
+                <TextBlock x:Name="HomeEngine" Text="—" Classes="card-title" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="3">
+                <TextBlock Text="系统代理" Classes="label" />
+                <TextBlock x:Name="HomeProxy" Text="—" Classes="card-title" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="3">
+                <TextBlock Text="代理模式" Classes="label" />
+                <TextBlock x:Name="HomeMode" Text="—" Classes="card-title" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" Width="300" VerticalAlignment="Top">
+          <StackPanel Spacing="12">
+            <TextBlock Text="快速启停" Classes="card-title" />
+            <TextBlock Text="启动使用节点页选中的节点；停止会释放系统代理。"
+                       Classes="muted" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="HomeStartButton" Classes="primary" Content="启动内核" Click="OnStart" />
+              <Button x:Name="HomeStopButton" Classes="danger" Content="停止内核" Click="OnStop" />
+            </StackPanel>
+            <TextBlock x:Name="HomeHint" Text="等待 core…" Classes="muted" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </WrapPanel>
+
+      <!-- Four state cards, the P2 slice of Vue's stat grid. -->
+      <WrapPanel Orientation="Horizontal">
+        <Border Classes="card" Padding="16" Width="184" Margin="0,0,12,0">
+          <StackPanel Spacing="6">
+            <TextBlock Text="内核状态" Classes="label" />
+            <TextBlock x:Name="HomeEngineState" Text="未连接" Classes="stat-value" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Padding="16" Width="184" Margin="0,0,12,0">
+          <StackPanel Spacing="6">
+            <TextBlock Text="系统代理" Classes="label" />
+            <TextBlock x:Name="HomeProxyState" Text="—" Classes="stat-value" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Padding="16" Width="184" Margin="0,0,12,0">
+          <StackPanel Spacing="6">
+            <TextBlock Text="代理模式" Classes="label" />
+            <TextBlock x:Name="HomeModeState" Text="—" Classes="stat-value" />
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Padding="16" Width="184" Margin="0,0,12,0">
+          <StackPanel Spacing="6">
+            <TextBlock Text="节点" Classes="label" />
+            <TextBlock x:Name="HomeNodeCount" Text="—" Classes="stat-value" />
+          </StackPanel>
+        </Border>
+      </WrapPanel>
+
+      <!-- The loopback channel, said plainly. -->
+      <Border Classes="panel" Padding="20">
+        <StackPanel Spacing="14">
+          <TextBlock Text="通道" Classes="card-title" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="20">
+            <StackPanel Spacing="3">
+              <TextBlock Text="core 端点文件" Classes="label" />
+              <TextBlock x:Name="HomeEndpoint" Text="—" Classes="mono" FontSize="11"
+                         TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="3">
+              <TextBlock Text="连接方式" Classes="label" />
+              <TextBlock Text="loopback HTTP + X-Core-Token，core 以独立进程运行（P0 通道）。"
+                         Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

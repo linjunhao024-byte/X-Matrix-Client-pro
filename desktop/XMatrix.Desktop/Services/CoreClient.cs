@@ -51,6 +51,9 @@ public sealed class CoreException(string code, string message) : Exception(messa
     public string Code { get; } = code;
 }
 
+/// <summary>One row of `POST /node/test_nodes_latency`.</summary>
+public sealed record NodeLatency(string Id, int? Ms, string? Error);
+
 /// <summary>
 /// The five routes from the P0 task, typed for the window. One instance per
 /// core endpoint; disposing it releases the loopback connection pool.
@@ -118,6 +121,92 @@ public sealed class CoreClient : IDisposable
             new ByteArrayContent([]),
             cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Read the saved proxy mode only. The settings page is P2-later, so this
+    /// asks for the document and picks one field; nothing here writes settings.
+    /// </summary>
+    public async Task<string?> GetSettingsModeAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "settings/get_settings",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+        if (root.TryGetProperty("mode", out var mode) && mode.ValueKind == JsonValueKind.String)
+        {
+            return mode.GetString();
+        }
+        // Older cores may wrap the document; accept that shape too.
+        if (root.TryGetProperty("settings", out var settings)
+            && settings.ValueKind == JsonValueKind.Object
+            && settings.TryGetProperty("mode", out var nested)
+            && nested.ValueKind == JsonValueKind.String)
+        {
+            return nested.GetString();
+        }
+        return null;
+    }
+
+    /// <summary>TCP-handshake latency for one node; the core returns a bare u32.</summary>
+    public async Task<int?> TestNodeLatencyAsync(string nodeId, CancellationToken cancellationToken = default)
+    {
+        var payload = JsonSerializer.Serialize(new { id = nodeId });
+        using var body = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var response = await _http.PostAsync("node/test_node_latency", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var text = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim().Trim('"');
+        return int.TryParse(text, out var ms) ? ms : null;
+    }
+
+    /// <summary>One row per id, each with either a number or the core's error.</summary>
+    public async Task<List<NodeLatency>> TestNodesLatencyAsync(
+        IReadOnlyList<string> ids,
+        CancellationToken cancellationToken = default)
+    {
+        var payload = JsonSerializer.Serialize(new { ids });
+        using var body = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var response = await _http.PostAsync("node/test_nodes_latency", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var text = await response.Content.ReadAsStringAsync(cancellationToken);
+        var rows = new List<NodeLatency>();
+        using var document = JsonDocument.Parse(text);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+        {
+            return rows;
+        }
+        foreach (var row in document.RootElement.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+            string id = row.TryGetProperty("id", out var idValue) && idValue.ValueKind == JsonValueKind.String
+                ? idValue.GetString() ?? string.Empty
+                : string.Empty;
+            int? ms = row.TryGetProperty("ms", out var msValue)
+                      && msValue.ValueKind == JsonValueKind.Number
+                      && msValue.TryGetInt32(out var parsed)
+                ? parsed
+                : null;
+            string? error = row.TryGetProperty("error", out var errorValue)
+                            && errorValue.ValueKind == JsonValueKind.String
+                ? errorValue.GetString()
+                : null;
+            if (id.Length > 0)
+            {
+                rows.Add(new NodeLatency(id, ms, error));
+            }
+        }
+        return rows;
     }
 
     public async Task ShutdownAsync(CancellationToken cancellationToken = default)

@@ -2,34 +2,57 @@ using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using XMatrix.Desktop.Models;
 using XMatrix.Desktop.Services;
+using XMatrix.Desktop.Views;
 
 namespace XMatrix.Desktop;
 
 public partial class MainWindow : Window
 {
     private readonly ObservableCollection<NodeItem> _nodes = [];
+    private readonly Dictionary<string, Control> _pages = [];
+    private Button[] _navButtons = [];
+    private HomeView _homeView = null!;
+    private NodesView _nodesView = null!;
     private CoreClient? _client;
     private CoreStatus? _status;
+    private string? _mode;
     private bool _busy;
+    private bool _probing;
+    private bool _dark;
 
-    // The status palette, same source as tokens.css.
-    private static readonly IBrush Accent = new SolidColorBrush(Color.Parse("#5B5BD6"));
-    private static readonly IBrush AccentSoft = new SolidColorBrush(Color.Parse("#E9E9FB"));
-    private static readonly IBrush Danger = new SolidColorBrush(Color.Parse("#B91C1C"));
-    private static readonly IBrush DangerSoft = new SolidColorBrush(Color.Parse("#FBEBEB"));
-    private static readonly IBrush Success = new SolidColorBrush(Color.Parse("#15803D"));
-    private static readonly IBrush Tertiary = new SolidColorBrush(Color.Parse("#6B7280"));
+    /// <summary>
+    /// The nine pages P2 slice 2+ will build. Title/subtitle are copied from the
+    /// Vue router's zh strings; the note says what lands there and nothing here
+    /// pretends to be a working control.
+    /// </summary>
+    private static readonly Dictionary<string, (string Title, string Subtitle, string Note)> Placeholders = new()
+    {
+        ["routing"] = ("路由", "分流规则", "规则编辑要等 P2 之后接入。"),
+        ["groups"] = ("策略组", "把几个节点打包成一个出口", "策略组编辑要等 P2 之后接入。"),
+        ["profiles"] = ("配置", "一套节点与规则叫一个配置", "配置切换要等 P2 之后接入。"),
+        ["ruleSets"] = ("规则集", "远程域名与 IP 列表", "规则集管理要等 P2 之后接入。"),
+        ["subscriptions"] = ("订阅", "机场链接与自动更新", "订阅拉取要等 P2 之后接入。"),
+        ["connections"] = ("连接", "实时连接与流量", "连接列表要等 P2 之后接入。"),
+        ["logs"] = ("日志", "内核自己写下的每一行", "日志流要等 P2 之后接入。"),
+        ["settings"] = ("设置", "端口、模式与系统集成", "设置编辑要等 P2 之后接入；这里现在只读地显示 core 端点。"),
+        ["about"] = ("关于", "版本、目录与许可", "版本信息要等 P2 之后接入。"),
+    };
 
     public MainWindow()
     {
         InitializeComponent();
-        NodeList.ItemsSource = _nodes;
+        BuildPages();
+        ApplyTheme(dark: false);
         ShowPage("home");
+
         Opened += async (_, _) =>
         {
             // A throw in a size fix must not swallow the first refresh: on the
@@ -85,12 +108,41 @@ public partial class MainWindow : Window
         };
     }
 
+    private void BuildPages()
+    {
+        _homeView = new HomeView();
+        _homeView.StartRequested += async (_, _) => await StartSelectedAsync();
+        _homeView.StopRequested += async (_, _) => await StopEngineAsync();
+
+        _nodesView = new NodesView();
+        _nodesView.RefreshRequested += async (_, _) => await RefreshAsync();
+        _nodesView.TestAllRequested += async (_, _) => await ProbeAllAsync();
+        _nodesView.StartRequested += async (_, node) => await StartNodeAsync(node);
+        _nodesView.LatencyRequested += async (_, node) => await ProbeNodeAsync(node);
+
+        _pages["home"] = _homeView;
+        _pages["nodes"] = _nodesView;
+
+        foreach (var (page, meta) in Placeholders)
+        {
+            var placeholder = new PlaceholderView();
+            placeholder.SetNote(meta.Note);
+            _pages[page] = placeholder;
+        }
+
+        _navButtons =
+        [
+            NavHome, NavNodes, NavRouting, NavGroups, NavProfiles, NavRuleSets,
+            NavSubscriptions, NavConnections, NavLogs, NavSettings, NavAbout,
+        ];
+    }
+
     /// <summary>
-    /// The design size (1120×720) assumes a 1080p desktop at 100%. On a smaller
-    /// or scaled screen that window would hang off the edge, taking the page
-    /// buttons with it — measured at 1280×800 and 200%, where "启动内核" sat
-    /// outside the display. Shrink to the working area instead, and lower the
-    /// minimum the same way so the clamp can always win.
+    /// The design size assumes a 1080p desktop at 100%. On a smaller or scaled
+    /// screen that window would hang off the edge, taking the page buttons with
+    /// it — measured at 1280×800 and 200%, where "启动内核" sat outside the
+    /// display. Shrink to the working area instead, and lower the minimum the
+    /// same way so the clamp can always win.
     /// </summary>
     private bool FitsScreen()
     {
@@ -280,6 +332,47 @@ public partial class MainWindow : Window
 
     private static void Note(Exception error) => Log($"{error.GetType().Name}: {error.Message}");
 
+    // ---- window chrome ----------------------------------------------------
+
+    private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is Control source && source.FindAncestorOfType<Button>(includeSelf: true) is not null)
+        {
+            return;
+        }
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximize();
+            return;
+        }
+        BeginMoveDrag(e);
+    }
+
+    private void OnMinimize(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnToggleMaximize(object? sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void OnClose(object? sender, RoutedEventArgs e) => Close();
+
+    private void ToggleMaximize()
+        => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void ApplyTheme(bool dark)
+    {
+        _dark = dark;
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        }
+        ThemeLabel.Text = dark ? "浅色模式" : "深色模式";
+    }
+
+    private void OnToggleTheme(object? sender, RoutedEventArgs e) => ApplyTheme(!_dark);
+
     // ---- navigation -------------------------------------------------------
 
     private void OnNavClick(object? sender, RoutedEventArgs e)
@@ -290,35 +383,28 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnGoNodes(object? sender, RoutedEventArgs e) => ShowPage("nodes");
-
     private void ShowPage(string page)
     {
-        HomePage.IsVisible = page == "home";
-        NodesPage.IsVisible = page == "nodes";
-        SubscriptionsPage.IsVisible = page == "subscriptions";
-        SettingsPage.IsVisible = page == "settings";
-
-        (PageTitle.Text, PageSubtitle.Text) = page switch
+        if (_pages.TryGetValue(page, out var view))
         {
-            "nodes" => ("节点", "来自 core 的真实数据，只读"),
-            "subscriptions" => ("订阅", "P1 接入；P0 不放假开关"),
-            "settings" => ("设置", "core 连接信息"),
-            _ => ("首页", "core 通道与节点页"),
-        };
-
-        foreach (var button in new[] { NavHome, NavNodes, NavSubscriptions, NavSettings })
-        {
-            button.Classes.Remove("active");
+            PageHost.Content = view;
         }
-        var active = page switch
+
+        (string title, string subtitle) = page switch
         {
-            "nodes" => NavNodes,
-            "subscriptions" => NavSubscriptions,
-            "settings" => NavSettings,
-            _ => NavHome,
+            "home" => ("首页", "运行状态总览"),
+            "nodes" => ("节点", "节点、策略组与延迟"),
+            _ => Placeholders.TryGetValue(page, out var meta)
+                ? (meta.Title, meta.Subtitle)
+                : (page, string.Empty),
         };
-        active.Classes.Add("active");
+        PageTitle.Text = title;
+        PageSubtitle.Text = subtitle;
+
+        foreach (var button in _navButtons)
+        {
+            button.Classes.Set("active", button.Tag as string == page);
+        }
     }
 
     // ---- core calls -------------------------------------------------------
@@ -339,14 +425,23 @@ public partial class MainWindow : Window
         try
         {
             var nodes = await _client.GetNodesAsync();
-            _nodes.Clear();
-            foreach (var node in nodes)
-            {
-                _nodes.Add(node);
-            }
+            MergeNodes(nodes);
 
             var status = await _client.GetStatusAsync();
             _status = status;
+
+            // The saved mode is a separate document; failing to read it must not
+            // fail the whole page (the mode card then says "—").
+            try
+            {
+                _mode = await _client.GetSettingsModeAsync();
+            }
+            catch (Exception error)
+            {
+                Note(error);
+                _mode = status.Mode;
+            }
+
             RenderConnected(endpoint, status);
         }
         catch (Exception error)
@@ -357,88 +452,203 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Update the existing items in place instead of clear+add: a latency result
+    /// already on a card must survive a refresh, and the selected row should not
+    /// jump.
+    /// </summary>
+    private void MergeNodes(IReadOnlyList<NodeItem> incoming)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in incoming)
+        {
+            seen.Add(node.Id);
+        }
+        for (var index = _nodes.Count - 1; index >= 0; index--)
+        {
+            if (!seen.Contains(_nodes[index].Id))
+            {
+                _nodes.RemoveAt(index);
+            }
+        }
+        foreach (var node in incoming)
+        {
+            var existing = _nodes.FirstOrDefault(item => item.Id == node.Id);
+            if (existing is null)
+            {
+                _nodes.Add(node);
+            }
+            else
+            {
+                existing.CopyFrom(node);
+            }
+        }
+    }
+
     private void RenderConnected(CoreEndpoint endpoint, CoreStatus status)
     {
-        StatusPill.Background = AccentSoft;
-        StatusPillText.Foreground = Accent;
+        StatusPill.Classes.Set("accent", true);
+        StatusPill.Classes.Set("danger", false);
         StatusPillText.Text = "core 已连接";
 
-        StatusDot.Fill = status.Running ? Success : Tertiary;
+        StatusDot.Classes.Set("ok", status.Running);
+        StatusDot.Classes.Set("error", false);
         StatusText.Text = $"内核：{status.EngineText} · 系统代理：{status.ProxyText}"
                           + (status.Running && status.MixedPort > 0 ? $" · 混合端口 {status.MixedPort}" : "");
         EndpointText.Text = $"127.0.0.1:{endpoint.Port} · pid {endpoint.Pid}";
 
-        HomeNodeCount.Text = _nodes.Count.ToString();
-        HomeEngineText.Text = status.EngineText;
-        SettingsEndpoint.Text = $"{CoreEndpoint.DefaultPath}（port {endpoint.Port}）";
-        NodesHint.Text = status.Running
-            ? $"正在运行：{status.KindLabel} · {status.NodeName}"
-            : $"{_nodes.Count} 个节点";
-        EmptyNodes.IsVisible = _nodes.Count == 0;
-
-        StartButton.IsEnabled = !_busy && !status.Running;
-        StopButton.IsEnabled = !_busy && status.Running;
-        RefreshButton.IsEnabled = !_busy;
+        string? mode = status.Running && !string.IsNullOrEmpty(status.Mode) ? status.Mode : _mode;
+        _homeView.Render(status, _nodes, mode, $"{CoreEndpoint.DefaultPath}（port {endpoint.Port}）");
+        _nodesView.Render(status, _nodes);
     }
 
     private void ShowCoreDown(string message)
     {
         _status = null;
+        _mode = null;
         // Stale rows would look like live data; an empty list plus "未连接" is
         // the honest state.
         _nodes.Clear();
-        StatusPill.Background = DangerSoft;
-        StatusPillText.Foreground = Danger;
+
+        StatusPill.Classes.Set("accent", false);
+        StatusPill.Classes.Set("danger", true);
         StatusPillText.Text = "未连接";
-        StatusDot.Fill = Danger;
+
+        StatusDot.Classes.Set("ok", false);
+        StatusDot.Classes.Set("error", true);
         StatusText.Text = message;
         EndpointText.Text = CoreEndpoint.TryRead() is { } endpoint
             ? $"127.0.0.1:{endpoint.Port} · pid {endpoint.Pid}"
             : "core.endpoint 未找到";
-        SettingsEndpoint.Text = CoreEndpoint.DefaultPath;
-        HomeNodeCount.Text = "—";
-        HomeEngineText.Text = "未连接";
-        NodesHint.Text = string.Empty;
-        EmptyNodes.IsVisible = _nodes.Count == 0;
-        StartButton.IsEnabled = false;
-        StopButton.IsEnabled = false;
-        RefreshButton.IsEnabled = true;
+
+        _homeView.Render(null, _nodes, null, null);
+        _nodesView.Render(null, _nodes);
     }
 
-    private async void OnRefresh(object? sender, RoutedEventArgs e)
+    private async Task StartSelectedAsync()
     {
-        await RefreshAsync();
-    }
-
-    private async void OnStart(object? sender, RoutedEventArgs e)
-    {
-        if (_client is null)
-        {
-            return;
-        }
-        var node = NodeList.SelectedItem as NodeItem ?? _nodes.FirstOrDefault();
+        var node = _nodesView.SelectedNode ?? _nodes.FirstOrDefault();
         if (node is null)
         {
             StatusText.Text = "没有可选节点：先在 store.json 里放节点。";
             return;
         }
-
-        await RunBusyAsync($"正在启动 {node.Name}…", async () =>
-            await _client.StartAsync(node.Id, "xray"));
+        await StartNodeAsync(node);
     }
 
-    private async void OnStop(object? sender, RoutedEventArgs e)
+    private async Task StartNodeAsync(NodeItem node)
     {
-        if (_client is null)
+        var client = _client;
+        if (client is null)
+        {
+            StatusText.Text = "core 未连接，先点刷新。";
+            return;
+        }
+        var kind = _nodesView.EngineKind;
+        await RunBusyAsync(
+            $"正在启动 {node.Name}（{(kind == "sing-box" ? "sing-box" : "Xray")}）…",
+            async () => await client.StartAsync(node.Id, kind));
+    }
+
+    private async Task StopEngineAsync()
+    {
+        var client = _client;
+        if (client is null)
         {
             return;
         }
-        await RunBusyAsync("正在停止内核…", async () => await _client.StopAsync());
+        await RunBusyAsync("正在停止内核…", async () => await client.StopAsync());
+    }
+
+    private async Task ProbeNodeAsync(NodeItem node)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            StatusText.Text = "core 未连接，无法测速。";
+            return;
+        }
+        if (node.IsProbing)
+        {
+            return;
+        }
+
+        node.IsProbing = true;
+        try
+        {
+            var milliseconds = await client.TestNodeLatencyAsync(node.Id);
+            node.LatencyMs = milliseconds;
+            node.LatencyError = milliseconds is null ? "core 没有返回毫秒数" : null;
+        }
+        catch (Exception error)
+        {
+            Log($"测速失败 {node.Name}：{error.GetType().Name}: {error.Message}");
+            node.LatencyMs = null;
+            node.LatencyError = error.Message;
+        }
+        finally
+        {
+            node.IsProbing = false;
+        }
+    }
+
+    private async Task ProbeAllAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            StatusText.Text = "core 未连接，无法测速。";
+            return;
+        }
+        if (_probing || _nodes.Count == 0)
+        {
+            return;
+        }
+
+        _probing = true;
+        var snapshot = _nodes.ToList();
+        foreach (var node in snapshot)
+        {
+            node.IsProbing = true;
+        }
+        StatusText.Text = $"正在测试 {snapshot.Count} 个节点…";
+        try
+        {
+            var rows = await client.TestNodesLatencyAsync(snapshot.Select(node => node.Id).ToList());
+            var byId = rows.ToDictionary(row => row.Id, StringComparer.Ordinal);
+            foreach (var node in snapshot)
+            {
+                if (byId.TryGetValue(node.Id, out var row))
+                {
+                    node.LatencyMs = row.Ms;
+                    node.LatencyError = row.Error;
+                }
+                else
+                {
+                    node.LatencyMs = null;
+                    node.LatencyError = "core 没有返回这一项";
+                }
+            }
+            StatusText.Text = $"测速完成：{rows.Count(row => row.Ms is not null)}/{snapshot.Count} 个节点有结果";
+        }
+        catch (Exception error)
+        {
+            Log($"批量测速失败：{error.GetType().Name}: {error.Message}");
+            StatusText.Text = $"测速失败：{error.Message}";
+        }
+        finally
+        {
+            foreach (var node in snapshot)
+            {
+                node.IsProbing = false;
+            }
+            _probing = false;
+        }
     }
 
     /// <summary>
-    /// One guarded call: buttons off, one status line, then re-read `/status`
-    /// so the window shows what the core did, not what the click asked for.
+    /// One guarded call: one status line, then re-read `/status` so the window
+    /// shows what the core did, not what the click asked for.
     /// </summary>
     private async Task RunBusyAsync(string pending, Func<Task> action)
     {
@@ -447,9 +657,6 @@ public partial class MainWindow : Window
             return;
         }
         _busy = true;
-        StartButton.IsEnabled = false;
-        StopButton.IsEnabled = false;
-        RefreshButton.IsEnabled = false;
         StatusText.Text = pending;
         try
         {

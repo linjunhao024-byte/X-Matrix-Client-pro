@@ -11,9 +11,11 @@ public sealed record CoreStatus(
     bool Running,
     string? Kind,
     string? NodeName,
+    string? NodeId,
     int Pid,
     int MixedPort,
-    ProxyStatus Proxy)
+    ProxyStatus Proxy,
+    string? Mode)
 {
     public string EngineText => Running
         ? $"运行中 · {KindLabel}" + (string.IsNullOrEmpty(NodeName) ? "" : $" · {NodeName}")
@@ -31,16 +33,24 @@ public sealed record CoreStatus(
         ? string.IsNullOrEmpty(Proxy.Server) ? "开" : $"开 · {Proxy.Server}"
         : "关";
 
+    /// <summary>rule/global/direct → the label tokens.css-based UI uses.</summary>
+    public static string ModeLabel(string? mode) => mode switch
+    {
+        "rule" => "规则",
+        "global" => "全局",
+        "direct" => "直连",
+        null or "" => "—",
+        _ => mode,
+    };
+
     public static CoreStatus FromJson(JsonElement root)
     {
         bool running = root.TryGetProperty("running", out var runningValue)
                        && runningValue.ValueKind == JsonValueKind.True;
-        string? kind = root.TryGetProperty("kind", out var kindValue) && kindValue.ValueKind == JsonValueKind.String
-            ? kindValue.GetString()
-            : null;
-        string? nodeName = root.TryGetProperty("node_name", out var nodeValue) && nodeValue.ValueKind == JsonValueKind.String
-            ? nodeValue.GetString()
-            : null;
+        string? kind = ReadString(root, "kind");
+        string? nodeName = ReadString(root, "node_name");
+        string? nodeId = ReadString(root, "node_id");
+        string? mode = ReadString(root, "mode");
         int pid = root.TryGetProperty("pid", out var pidValue) && pidValue.TryGetInt32(out var parsedPid)
             ? parsedPid
             : 0;
@@ -60,8 +70,13 @@ public sealed record CoreStatus(
             proxy = new ProxyStatus(active, server);
         }
 
-        return new CoreStatus(running, kind, nodeName, pid, mixedPort, proxy);
+        return new CoreStatus(running, kind, nodeName, nodeId, pid, mixedPort, proxy, mode);
     }
+
+    private static string? ReadString(JsonElement root, string name)
+        => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 }
 
 public sealed record ProxyStatus(bool Active, string Server);

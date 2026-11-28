@@ -44,6 +44,7 @@ https_proxy=http://127.0.0.1:10808 git push origin main
 |---|---|---|
 | P0 通道 + 骨架 | ✅ 已做、已验 | §66；`src-tauri/src/core/`、`desktop/XMatrix.Desktop` |
 | P1 98 条 IPC → HTTP 路由 | ✅ 完成（85 路由 + 13 明确不做，`checked == 98`）| 逐条打通的脚本 `D:/tmp/shots/p1-accept.sh`；Rust 647 测试全绿；下一步 P2（11 个视图迁 Avalonia）|
+| P2 11 个视图迁 Avalonia | 🟡 切片 1 完成（壳 + 首页 + 节点页）| `D:/tmp/shots/p2-accept.sh`；`dotnet build` 0 警告；9 个页面仍是「P2 之后接入」占位 |
 | P2 11 个视图迁到 Avalonia | ⬜ | 每页并排比对截图，不达标不算完成 |
 | P3 托盘/单实例/提权/主题/i18n | ⬜ | 规模见 `docs/REWRITE-PLAN.md` |
 | P4 按 §49–§66 重跑真机验收 | ⬜ | 全过之后才删 Vue 前端 |
