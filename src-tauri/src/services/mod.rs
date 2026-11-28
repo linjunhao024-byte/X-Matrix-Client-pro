@@ -24,15 +24,23 @@ use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::sysproxy::ProxyGuard;
 
+pub mod backup;
+pub mod elevate;
 pub mod engine;
 pub mod group;
 pub mod import;
+pub mod kernel;
 pub mod node;
 pub mod process;
+pub mod profile;
 pub mod routing;
 pub mod ruleset;
+pub mod service;
+pub mod settings;
 pub mod subscription;
 pub mod sysproxy;
+pub mod system;
+pub mod webdav;
 
 /// The one side effect that cannot move into the library: telling the UI that
 /// something happened. Methods here are fire-and-forget, exactly like `emit`.

@@ -22,7 +22,7 @@
 | 上一版未提交清单（留档） | `src-tauri/src/domain/settings.rs`、`src-tauri/src/engine/{mod,render,runtime,xray}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§39 分片）；再上一版：`src-tauri/src/engine/{mod,runtime}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§37 统一提示）；再上一版：`src-tauri/src/commands/settings.rs`、`src-tauri/src/commands/sysproxy.rs`、`src/stores/sysproxy.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`、`docs/ACCEPTANCE.md`（§36 系统代理即时生效） |
 | 本文档 | 随 `docs: a handover map of what is done, what is half done, and what is next` 提交入库；之后每次收尾都跟着更新 |
 | IPC 命令 | **98**（`README.md:81`/`ARCHITECTURE.md:277` 已同步） |
-| Rust 单测 | **637 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 批次 A +26、批次 B +32、批次 C +15） |
+| Rust 单测 | **647 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10） |
 | 前端检查 | `npm run check` 全绿：vue-tsc / architecture（70 文件）/ contract / vitest **136**（13 文件） |
 | i18n | **873** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
 | 桌面产物 | 桌面上的旧副本**已不存在**；产物是 `src-tauri/target/release/x-matrix.exe`（11,115,008 B @2026-11-26 15:27，md5 `2b48cd496cca5602f609be5c0d729e25`，含 §62 那处订阅刷新修复），以及安装包 `src-tauri/target/release/bundle/msi/X-Matrix_0.1.0_x64_en-US.msi`（5,156,864 B，md5 `5ded88e8bac04a0d706b446d6fc9916c`）与 `bundle/nsis/X-Matrix_0.1.0_x64-setup.exe`（3,587,292 B）——两个包都是同一次带 bundle 的构建产的，§62 的 E2E 就是用这个 MSI 验的 |
@@ -624,3 +624,14 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - 验收文档：`docs/ACCEPTANCE.md` §69。
 
 **计数**：IPC 98（不变）、Rust **637**（+15）、vitest 136（不变）、i18n 873（不变）。
+
+## §0.26 P1 完成：98 条 IPC 命令全部有了归属（2026-11-29）
+
+- 批次 D：`services/{settings,profile,backup,webdav,kernel,service,elevate,system}.rs`；7 个 `commands/*.rs` 变薄壳；`core/endpoints.rs` 加 22 条路由 + 11 条 `NOT_ROUTED`；覆盖测试 `COVERED_MODULES` 17 模块、断言 `checked == 98`。
+- 通道总路由 **91 条**（P0 的 6 条 GET/POST + 85 条 IPC 命令）；98 条命令里 13 条是 `NOT_ROUTED`（2 条 engine：`pick_engine_binary`、`engine_open_dir`；11 条本批：`backup_save/load`、`app_paths`、`app_open_data_dir/log_dir`、`app_open_url`、`save_text_file`、`open_text_file`、`export_diagnostics`、`ui_set_window_theme`、`restart_elevated`），每条都有非空理由并被测试反向校验。
+- 真机 19 条：`200=12 non-200=7`（7 条是我给的空体/错 id/错字段名，产品全对）。亮点：`kernel_check` 真问 GitHub 拿到 v26.11.9 / 16,697,596 B；`check_update` 回 v0.1.0；`exit_ip` 回 180.119.140.33（`via: direct`）；`profile_create` + `profile_merge_set` 落盘并被 `profiles_list` 读回；`service_state` 如实报「没有安装」；`app_elevated` 在 EnableLUA=0 的云电脑上回 true。
+- **未在真机打**：`service_install`/`service_uninstall`（动 SCM）、`kernel_install`（下 16 MB）、`webdav_upload`/`webdav_restore`（要真服务器）、11 条 `NOT_ROUTED` 的壳行为。
+- 坑记：`save_settings` 入参是 `{settings:{…}}` 再包一层；`profile_merge_set` 入参字段叫 `text`（读回来才叫 `merge`）；`webdav_state` 的 `has_password` 来自凭据库、`url` 来自 store，两者不同源；`kernel_check`/`check_update`/`exit_ip` 都是读命令也会出网。
+- 验收文档：`docs/ACCEPTANCE.md` §70。
+
+**计数**：IPC 98、Rust **647**、vitest 136、i18n 873。P1 收官，下一阶段 P2（11 个视图迁到 Avalonia）。

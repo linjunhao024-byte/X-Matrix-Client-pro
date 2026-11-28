@@ -128,6 +128,55 @@ C 批 21 条全部有路由，`NOT_ROUTED` 未新增条目：这批没有纯壳�
 
 覆盖测试：`every_ipc_command_has_a_route()` 用 `include_str!("../ipc.rs")` 扫注册表，对 `COVERED_MODULES = ["engine", "sysproxy", "node", "group", "process", "import", "subscription", "ruleset", "routing"]` 严格；本批校验数固定为 65，批次 D 把模块名加进数组即可自动收紧。另有 `no_two_routes_share_a_method_and_path()` 防重复。
 
+### 2.4 批次 D：settings 4 + profile 6 + backup 2 + webdav 3 + kernel 2 + service 3 + elevate 2 + system 11
+
+| 路由 | service 函数 | 单测 |
+| --- | --- | --- |
+| `/settings/autostart_status` | `services::settings::autostart_status` | `autostart_status_route_answers_a_bool` |
+| `/settings/get_settings` | `services::settings::get_settings` | `get_settings_route_returns_the_defaults` |
+| `/settings/save_settings` | `services::settings::save_settings`（收 `Ctx`，保留 autostart/syscreds/proxy takeover） | 不测副作用（会写注册表/代理）：`settings` 层 6 条 `takeover_change` 纯函数测试 + 命令壳契约保证 |
+| `/settings/set_language` | `services::settings::set_language` | 同族：只做 `persist`，不测副作用 |
+| `/profile/profiles_list` | `services::profile::list_profiles` | `profiles_list_route_lists_the_default_profile` |
+| `/profile/profile_create` | `services::profile::route_create` | `services::profile` 的 `create` 测试（含 `from` 复制） |
+| `/profile/profile_rename` | `services::profile::route_rename` | `services::profile` 的 rename 测试 |
+| `/profile/profile_delete` | `services::profile::route_delete` | `deleting_a_missing_profile_is_404` |
+| `/profile/profile_merge_set` | `services::profile::route_set_merge` | `services::profile` 的 `set_merge` 测试 |
+| `/profile/profile_switch` | `services::profile::switch_profile` | 安全分支：内核未运行时 `prepare → Already`（不起内核），由 `services::profile` 的 switch 测试覆盖 |
+| `/webdav/webdav_state` | `services::webdav::snapshot` | `webdav_state_route_reports_the_stored_state` |
+| `/webdav/webdav_upload` | `services::webdav::upload` | `webdav_upload_without_a_url_is_400` |
+| `/webdav/webdav_restore` | `services::webdav::restore` | 安全分支：`running → 400` / 空 url → 400，不发网络（`services::webdav` 测试覆盖） |
+| `/kernel/kernel_check` | `services::kernel::check_route` | 不发网络：`fetch_release` 远端分支不测 |
+| `/kernel/kernel_install` | `services::kernel::install` | `kernel_install_refuses_a_custom_binary_before_the_network`（守卫在网络之前） |
+| `/service/service_state` | `services::service::service_state` | `service_state_route_reads_without_changing_anything`（只读 SCM） |
+| `/service/service_install` | `services::service::install` | 安全分支：非管理员 → `AppError::Engine`；本机绝不真装 SCM |
+| `/service/service_uninstall` | `services::service::uninstall` | 同上：非管理员 → `AppError::Engine` |
+| `/elevate/app_elevated` | `services::elevate::app_elevated` | `app_elevated_route_answers_a_bool` |
+| `/system/app_info` | `services::system::app_info` | `app_info_route_answers_name_and_version` |
+| `/system/check_update` | `services::system::check_update` | 不发网络：只验证路由接线，远端分支不测 |
+| `/system/exit_ip` | `services::system::exit_ip` | 不发网络：仅 `parse_exit_ip` / `attempts_line` 纯函数测试 |
+
+其余 11 条进 `NOT_ROUTED`（下表）。批次 D 合计 33 条 = 22 条路由 + 11 条不做路由。
+
+#### 2.4.1 哪些命令没有路由、为什么
+
+判断标准是「headless core 有没有意义做这件事」——即动作本身没有窗口、没有系统对话框、不是进程自重启，做出来才有意义；不是「能不能编译」。以下 11 条都是**窗口进程的壳动作**：
+
+| 命令 | 为什么不路由 |
+| --- | --- |
+| `backup_save` | 导出要先弹文件选择框、把备份写进用户挑的那个路径：属于窗口进程，headless core 没有对话框 |
+| `backup_load` | 恢复要先弹文件选择框读用户挑的文件：属于窗口进程，headless core 没有对话框 |
+| `app_paths` | 要 Tauri `AppHandle` 才能解析 `app_data_dir`；headless core 没有窗口进程的路径解析上下文 |
+| `app_open_data_dir` | 在所属机器上打开 Explorer：属于窗口进程的壳动作，headless core 不该弹窗 |
+| `app_open_log_dir` | 在所属机器上打开 Explorer：属于窗口进程的壳动作，headless core 不该弹窗 |
+| `app_open_url` | 调用系统默认浏览器打开链接：属于窗口进程的壳动作，headless core 不该拉起浏览器 |
+| `save_text_file` | 先弹文件选择框再写用户挑的路径：属于窗口进程，headless core 没有对话框 |
+| `export_diagnostics` | 先弹文件选择框再写报告：属于窗口进程，headless core 没有对话框（报告内容本身由 `diagnostics::collect` 生成，不需要窗口） |
+| `open_text_file` | 先弹文件选择框读文本：属于窗口进程，headless core 没有对话框 |
+| `ui_set_window_theme` | 改窗口标题栏主题：只有窗口进程有窗口，headless core 没有可着色的窗口 |
+| `restart_elevated` | 以管理员身份重启自身进程：属于窗口进程的生命周期动作，headless core 不能被重启 |
+
+`backup` 的两条、`elevate` 的 `restart_elevated`、`system` 的 8 条进 `NOT_ROUTED`；`backup` 的 `collect`/`apply`/`parse_backup` 仍在 `services::backup`，供窗口壳调用。覆盖测试对进 `NOT_ROUTED` 的命令自动跳过并校验理由非空，没有为了凑数字硬塞路由。
+
 ## 3. 验证结果
 
 - `cd src-tauri && cargo test --lib`（PATH/CARGO_HOME 按任务给的配置）：
@@ -181,6 +230,46 @@ contract up to date
 - `git diff --stat src/services/bindings.ts`：**空输出**，`bindings.ts` 没有被改动（`check:contract` 也逐字节通过）。
 - `grep -rn "commands::ruleset" src-tauri/src/services`：**空输出**——`loaded_sets` 已下移到 `services::ruleset`，`services::engine` 的两处反调已改为 `crate::services::ruleset::loaded_sets`，分层倒挂消除。
 
+### 3.1 批次 D 复跑（本轮，完成 §2.4 之后）
+
+- `cd src-tauri && cargo test --lib`：
+
+```
+test result: ok. 647 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+```
+
+  基线 637，本批后 647（+10，全部为 `core::endpoints` 新增的批次 D 路由单测：settings 2 / profile 2 / webdav 2 / kernel 1 / service 1 / elevate 1 / system 1；`services::{settings,profile,backup,webdav,kernel,service,elevate,system}` 的测试随业务从 commands 迁入，命令侧减少、服务侧等量增加，净增即新路由测试）。全部走 `OffProxy`、临时目录与「安全错误分支」，未起内核、未写系统代理注册表、未装卸 SCM、未联网。既有 flake（`commands::engine::tests::a_split_pac_takeover_encodes_the_http_port`）本轮未出现。
+- 仓库根 `npm run check`：`typecheck` 通过；`architecture ok (70 files checked)`；`check:contract` → `contract up to date`；`vitest run` → `Test Files 13 passed (13)` / `Tests 136 passed (136)`。
+- `git status --porcelain`（原文）：
+
+```
+ M P1-REPORT.md
+ M src-tauri/src/commands/backup.rs
+ M src-tauri/src/commands/elevate.rs
+ M src-tauri/src/commands/kernel.rs
+ M src-tauri/src/commands/profile.rs
+ M src-tauri/src/commands/service.rs
+ M src-tauri/src/commands/settings.rs
+ M src-tauri/src/commands/system.rs
+ M src-tauri/src/commands/webdav.rs
+ M src-tauri/src/core/endpoints.rs
+ M src-tauri/src/services/mod.rs
+?? src-tauri/src/services/backup.rs
+?? src-tauri/src/services/elevate.rs
+?? src-tauri/src/services/kernel.rs
+?? src-tauri/src/services/profile.rs
+?? src-tauri/src/services/service.rs
+?? src-tauri/src/services/settings.rs
+?? src-tauri/src/services/system.rs
+?? src-tauri/src/services/webdav.rs
+```
+
+  未提交、未 push。`docs/` 下 Lead 的文件一个没碰。
+- `git diff --stat src/services/bindings.ts`：**空输出**，`bindings.ts` 没有被改动（`check:contract` 逐字节通过）。
+- `grep -rn "commands::" src-tauri/src/services | grep -v "services::" | head`：仅一条
+  `src-tauri/src/services/subscription.rs:551:    use crate::commands::engine::tests::proxy;`
+  —— 是 `services::subscription` 测试模块仅测试期复用的 Fake 助手（批次 C 已有，见 §5.2），不进生产依赖图；本批新增的 8 个 services 文件对 `commands` 零反向引用。
+
 ## 4. 设计决定
 
 1. **表驱动路由**：`ROUTES: &[Route]` 是唯一事实源，`dispatch` 只做 token 校验 + 查表；覆盖测试直接读同一张表，不会出现"测试绿但真路由没接"。
@@ -203,6 +292,10 @@ contract up to date
 18. **C 批 `GeoUpdate` 文档落在类型上**：`update_geo_assets` 命令原本无 `///` 文档，"Download both…" 那段 `///` 实际是 `GeoUpdate` 类型的文档（中间夹着 plain `//`）。搬迁时按原样把整段放回 service 的 `GeoUpdate` 上，命令壳保持无文档，`bindings.ts` 逐字节不变。
 19. **C 批路由接线不测网络**：`refresh_subscription`/`refresh_due`/`refresh_rule_set`/`update_geo_assets` 的远端分支会真发请求，单测只覆盖缺失 id 的 404、空白域名的 400 与 `geo_assets` 的本地读；成功路径留给 cloudpc-test 真机验。
 20. **`NOT_ROUTED` 零新增（C）**：`subscription` 无 `open_url`/`clipboard`；`geo_assets`/`update_geo_assets` 只碰本地资产目录，是业务不是壳动作。三个模块 21 条全部有 `POST` 路由。
+21. **`NOT_ROUTED` 收 11 条（D）**：判据是「headless core 有没有意义做这件事」而非「能不能编译」。`system` 的 8 条（`app_paths` 依赖 `AppHandle`；`app_open_*`/`save_text_file`/`export_diagnostics`/`open_text_file` 依赖系统对话框或 Explorer；`ui_set_window_theme` 依赖窗口）、`backup` 两条（文件对话框）、`elevate::restart_elevated`（进程自重启）共 11 条；其余 22 条有 `POST` 路由（`service_install/uninstall` 归 core，前置是 elevation 检查，本机硬禁真装）。理由逐条写进 `NOT_ROUTED`，覆盖测试校验非空。
+22. **`save_settings` 的副作用分层（D）**：注册表自启、`syscreds` 密码、系统代理 takeover 属于 core 职责，留在 `services::settings::save_settings`（收 `Ctx`，可拿 `proxy`）；`hotkeys::apply` 与 `refresh_tray` 是窗口/tray 副作用，留在 `commands::settings` 壳里。单测只测 `takeover_change` 纯函数，不触碰注册表/代理。
+23. **`app_info`/`exit_ip`/`check_update` 的类型共享（D）**：`AppInfo`、`ExitIp` 定义在 `services::system`，命令壳 `pub use` 重导出，命令签名与 `bindings.ts` 契约不变；`ExitIp` 的 `via` 字段保留「直连也如实说」的语义。
+24. **`app_paths` 留在壳（D）**：它要 `AppHandle.path().app_data_dir()`，headless core 没有这个上下文；因此不改成「返回路径」的 core 路由（那会改签名、动契约），直接进 `NOT_ROUTED`。
 
 ## 5. 遗留问题 / 拿不准的点
 

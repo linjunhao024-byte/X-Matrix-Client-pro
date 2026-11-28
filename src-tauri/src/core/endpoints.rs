@@ -29,8 +29,15 @@ use crate::domain::node::Protocol;
 use crate::domain::Node;
 use crate::engine::{EngineKind, EngineStatus};
 use crate::error::{AppError, AppResult};
+use crate::services::elevate as svc_elevate;
 use crate::services::engine as svc_engine;
+use crate::services::kernel as svc_kernel;
+use crate::services::profile as svc_profile;
+use crate::services::service as svc_service;
+use crate::services::settings as svc_settings;
 use crate::services::sysproxy as svc_sysproxy;
+use crate::services::system as svc_system;
+use crate::services::webdav as svc_webdav;
 use crate::services::{group as svc_group, import as svc_import, node as svc_node};
 use crate::services::process as svc_process;
 use crate::services::{routing as svc_routing, ruleset as svc_ruleset, subscription as svc_subscription};
@@ -79,6 +86,50 @@ pub const NOT_ROUTED: &[(&str, &str)] = &[
     (
         "engine_open_dir",
         "在所属机器上打开 Explorer：属于窗口进程的壳动作，headless core 不该弹窗",
+    ),
+    (
+        "backup_save",
+        "导出要先弹文件选择框、把备份写进用户挑的那个路径：属于窗口进程，headless core 没有对话框",
+    ),
+    (
+        "backup_load",
+        "恢复要先弹文件选择框读用户挑的文件：属于窗口进程，headless core 没有对话框",
+    ),
+    (
+        "app_paths",
+        "要 Tauri AppHandle 才能解析 app_data_dir；headless core 没有窗口进程的路径解析上下文",
+    ),
+    (
+        "app_open_data_dir",
+        "在所属机器上打开 Explorer：属于窗口进程的壳动作，headless core 不该弹窗",
+    ),
+    (
+        "app_open_log_dir",
+        "在所属机器上打开 Explorer：属于窗口进程的壳动作，headless core 不该弹窗",
+    ),
+    (
+        "app_open_url",
+        "调用系统默认浏览器打开链接：属于窗口进程的壳动作，headless core 不该拉起浏览器",
+    ),
+    (
+        "save_text_file",
+        "先弹文件选择框再写用户挑的路径：属于窗口进程，headless core 没有对话框",
+    ),
+    (
+        "export_diagnostics",
+        "先弹文件选择框再写报告：属于窗口进程，headless core 没有对话框（报告内容本身由 diagnostics 生成，不需要窗口）",
+    ),
+    (
+        "open_text_file",
+        "先弹文件选择框读文本：属于窗口进程，headless core 没有对话框",
+    ),
+    (
+        "ui_set_window_theme",
+        "改窗口标题栏主题：只有窗口进程有窗口，headless core 没有可着色的窗口",
+    ),
+    (
+        "restart_elevated",
+        "以管理员身份重启自身进程：属于窗口进程的生命周期动作，headless core 不能被重启",
     ),
 ];
 
@@ -154,6 +205,29 @@ pub const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/routing/delete_rule", handler: r_delete_rule },
     Route { method: "POST", path: "/routing/move_rule", handler: r_move_rule },
     Route { method: "POST", path: "/routing/toggle_rule", handler: r_toggle_rule },
+    // -- P1 batch D: settings / profile / webdav / kernel / service / elevate / system.
+    Route { method: "POST", path: "/settings/autostart_status", handler: r_autostart_status },
+    Route { method: "POST", path: "/settings/get_settings", handler: r_get_settings },
+    Route { method: "POST", path: "/settings/save_settings", handler: r_save_settings },
+    Route { method: "POST", path: "/settings/set_language", handler: r_set_language },
+    Route { method: "POST", path: "/profile/profiles_list", handler: r_profiles_list },
+    Route { method: "POST", path: "/profile/profile_create", handler: r_profile_create },
+    Route { method: "POST", path: "/profile/profile_rename", handler: r_profile_rename },
+    Route { method: "POST", path: "/profile/profile_delete", handler: r_profile_delete },
+    Route { method: "POST", path: "/profile/profile_merge_set", handler: r_profile_merge_set },
+    Route { method: "POST", path: "/profile/profile_switch", handler: r_profile_switch },
+    Route { method: "POST", path: "/webdav/webdav_state", handler: r_webdav_state },
+    Route { method: "POST", path: "/webdav/webdav_upload", handler: r_webdav_upload },
+    Route { method: "POST", path: "/webdav/webdav_restore", handler: r_webdav_restore },
+    Route { method: "POST", path: "/kernel/kernel_check", handler: r_kernel_check },
+    Route { method: "POST", path: "/kernel/kernel_install", handler: r_kernel_install },
+    Route { method: "POST", path: "/service/service_state", handler: r_service_state },
+    Route { method: "POST", path: "/service/service_install", handler: r_service_install },
+    Route { method: "POST", path: "/service/service_uninstall", handler: r_service_uninstall },
+    Route { method: "POST", path: "/elevate/app_elevated", handler: r_app_elevated },
+    Route { method: "POST", path: "/system/app_info", handler: r_app_info },
+    Route { method: "POST", path: "/system/check_update", handler: r_check_update },
+    Route { method: "POST", path: "/system/exit_ip", handler: r_exit_ip },
 ];
 
 /// The context a service function gets from the core.
@@ -379,6 +453,127 @@ state_route!(r_delete_rule, "delete_rule", svc_routing::IdArgs, svc_routing::del
 state_route!(r_move_rule, "move_rule", svc_routing::MoveArgs, svc_routing::move_rule);
 state_route!(r_toggle_rule, "toggle_rule", svc_routing::IdArgs, svc_routing::toggle_rule);
 
+
+// ---------------------------------------------------------------------------
+// P1 batch D: settings / profile / webdav / kernel / service / elevate / system.
+//
+// State-only rows go through `state_route!`; the rest are spelled out because
+// they also need the runtime or the proxy, or because the service function has
+// a shape `state_route!` cannot express.
+// ---------------------------------------------------------------------------
+
+fn r_autostart_status(_ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("autostart_status", &request.body, |_: EmptyArgs| {
+        svc_settings::autostart_status()
+    })
+}
+
+fn r_get_settings(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("get_settings", &request.body, |_: EmptyArgs| {
+        svc_settings::get_settings(&ctx.state)
+    })
+}
+
+fn r_save_settings(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    let context = command_ctx(ctx);
+    handle("save_settings", &request.body, |args: svc_settings::SaveSettingsArgs| {
+        svc_settings::save_settings(&context, args.settings, args.webdav_password)
+    })
+}
+
+fn r_set_language(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("set_language", &request.body, |args: svc_settings::SetLanguageArgs| {
+        svc_settings::set_language(&ctx.state, args.language)
+    })
+}
+
+fn r_profiles_list(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("profiles_list", &request.body, |_: EmptyArgs| {
+        Ok::<_, AppError>(svc_profile::list_profiles(&ctx.state))
+    })
+}
+state_route!(r_profile_create, "profile_create", svc_profile::CreateArgs, svc_profile::route_create);
+state_route!(r_profile_rename, "profile_rename", svc_profile::RenameArgs, svc_profile::route_rename);
+state_route!(r_profile_delete, "profile_delete", svc_profile::IdArgs, svc_profile::route_delete);
+state_route!(r_profile_merge_set, "profile_merge_set", svc_profile::MergeArgs, svc_profile::route_set_merge);
+
+fn r_profile_switch(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("profile_switch", &request.body, |args: svc_profile::IdArgs| {
+        svc_profile::switch_profile(&ctx.state, &ctx.runtime, &ctx.proxy, &args.id)
+    })
+}
+
+fn r_webdav_state(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("webdav_state", &request.body, |_: EmptyArgs| {
+        svc_webdav::snapshot(&ctx.state)
+    })
+}
+
+fn r_webdav_upload(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("webdav_upload", &request.body, |_: EmptyArgs| {
+        svc_webdav::upload(&ctx.state, &ctx.runtime)
+    })
+}
+
+fn r_webdav_restore(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("webdav_restore", &request.body, |_: EmptyArgs| {
+        svc_webdav::restore(&ctx.state, &ctx.runtime)
+    })
+}
+
+fn r_kernel_check(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("kernel_check", &request.body, |args: svc_kernel::KindArgs| {
+        svc_kernel::check_route(&ctx.state, &ctx.runtime, args.kind)
+    })
+}
+
+fn r_kernel_install(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("kernel_install", &request.body, |args: svc_kernel::KindArgs| {
+        svc_kernel::install(&ctx.state, &ctx.runtime, &ctx.proxy, args.kind)
+    })
+}
+
+fn r_service_state(_ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("service_state", &request.body, |_: EmptyArgs| {
+        Ok::<_, AppError>(svc_service::service_state())
+    })
+}
+
+fn r_service_install(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("service_install", &request.body, |_: EmptyArgs| {
+        svc_service::install(&ctx.runtime)
+    })
+}
+
+fn r_service_uninstall(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("service_uninstall", &request.body, |_: EmptyArgs| {
+        svc_service::uninstall(&ctx.runtime)
+    })
+}
+
+fn r_app_elevated(_ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("app_elevated", &request.body, |_: EmptyArgs| {
+        Ok::<_, AppError>(svc_elevate::app_elevated())
+    })
+}
+
+fn r_app_info(_ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("app_info", &request.body, |_: EmptyArgs| {
+        Ok::<_, AppError>(svc_system::app_info())
+    })
+}
+
+fn r_check_update(_ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("check_update", &request.body, |_: EmptyArgs| {
+        svc_system::check_update()
+    })
+}
+
+fn r_exit_ip(ctx: &CoreContext, request: &http::Request) -> http::Response {
+    handle("exit_ip", &request.body, |_: EmptyArgs| {
+        svc_system::exit_ip(&ctx.runtime)
+    })
+}
 
 /// No runtime in this command's signature: the list is compile-time, so it is
 /// served without a [`Ctx`].
@@ -955,7 +1150,8 @@ mod tests {
 
     const COVERED_MODULES: &[&str] = &[
         "engine", "sysproxy", "node", "group", "process", "import", "subscription", "ruleset",
-        "routing",
+        "routing", "settings", "profile", "backup", "webdav", "kernel", "service", "elevate",
+        "system",
     ];
 
     /// `(module, command)` for every `commands::<module>::<command>` in
@@ -1019,8 +1215,10 @@ mod tests {
             );
         }
         assert_eq!(
-            checked, 65,
-            "本批覆盖 engine 22 + sysproxy 2 + node 12 + group 5 + process 1 + import 2 + subscription 6 + ruleset 9 + routing 6 = 65 条命令，实际检查 {checked} 条"
+            checked, 98,
+            "本批覆盖 A+B+C engine 22 + sysproxy 2 + node 12 + group 5 + process 1 + import 2 + subscription 6 + ruleset 9 + routing 6 = 65，\
+             加上 P1 批次 D settings 4 + profile 6 + backup 2 + webdav 3 + kernel 2 + service 3 + elevate 2 + system 11 = 33，\
+             合计 98 条命令，实际检查 {checked} 条"
         );
     }
 
@@ -1853,5 +2051,97 @@ mod tests {
         let response = dispatch(&ctx, TOKEN, &post("/routing/delete_rule", TOKEN, r#"{"id":"nope"}"#));
         assert_eq!(response.status, 404);
         assert_eq!(body(&response)["error"]["code"], json!("not_found"));
+    }
+
+    // --- settings / profile / webdav / kernel / service / elevate / system --
+    //
+    // Every one of these stays inside the safe half of the surface: reading
+    // state, or hitting a guard that refuses *before* the side effect. Nothing
+    // here starts a kernel, downloads, touches the SCM, the registry or the
+    // network.
+
+    #[test]
+    fn get_settings_route_returns_the_defaults() {
+        let ctx = context();
+        let response = dispatch(&ctx, TOKEN, &post("/settings/get_settings", TOKEN, ""));
+        assert_eq!(response.status, 200, "{}", response.body);
+        assert!(body(&response).is_object());
+    }
+
+    #[test]
+    fn autostart_status_route_answers_a_bool() {
+        let ctx = context();
+        let response = dispatch(&ctx, TOKEN, &post("/settings/autostart_status", TOKEN, ""));
+        assert_eq!(response.status, 200, "{}", response.body);
+        assert!(body(&response).is_boolean());
+    }
+
+    #[test]
+    fn profiles_list_route_lists_the_default_profile() {
+        let ctx = context();
+        let response = dispatch(&ctx, TOKEN, &post("/profile/profiles_list", TOKEN, ""));
+        assert_eq!(response.status, 200, "{}", response.body);
+        assert_eq!(body(&response).as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn deleting_a_missing_profile_is_404() {
+        let ctx = context();
+        let response = dispatch(&ctx, TOKEN, &post("/profile/profile_delete", TOKEN, r#"{"id":"nope"}"#));
+        assert_eq!(response.status, 404);
+        assert_eq!(body(&response)["error"]["code"], json!("not_found"));
+    }
+
+    #[test]
+    fn webdav_state_route_reports_the_stored_state() {
+        let ctx = context();
+        let response = dispatch(&ctx, TOKEN, &post("/webdav/webdav_state", TOKEN, ""));
+        assert_eq!(response.status, 200, "{}", response.body);
+        assert!(body(&response).get("via_proxy").is_some() || body(&response).get("viaProxy").is_some());
+    }
+
+    #[test]
+    fn webdav_upload_without_a_url_is_400() {
+        // `resolved_url` runs before any socket, so an empty url is a 400 that
+        // never leaves the process.
+        let ctx = context();
+        let response = dispatch(&ctx, TOKEN, &post("/webdav/webdav_upload", TOKEN, ""));
+        assert_eq!(response.status, 400, "{}", response.body);
+        assert_eq!(body(&response)["error"]["code"], json!("invalid_input"));
+    }
+
+    #[test]
+    fn kernel_install_refuses_a_custom_binary_before_the_network() {
+        let ctx = context();
+        // Point the kernel at a custom path so the guard fires before any
+        // download or process start.
+        ctx.state.settings.write().xray_binary = "D:\\custom\\xray.exe".into();
+        let response = dispatch(&ctx, TOKEN, &post("/kernel/kernel_install", TOKEN, r#"{"kind":"xray"}"#));
+        assert_eq!(response.status, 400, "{}", response.body);
+        assert_eq!(body(&response)["error"]["code"], json!("invalid_input"));
+    }
+
+    #[test]
+    fn service_state_route_reads_without_changing_anything() {
+        let ctx = context();
+        let response = dispatch(&ctx, TOKEN, &post("/service/service_state", TOKEN, ""));
+        assert_eq!(response.status, 200, "{}", response.body);
+        assert!(body(&response).get("installed").is_some() || body(&response).get("running").is_some());
+    }
+
+    #[test]
+    fn app_elevated_route_answers_a_bool() {
+        let ctx = context();
+        let response = dispatch(&ctx, TOKEN, &post("/elevate/app_elevated", TOKEN, ""));
+        assert_eq!(response.status, 200, "{}", response.body);
+        assert!(body(&response).is_boolean());
+    }
+
+    #[test]
+    fn app_info_route_answers_name_and_version() {
+        let ctx = context();
+        let response = dispatch(&ctx, TOKEN, &post("/system/app_info", TOKEN, ""));
+        assert_eq!(response.status, 200, "{}", response.body);
+        assert_eq!(body(&response)["name"], json!("X-Matrix"));
     }
 }

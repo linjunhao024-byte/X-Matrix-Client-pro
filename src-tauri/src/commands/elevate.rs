@@ -10,7 +10,7 @@ use crate::error::AppResult;
 #[tauri::command]
 #[specta::specta]
 pub fn app_elevated() -> bool {
-    elevate::is_elevated()
+    crate::services::elevate::app_elevated()
 }
 
 /// Restart the app with administrator rights.

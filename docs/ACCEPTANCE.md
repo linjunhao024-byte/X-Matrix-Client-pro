@@ -2535,3 +2535,70 @@ DOTNET_ROOT=D:\CODE.config\dotnet D:\CODE.config\dotnet\dotnet.exe \
 ### 一句实话
 
 20 条逐个打过，14 条 200、6 条是我故意给的错 id（404，产品正确）。真机**没验**：`update_geo_assets`（会下几 MB，跳过的理由写在上头）、`refresh_subscription` 命中真实源后的导入路径（本机与云电脑都没有可连的订阅地址）、`refresh_rule_set` 拉远程集的解析（同上）。这三条的单测只覆盖「缺 id / 空 url」这类安全分支，已在 `P1-REPORT.md` §5 登记。
+
+## §70 P1 批次 D：settings / profile / backup / webdav / kernel / service / elevate / system —— 98 条命令全部有了归属
+
+> 2026-11-29。P1 最后一批。做完这一批，`ipc.rs` 注册的 98 条命令**每一条都有明确归属**：85 条进 HTTP 路由，
+> 13 条进 `NOT_ROUTED` 并各自写明为什么 headless core 不该做这件事。通道上共 91 条路由（P0 的 6 条 + 85 条命令）。
+
+### 验法
+
+同一个 `D:/tmp/shots/p1-accept.sh`，换 `p1-routes-d.txt`（19 行）与 `p1-routes-d2.txt`（2 行补测）。core md5 `b96a83527e42af76ef1771ae059a03df`。
+
+本批**刻意不打**五条有真实副作用的：`service_install`/`service_uninstall`（动 SCM）、`kernel_install`（下 16 MB）、`webdav_upload`/`webdav_restore`（要真实服务器）。它们的安全分支由单测覆盖（非管理员→`Err`、自定义内核路径→400、空 URL→400），单测全程 `OffProxy` + 临时目录。
+
+### 判据（实测）
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | 通道鉴权仍然有效 | `A1/A2 → 401` |
+| 2 | 19 条路由全部有响应、无一挂起 | `routes total=19 200=12 non-200=7`，整轮 3 秒 |
+| 3 | 非 200 全部是「我给了空体或错 id」的设计内错误 | `save_settings {}`→400 `missing field settings`；3 条 `配置 no-such-profile 不存在`→404；`profile_merge_set` 第一版我写错字段名→400 `missing field text`；`webdav_upload/restore {}`→400 `先填一个 WebDAV 地址` |
+| 4 | 读命令真读到了本机状态 | `get_settings` 回整套设置（`api_port 9090`、`close_to_tray true`、`dns_servers ""`…）；`autostart_status → false`；`profiles_list` 回 `default`（`nodes 2`）；`app_info` 回 `X-Matrix 0.1.0 windows x86_64` |
+| 5 | `set_language` 真改语言 | `set_language {"language":"zh"} → "zh"` |
+| 6 | 配置档能建、能写 merge、能读回 | `profile_create {"name":"D-PROF"}` → `id=p-176bb3c29580, nodes 0`；`profile_merge_set {"id":"default","text":"dns:…"}` → 200 且 `merge` 字段回同一段文本；`profiles_list` 里 `default.merge` 已是那段 YAML |
+| 7 | `kernel_check` 真问了 GitHub | `{"current":"26.10.31","tag":"v26.11.9","version":"26.11.9","bytes":16697596.0,"url":"https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-windows-64.zip"}` |
+| 8 | `service_state` 如实说没装 | `{"installed":false,"running":false,"detail":"没有安装","engines_dir":"…\\engines"}` |
+| 9 | `app_elevated` 读的是真令牌 | 云电脑 `→ true`（该机 `EnableLUA=0`，进程确实管理员） |
+| 10 | `check_update` 真查了应用自己的 release | `{"current":"0.1.0","latest":"v0.1.0","has_update":false,"notes":"第一个能自己跑起来的版本。…"}` |
+| 11 | `exit_ip` 真测了出口 | `{"ip":"180.119.140.33","via":"direct"}`（内核没跑，如实报直连） |
+| 12 | 98 条命令全部有归属 | `COVERED_MODULES` 17 个模块、`checked == 98`；`ROUTES` 91 条；`NOT_ROUTED` 13 条（2 条 engine + 11 条本批） |
+| 13 | 壳动作被明确排除而不是悄悄漏掉 | `NOT_ROUTED` 11 条逐条写了理由（见下） |
+| 14 | 契约没被动过 | `git diff --stat src/services/bindings.ts` 空；`contract up to date` |
+| 15 | 门槛 | `cargo test --lib` **647 passed**（637→647，+10）、`npm run check` 全绿（architecture 70 文件、vitest 136） |
+| 16 | 收尾干净 | `/shutdown` → `endpoint gone: True`；`ProxyEnable=0x0`；无 `xmp1` 任务；无残留进程 |
+
+### `NOT_ROUTED` 的 11 条（本批新增）与理由
+
+判据只有一条：**headless core 有没有意义做这件事**——不是「能不能编译」。
+
+| 命令 | 理由 |
+|---|---|
+| `backup_save` / `backup_load` | 导出与恢复都要先弹文件选择框，路径由用户挑；core 没有对话框 |
+| `app_paths` | 要 Tauri `AppHandle` 才能解析 `app_data_dir`；core 没有窗口进程的路径上下文 |
+| `app_open_data_dir` / `app_open_log_dir` | 在所属机器上开 Explorer；窗口进程的壳动作 |
+| `app_open_url` | 调系统默认浏览器；窗口进程的壳动作 |
+| `save_text_file` / `open_text_file` | 先弹文件选择框再读写；core 没有对话框 |
+| `export_diagnostics` | 报告内容不需要窗口，但落盘要对话框 |
+| `ui_set_window_theme` | 改标题栏主题；只有窗口进程有窗口 |
+| `restart_elevated` | 以管理员身份重启自身；窗口进程的生命周期动作 |
+
+`backup` 的 `collect`/`apply`/`parse_backup` 仍在 `services::backup` 里，窗口壳要用随时可调——被排除的是「弹框」这一步，不是备份逻辑本身。
+
+### 设计理由
+
+- **不让 core 造 `AppHandle`**：凡是签名里带 `AppHandle`/`WebviewWindow` 的命令，搬进 services 的第一步就是把它换成「窗口壳自己做最后一步」。这正是 `NOT_ROUTED` 存在的原因——**排除要有名单和理由，不能靠「这类命令我们没搬」这种说法**，否则下一个人分不清「有意不做」和「漏了」。
+- **`checked == 98` 是全量断言**：`COVERED_MODULES` 列了 17 个模块，`registered_commands()` 直接读 `include_str!("../ipc.rs")` 的文本。以后谁新增一条 `#[tauri::command]` 而不加路由，测试立刻红；谁把模块名从数组里删掉来「变绿」，就等于把那条命令从此不再被检查——所以注释里明写「A red run is fixed by adding the missing routes — never by deleting a module name」。
+- **`NOT_ROUTED` 也有反向校验**：每条理由非空，且命令必须在 `ipc.rs` 里真的存在——防止名单比代码活得久、变成新的谎。
+
+### 坑
+
+1. **`save_settings` 的入参是 `{settings: {...}}` 不是裸 Settings**：我第一版给 `{}` 得到 `missing field settings`。这条 400 是对的——`save_settings` 在 Tauri 侧本来就是 `save_settings(settings: Settings)` 一条命令带一个大对象，HTTP 侧又包了一层。写正文前先看 `P1-REPORT.md` 的入参列，别照抄字段名。
+2. **`profile_merge_set` 的字段叫 `text` 不是 `merge`**：给 `merge` 得到 `missing field text`。`ProfileView` 里那个字段才叫 `merge`（读回来的形状），入参叫 `text`（写进去的 YAML）。读写字段名不一致是这类薄壳最容易踩的地方。
+3. **`webdav_state` 回 `has_password: true` 而 `url` 是空串**：上一轮云电脑上试过保存密码（§54），凭据管理器里的密码还在，但 URL 是这次种子里的空值。看回执别以为「没配置却有密码」是 bug——一个是凭据库、一个是 store 字段。
+4. **`exit_ip` 与 `check_update`、`kernel_check` 都会真的出网**：本轮 cloudpc 上三条都通（`180.119.140.33` / `v0.1.0` / `v26.11.9`）。但它们是「读命令也会花时间」的例子——冒烟时别把这类放在最前面，否则一轮的耗时全被网络占掉。
+5. **中文错误消息仍是 cp936 乱码**（`鍏堝～涓€涓?WebDAV 鍦板潃` 其实是「先填一个 WebDAV 地址」）：同 §69 的坑，驱动的 `Add-Content` 编码问题，产品发的是 UTF-8。
+
+### 一句实话
+
+19 条逐个打过，12 条 200、7 条是我自己给的空体/错 id/错字段名（产品全部正确），另补测 2 条把 `profile_merge_set` 的正确形状跑成 200。真机**没验**：`service_install`/`service_uninstall`（会装/卸 SCM，本机与云电脑都不许）、`kernel_install`（下 16 MB，cloudpc 到 GitHub 5 kB/s）、`webdav_upload`/`webdav_restore`（要真实 WebDAV 服务器）、以及 11 条 `NOT_ROUTED` 的壳行为（它们本来就不在 core 里）。这些都在 `P1-REPORT.md` §5 与本节判据里如实登记，没有一条是「跑通了所以没说」。
