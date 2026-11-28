@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:XMatrix.Desktop.Models"
+             x:Class="XMatrix.Desktop.Views.ProfilesView">
+
+  <Grid>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+
+      <StackPanel Spacing="8">
+        <WrapPanel Orientation="Horizontal">
+          <Button Classes="primary" Content="新建配置" Margin="0,0,8,8" Click="OnCreateOpen" />
+          <Button Classes="btn" Content="刷新" Margin="0,0,0,8" Click="OnRefresh" />
+        </WrapPanel>
+        <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
+        <TextBlock Text="切换会让 core 按这套节点重启；正在使用的配置不能删除。合并覆盖（merge）的编辑在切片 3。"
+                   Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <Border x:Name="NoticeBar" Grid.Row="1" Classes="notice" IsVisible="False">
+        <TextBlock x:Name="NoticeText" />
+      </Border>
+
+      <Grid Grid.Row="2">
+        <ListBox x:Name="ProfileList" Classes="transparent"
+                 SelectionMode="Single"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="models:ProfileItem">
+              <Border Classes="panel" Padding="16" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Name}" Classes="card-title"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Border Classes="badge accent" IsVisible="{Binding ActiveBadgeVisible}">
+                      <TextBlock Text="使用中" />
+                    </Border>
+                  </StackPanel>
+
+                  <TextBlock Text="{Binding NodesText}" Classes="muted" />
+                  <TextBlock Text="{Binding MergeText}" Classes="muted" TextWrapping="Wrap" />
+
+                  <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                             Margin="0,2,0,0">
+                    <Button Classes="primary sm" Content="使用"
+                            IsEnabled="{Binding CanSwitch}" Margin="0,0,8,0"
+                            Click="OnSwitch" />
+                    <Button Classes="btn sm" Content="改名" Margin="0,0,8,0"
+                            Click="OnRename" />
+                    <Button Classes="danger sm" Content="删除" Click="OnDelete" />
+                  </WrapPanel>
+
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
+          <TextBlock Text="读不到配置" Classes="card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="core 里至少有一个「默认」配置。列表为空通常是 core 没连上，点上面的「刷新」重试。"
+                     Classes="muted" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="380" />
+        </StackPanel>
+      </Grid>
+
+    </Grid>
+
+    <!-- Create / rename share one overlay: same field, different title. -->
+    <Grid x:Name="FormLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="FormCard" Classes="dialog" MaxWidth="440" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Classes="form">
+            <TextBlock x:Name="FormTitle" Text="新建配置" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock x:Name="FormHint" Classes="muted" TextWrapping="Wrap" />
+            <StackPanel Spacing="2">
+              <TextBlock Text="名称" Classes="field-label" />
+              <TextBox x:Name="FormName" Classes="input" Watermark="例如：工作" />
+            </StackPanel>
+            <TextBlock x:Name="FormError" Classes="field-error" IsVisible="False" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Classes="ghost" Content="取消" Click="OnFormCancel" />
+              <Button x:Name="FormSubmit" Classes="primary" Content="创建" Click="OnFormSubmit" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <Grid x:Name="ConfirmLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="ConfirmCard" Classes="dialog" MaxWidth="420" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Classes="form">
+            <TextBlock Text="删除配置" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock x:Name="ConfirmText" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock Text="只删这份配置，其他配置和节点不受影响；无法撤回。"
+                       Classes="field-error" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Classes="ghost" Content="取消" Click="OnConfirmCancel" />
+              <Button x:Name="ConfirmDelete" Classes="danger" Content="删除" Click="OnConfirmDelete" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+  </Grid>
+</UserControl>

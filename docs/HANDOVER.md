@@ -636,6 +636,13 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 
 **计数**：IPC 98、Rust **647**、vitest 136、i18n 873。P1 收官，下一阶段 P2（11 个视图迁到 Avalonia）。
 
+## §0.28 P2 切片 2（订阅 / 配置 / 主题持久化）
+
+- 订阅页：`desktop/XMatrix.Desktop/Views/SubscriptionsView.axaml(.cs)`；建完立刻 `refresh_subscription`，失败把 core 原话写行上。
+- 配置页：`Views/ProfilesView.axaml(.cs)`；新建/改名/使用/删除；删当前档由 core 拒绝，原话回显。
+- 主题：`Services/ShellUi.cs` 写 `%APPDATA%\com.xmatrix.client\shell-ui.json`（`{"dark":true}`），启动读回；坏文件回浅色。
+- 真机结论见 `docs/ACCEPTANCE.md` §72；遗留：列表页在 837 px 窗口下横向溢出（`docs/ISSUES.md` I-06）。
+
 ## §0.27 P2 切片 1：Avalonia 的壳、首页与节点页（2026-11-29）
 
 - 新增 `desktop/XMatrix.Desktop/Resources/Theme.axaml`（浅/深两套 token，值逐项取自 `src/styles/tokens.css`）、`Resources/Controls.axaml`（btn/primary/danger/ghost/sm、nav、titlebar、input、card/panel/nodecard、badge、seg、滚动条、空态，全部 `DynamicResource`）、`Views/{HomeView,NodesView,PlaceholderView}.axaml(.cs)`。

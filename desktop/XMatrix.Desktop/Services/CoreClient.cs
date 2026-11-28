@@ -62,6 +62,14 @@ public sealed class CoreClient : IDisposable
 {
     private readonly HttpClient _http;
 
+    // Matches the snake_case payloads. PropertyNameCaseInsensitive is not
+    // enough on its own (it does not fold `_`), but the new models carry
+    // explicit [JsonPropertyName] names, so plain case folding is all we need.
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
+
     public CoreClient(CoreEndpoint endpoint)
     {
         Endpoint = endpoint;
@@ -216,6 +224,157 @@ public sealed class CoreClient : IDisposable
             new ByteArrayContent([]),
             cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    // ── subscriptions ────────────────────────────────────────────────────────
+    // Every one of these routes is POST; the task brief wrote GET, the router
+    // does not have a GET for them.
+
+    public async Task<List<SubscriptionItem>> GetSubscriptionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "subscription/list_subscriptions",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<SubscriptionItem>(response, cancellationToken);
+    }
+
+    /// <summary>Creating returns the whole list, not just the new row.</summary>
+    public async Task<List<SubscriptionItem>> CreateSubscriptionAsync(
+        string name,
+        string url,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "subscription/create_subscription",
+            JsonBody(new { name, url }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<SubscriptionItem>(response, cancellationToken);
+    }
+
+    public async Task<List<SubscriptionItem>> DeleteSubscriptionAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "subscription/delete_subscription",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<SubscriptionItem>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// One source, pulled now. On failure the core answers 500 with its own
+    /// sentence and — unlike refresh_due — does not persist last_error, so the
+    /// caller has to put that message on the row itself.
+    /// </summary>
+    public async Task<RefreshOutcome> RefreshSubscriptionAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "subscription/refresh_subscription",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var outcome = await response.Content.ReadFromJsonAsync<RefreshOutcome>(
+            JsonOptions,
+            cancellationToken);
+        return outcome ?? throw new CoreException("bad_response", "core 没有返回更新结果");
+    }
+
+    // ── profiles ─────────────────────────────────────────────────────────────
+
+    public async Task<List<ProfileItem>> GetProfilesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "profile/profiles_list",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<ProfileItem>(response, cancellationToken);
+    }
+
+    /// <summary>`from` is left out on purpose: this slice creates an empty profile.</summary>
+    public async Task<ProfileItem> CreateProfileAsync(
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "profile/profile_create",
+            JsonBody(new { name }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<ProfileItem>(response, cancellationToken);
+    }
+
+    public async Task<ProfileItem> RenameProfileAsync(
+        string id,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "profile/profile_rename",
+            JsonBody(new { id, name }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<ProfileItem>(response, cancellationToken);
+    }
+
+    /// <summary>The core refuses to delete the active profile and returns its own 400.</summary>
+    public async Task DeleteProfileAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "profile/profile_delete",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    /// <summary>Switching may restart or stop the core; the report says which.</summary>
+    public async Task<SwitchReport> SwitchProfileAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "profile/profile_switch",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var report = await response.Content.ReadFromJsonAsync<SwitchReport>(
+            JsonOptions,
+            cancellationToken);
+        return report ?? throw new CoreException("bad_response", "core 没有返回切换结果");
+    }
+
+    private static StringContent JsonBody(object payload)
+        => new(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+    private static async Task<List<T>> ReadListAsync<T>(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var items = await response.Content.ReadFromJsonAsync<List<T>>(JsonOptions, cancellationToken);
+        return items ?? [];
+    }
+
+    private static async Task<T> ReadItemAsync<T>(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var item = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken);
+        if (item is null)
+        {
+            throw new CoreException("bad_response", "core 没有返回对象");
+        }
+        return item;
     }
 
     /// <summary>

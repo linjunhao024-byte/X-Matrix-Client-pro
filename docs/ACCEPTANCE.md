@@ -2658,3 +2658,49 @@ DOTNET_ROOT=D:\CODE.config\dotnet D:\CODE.config\dotnet\dotnet.exe \
 ### 一句实话
 
 窗内启停这条最关键的链路是真机点出来的（`xray#4024` + `ProxyEnable=1` → 停止后 `0`）。**没验**：9 个占位页（本来就没做）、托盘/单实例/提权（P2 后续切片）、深色模式**重启后是否保持**（当前只改 `RequestedThemeVariant`，没写进 store，重启回浅色——这是已知缺口，不是 bug）、125%/200% 缩放下字重与间距的微调、9 个占位页之外的英/繁两套文案。
+
+## §72 P2 切片 2：订阅、配置两页做真，主题记住自己
+
+**为什么有这一节。** 切片 1 只做了壳、首页、节点页，其余九页是占位。这一片把「用户资产」两页做成真的：订阅能建、能立刻拉节点、拉不到就把 core 的原话摆在行上；配置能新建、能切换（会让内核重启）、正在用的那份删不掉。顺带把切片 1 遗留的「深色模式重启就忘」修掉——主题是壳自己的偏好，写在壳自己的 `shell-ui.json`，不碰 core 的 `store.json`。
+
+### 验法
+
+1. 本机 `D:/CODE.config/dotnet/dotnet.exe publish desktop/XMatrix.Desktop -c Release -r win-x64 --self-contained true -o /d/tmp/p2bpub` → 219 个文件；`dotnet build` 0 警告 0 错误。
+2. `D:/tmp/shots/p2b-accept.sh b5`：把 payload + core（`src-tauri/target/release/x-matrix.exe`，md5 `b96a83527e42af76ef1771ae059a03df`）+ 两颗种子节点推到 cloudpc-test 的 `C:\p2b`，清掉 `%APPDATA%\com.xmatrix.client` 后写入种子 store，`schtasks /it` 在交互会话里起 `run-ui.bat`（先 `x-matrix.exe --serve`，再 `XMatrix.Desktop.exe`），驱动 `p2b-e2e.ps1 -Phase ui` 走一遍；随后杀壳、只重启壳跑 `-Phase after`，验证主题是否记住。
+3. 驱动全部靠 UIA 名字找元素（`TrueCondition` + 字符串过滤，Avalonia 在这台机器上按名字做 `PropertyCondition` 会漏），点不到 `InvokePattern` 的按钮退回注入鼠标。
+4. 收尾 `/shutdown` 让 core 自己还代理，再核对 `ProxyEnable`、`xm*` 计划任务、残留进程。
+
+### 判据（2026-11-29 06:52 实测，`p2b-b5-*`）
+
+| # | 判据 | 结果 |
+|---|---|---|
+| 1 | `dotnet build` 0 警告 0 错误 / publish 219 文件 | ✅ |
+| 2 | 订阅页「新建订阅」→ 填 `P2B2` + `http://127.0.0.1:9/z` → 创建并拉取 | ✅ 行出现，摘要「1 条订阅」 |
+| 3 | 拉不到时行上显示 core 原话，不是「失败」两个字 | ✅ `「P2B2」更新失败：拉取订阅失败：error sending request for url (http://127.0.0.1:9/z)` |
+| 4 | 配置页「新建配置」→ `P2B-C` → 列表出现且不是当前 | ✅ 摘要「2 个配置 · 使用中：默认（2 个节点）」→ 建成后 P2B-C 在列 |
+| 5 | 点「使用」切到 P2B-C | ✅ 摘要「使用中：P2B-C（0 个节点）」，notice「已切换到「P2B-C」」 |
+| 6 | 再点「使用」切回默认 | ✅ 摘要「使用中：默认（2 个节点）」 |
+| 7 | 删除正在用的那份被拒，且把 core 的原话显示出来 | ⚠️ core 侧已实测 400 `不能删除正在使用的配置：先切到另一个`（`/profile/profile_delete {"id":"default"}`）；**UI 上那一步没验成**——见 I-06 |
+| 8 | 深色模式重启后仍是深色 | ✅ 切深色后 `shell-ui.json` = `{"dark":true}`，杀壳重开，`ThemeLabel` 仍是「浅色模式」（=当前深色），截图 `p2b-b5-ui-10-after-restart.png` |
+| 9 | 壳里不出现 `store.json`、不直接读写 store | ✅ 只有 `shell-ui.json`；切片 1 遗留的两处「store.json」文案也改成了「配置/加点节点」 |
+| 10 | 没有假开关：做不了的写明在哪一片做 | ✅ 配置行写「合并覆盖：无（编辑在切片 3）」 |
+| 11 | 收尾干净 | ✅ `{"ok":true}`、端点文件消失、`ProxyEnable=0x0`、无 `xm2b*` 任务 |
+
+### 设计理由
+
+- **主题放壳自己那儿**：`store.json` 是 core 的，壳只经通道读写它；界面偏好（深浅色）是壳的私事，写 `%APPDATA%\com.xmatrix.client\shell-ui.json`，坏文件回浅色，原子写（tmp + move）。
+- **新建订阅后立刻拉一次**：这是 §62 在 Vue 侧修过的真实缺口（建完订阅节点页空），core 的 `create_subscription` 本身不拉取；壳建完主动 `refresh_subscription`，失败保留这一行并显示原话——「拉不到」也是信息，不该把行丢掉。
+- **删当前配置不预禁用按钮**：让 core 拒绝并把原话显示出来，比灰掉按钮更能说清规则（core 是唯一裁判）。
+
+### 坑
+
+1. **Avalonia 的侧栏分组标题和导航按钮重名**：`配置`/`运行` 是纯文本标题，下面才是同名按钮；按名字取第一个元素会点到标题（`type=ControlType.Text rect=25,183`），页面不动。判据：同名元素里优先 `ControlType.Button`，否则取 Y 最大的那个（实测标题 183 / 按钮 291）。
+2. **注入鼠标第一次只把窗口拉到前台**：无条件点两下会把开关来回拨（实测主题两下翻回浅色，`shell-ui.json` 却是 `dark:false`）。改成「第一次点两下（激活 + 点），之后只点一下」。
+3. **Avalonia 的 `InvokePattern` 在导航项上不可用**（`不支持的模式`），按钮上可用但有例外；一律「先 Invoke，失败退继承模式，再退鼠标」。
+4. **窄屏下列表页会横向溢出**（I-06）：837 px 窗口（150% 缩放，≈520 DIP）下，首页正常，但订阅/配置页的 notice 条、卡片和弹层都画到窗口右沿之外，`删除` 确认框有一半在屏外，所以判据 7 的 UI 那一步点不到确认。这不是这一片引入的，是切片 1 的窗口/布局自适应没做完，登记 I-06 到 P2 响应式那一轮。
+5. **`cleanup.sh` 会删 home 下 `*.ps1/*.png`**：每轮重推驱动，截图先拉回本机。
+6. **`APPDATA` 环境变量对壳无效**：.NET 走 `SHGetKnownFolderPath`，壳永远读写真实 `%APPDATA%\com.xmatrix.client`；想隔离只能临时把 `core.endpoint` 指过去（子代理自测时这么干过，已还原）。
+
+### 一句实话
+
+订阅与配置这两页的功能面是真跑通的（建/拉/显示原话、建/切/切回、主题记住），但**窗口窄到 837 px 时这两页的右半边会画到屏幕外**（I-06），所以「删除当前配置被拒」的 UI 那一步我只验到 core 的原话（400），没能在界面上点到确认框；`合并覆盖` 的编辑、订阅的间隔/启用编辑、流量统计都还没做（切片 3 与后续）。英/繁两套文案这一片没另看。

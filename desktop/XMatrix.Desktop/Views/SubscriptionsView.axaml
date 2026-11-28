@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:XMatrix.Desktop.Models"
+             x:Class="XMatrix.Desktop.Views.SubscriptionsView">
+
+  <Grid>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+
+      <!-- Toolbar: one wrapping row of buttons, then the summary on its own
+           line. Nothing here is fixed-width, so the 360-DIP narrow page simply
+           wraps instead of pushing a button off the edge. -->
+      <StackPanel Spacing="8">
+        <WrapPanel Orientation="Horizontal">
+          <Button Classes="primary" Content="新建订阅" Margin="0,0,8,8" Click="OnCreateOpen" />
+          <Button Classes="btn" Content="刷新" Margin="0,0,0,8" Click="OnRefresh" />
+        </WrapPanel>
+        <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <Border x:Name="NoticeBar" Grid.Row="1" Classes="notice" IsVisible="False">
+        <TextBlock x:Name="NoticeText" />
+      </Border>
+
+      <Grid Grid.Row="2">
+        <ListBox x:Name="SubscriptionList" Classes="transparent"
+                 SelectionMode="Single"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="models:SubscriptionItem">
+              <Border Classes="panel" Padding="16" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Name}" Classes="card-title"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                                Margin="8,0,0,0">
+                      <Border Classes="badge success" IsVisible="{Binding IsHealthy}">
+                        <TextBlock Text="正常" />
+                      </Border>
+                      <Border Classes="badge danger" IsVisible="{Binding HasError}">
+                        <TextBlock Text="更新失败" />
+                      </Border>
+                      <Border Classes="badge" IsVisible="{Binding IsNeverUpdated}">
+                        <TextBlock Text="未更新" />
+                      </Border>
+                      <Border Classes="badge warning" IsVisible="{Binding ShowDisabledBadge}">
+                        <TextBlock Text="已停用" />
+                      </Border>
+                    </StackPanel>
+                  </Grid>
+
+                  <TextBlock Text="{Binding Url}" Classes="mono"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding MetaText}" Classes="muted" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding ExtraText}" Classes="muted" TextWrapping="Wrap"
+                             IsVisible="{Binding ShowExtra}" />
+                  <!-- last_error / the failed pull's own sentence, in full. -->
+                  <TextBlock Text="{Binding ErrorText}" Classes="field-error"
+                             IsVisible="{Binding HasError}" />
+
+                  <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                             Margin="0,2,0,0">
+                    <Button Classes="btn sm" Content="{Binding UpdateLabel}"
+                            IsEnabled="{Binding CanUpdate}" Margin="0,0,8,0"
+                            Click="OnUpdate" />
+                    <Button Classes="danger sm" Content="删除" Click="OnDelete" />
+                  </WrapPanel>
+
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
+          <TextBlock Text="还没有订阅" Classes="card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="用上面的「新建订阅」添加一条 http(s) 链接。更新只替换这条订阅导入的节点，不会动别的来源。"
+                     Classes="muted" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="380" />
+        </StackPanel>
+      </Grid>
+
+    </Grid>
+
+    <!-- New subscription overlay. MaxHeight is set from code on open (and on
+         resize) so the form scrolls instead of losing its buttons on a short
+         window. -->
+    <Grid x:Name="CreateLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="CreateCard" Classes="dialog" MaxWidth="460" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Classes="form">
+            <TextBlock Text="新建订阅" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="只导入节点。创建后会立刻按地址拉取一次；拉不到会保留这条并显示 core 的原话。"
+                       Classes="muted" TextWrapping="Wrap" />
+            <StackPanel Spacing="2">
+              <TextBlock Text="名称" Classes="field-label" />
+              <TextBox x:Name="CreateName" Classes="input" Watermark="例如：机场 A" />
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Text="订阅地址" Classes="field-label" />
+              <TextBox x:Name="CreateUrl" Classes="input" Watermark="https://…" />
+            </StackPanel>
+            <TextBlock x:Name="CreateError" Classes="field-error" IsVisible="False" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Classes="ghost" Content="取消" Click="OnCreateCancel" />
+              <Button x:Name="CreateSubmit" Classes="primary" Content="创建并拉取"
+                      Click="OnCreateSubmit" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Delete confirmation overlay. -->
+    <Grid x:Name="ConfirmLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="ConfirmCard" Classes="dialog" MaxWidth="420" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Classes="form">
+            <TextBlock Text="删除订阅" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock x:Name="ConfirmText" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock Text="这条订阅导入的节点会一起消失；无法撤回。"
+                       Classes="field-error" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Classes="ghost" Content="取消" Click="OnConfirmCancel" />
+              <Button x:Name="ConfirmDelete" Classes="danger" Content="删除" Click="OnConfirmDelete" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+  </Grid>
+</UserControl>

@@ -81,7 +81,7 @@
       <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
         <TextBlock Text="没有节点" FontSize="15" FontWeight="SemiBold"
                    HorizontalAlignment="Center" />
-        <TextBlock Text="core 的 /nodes 返回了空列表。先在 store.json 里放节点，再点刷新。"
+        <TextBlock Text="core 的 /nodes 返回了空列表。先给当前配置加节点（从订阅导入，或在 core 里添加），再点刷新。"
                    Classes="muted" TextWrapping="Wrap" MaxWidth="360" TextAlignment="Center" />
       </StackPanel>
     </Grid>

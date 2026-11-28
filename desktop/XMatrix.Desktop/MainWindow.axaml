@@ -3,7 +3,7 @@
         x:Class="XMatrix.Desktop.MainWindow"
         Title="X-Matrix"
         Width="1100" Height="720"
-        MinWidth="620" MinHeight="480"
+        MinWidth="480" MinHeight="420"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BgBase}"
         FontFamily="{StaticResource FontSans}"
