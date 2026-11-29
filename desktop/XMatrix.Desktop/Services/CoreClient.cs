@@ -229,6 +229,23 @@ public sealed class CoreClient : IDisposable
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    /// <summary>
+    /// <c>GET /health</c>: the liveness probe. The router answers
+    /// <c>{"ok":true,"version":"…"}</c> and, like every other route, requires the
+    /// token header. Used before a launch and while waiting for one, so an endpoint
+    /// file left behind by a crashed core is never mistaken for a live one.
+    /// </summary>
+    public async Task<bool> HealthAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.GetAsync("health", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        string text = await response.Content.ReadAsStringAsync(cancellationToken);
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.ValueKind == JsonValueKind.Object
+               && document.RootElement.TryGetProperty("ok", out var ok)
+               && ok.ValueKind == JsonValueKind.True;
+    }
+
     // ── subscriptions ────────────────────────────────────────────────────────
     // Every one of these routes is POST; the task brief wrote GET, the router
     // does not have a GET for them.

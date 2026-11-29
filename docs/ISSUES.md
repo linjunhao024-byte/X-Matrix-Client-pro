@@ -106,5 +106,5 @@
 - **原因**：P0/P1 的验收脚本都是先手动起 core 再起壳（`run-p2e.bat` 的 `start "" x-matrix.exe --serve`），壳这边从来没有「core 不在就自己拉一个」的逻辑。
 - **处置**：P3 切片 2 第一件事——壳启动时若 `core.endpoint` 缺失或 pid 不活，就用 `CREATE_NO_WINDOW` 起同目录（或 `engines` 同级）的 `x-matrix.exe --serve`，等到 endpoint 出现再联调；壳退出时若不是「复用了已有 core」就把它关掉。已有 core 在跑就复用，不重复起。
 - **同时要解决**：core 的 `autostart.rs` 与壳的 `AutostartService` 都往同一个 `X-Matrix` 值写自己（`src-tauri/src/services/settings.rs:150` vs `desktop/XMatrix.Desktop/Services/AutostartService.cs:29`），现在靠壳后写压过 core。P4 收口只留一处。
-- **状态**：未修（下一片处理）。
+- **状态**：**已修（2026-11-29，§77）**。壳现在 `Program.cs:48` 在建 UI 之前 `CoreProcess.EnsureRunningAsync`，复用/自己起/退出关停三种情形都有真机证据（`shells/cores` 计数 + `shell.log` + `core.out.log`）。剩下的「core 与壳双写 `X-Matrix` 自启值」仍在，P4 收口只留一处。
 

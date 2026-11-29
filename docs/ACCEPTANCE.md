@@ -2927,3 +2927,74 @@ P2 的倒数第二片：**设置页 10 组字段和关于页的能力表，全�
 
 - **壳不会自己拉起 core**。现在 `XMatrix.Desktop.exe` 单独启动会显示「core 未运行」。这意味着「开机自启」目前只会拉起一个空壳。这记成 **I-10**，下一片第一件事就是把 core 的启动/守护收进壳里（隐藏窗口起 `x-matrix.exe --serve`、退出时关掉、已有 endpoint 就复用）。
 - **core 与壳都写同一个 `X-Matrix` 自启值**（core 写自己、壳写自己），现在靠「壳后写」压过 core。这属于设计上的重复，P4 收口时应该只留一处（要么 core 不再写，要么壳不再写）。
+
+## §77 P3 切片 2：壳自己管 core 的生死 + 提权提示 + 热键反馈（2026-11-29）
+
+### 这一节要证明什么
+
+§76 留下了 I-10：壳不会自己起 core，开机自启只拉起一个「连不上 core」的空壳。这一片把它修掉，并顺手把提权与热键两处「假开关嫌疑」验实：
+
+1. **只起壳**（不预先跑 core）：壳自己把 core 拉起来，界面显示 `core 已连接`，而且系统里只有一个 `x-matrix.exe --serve`。
+2. **关壳**：自己起的 core 跟着退出，`core.endpoint` 消失。
+3. **先手动起 core 再起壳**：壳复用它、不重复起；此时关壳，core **不**退出（不是它起的，不归它管）。
+4. **提权行**说真话：已提权就说已提权、按钮禁掉并写「无需提权」；没提权就给「以管理员身份重启」，UAC 被拒只报错不退出。
+5. **热键输入**：填一个 core 不认的组合，core 的原话要出现在那一行下面；改回合法值再保存，那句话要消失。
+
+### 验法
+
+`D:/tmp/shots/p3b-accept.sh <label> <phase> <seed>`，三个 phase：
+
+- `solo`（seed `quit`：`close_to_tray=false`）：启动脚本**故意不**起 core，只 `start "" XMatrix.Desktop.exe` → 等窗口 → 记 `ShellProcs/CoreProcs` 计数、`core.endpoint` 内容、界面文字 → 对主窗口 `PostMessage(WM_CLOSE)` → 6 秒后再数一遍。
+- `reuse`：先 `start "" x-matrix.exe --serve`，4 秒后再起壳 → 同样数一遍 → 关壳 → 6 秒后再数一遍（core 必须还在）。
+- `ui`（seed `default`）：进设置页 → 读 `elevation-status` 与 `elevation-restart` 两个 AutomationId 的文本/可用性 → 在 `hotkey-mode` 里填 `Ctrl+Shift+Nope` → 保存 → 读 `hotkey-mode-hint` → 改回 `Ctrl+Shift+M` → 保存 → 再读一次。
+
+驱动 `D:/tmp/shots/p3b-e2e.ps1`（第一行 `SetProcessDPIAware()`）。进程计数一律用 `Get-CimInstance Win32_Process -Filter "Name='x-matrix.exe'"`，不是看窗口。
+
+### 判据
+
+| # | 判据 | 实测（solo1/solo2） |
+|---|---|---|
+| 1 | 只起壳也能连上 core | `s2 has connected text: True`；`s4 status texts: core 已连接` |
+| 2 | 系统里只有一个 core | `s1 shells=1 cores=1 endpoint=port=11365 pid=8400` |
+| 3 | 壳的日志说得清它是自己起的 | `shell.log`: `启动：已起 core（pid 8400，端口 11365）。` |
+| 4 | core 的日志也有同一件事 | `core.out.log`: `启动 core：C:\p3b\x-matrix.exe --serve（壳 pid 3640）` / `core 就绪：pid 8400，端口 11365。` |
+| 5 | 关壳后 core 跟着退出 | `s6 after close: shells=0 cores=0 endpoint=absent` |
+| 6 | 关停路径写在日志里 | `退出：已请求自己起的 core（pid 8400）shutdown。` / `退出：自己起的 core（pid 8400）已正常退出。` |
+
+| # | 判据 | 实测（reuse1） |
+|---|---|---|
+| 7 | 已有 core 时复用、不重复起 | `s1 shells=1 cores=1 endpoint=port=11417 pid=3712`（起壳前后同一个 pid） |
+| 8 | 日志写明是复用 | `shell.log`: `启动：复用已在运行的 core（pid 3712，端口 11417）。` |
+| 9 | 关壳时不动别人的 core | `s6 after close: shells=0 cores=1 endpoint=port=11417 pid=3712` |
+| 10 | 日志写明不关它 | `退出：core 不是本壳起的（或没起过），不关它。` |
+
+| # | 判据 | 实测（ui1） |
+|---|---|---|
+| 11 | 提权状态如实 | `u1 elevation status text: 已以管理员身份运行`（云电脑 `EnableLUA=0`，进程确实是提权的） |
+| 12 | 已提权时按钮禁用且改文案 | `u2 elevation button: found enabled=False name=无需提权` |
+| 13 | 非法热键显示 core 原话 | `u4 hint after bad: 看不懂「Nope」这个按键；可以是 A–Z、0–9、F1–F24，或 Space/Enter/Tab/Esc/方向键` |
+| 14 | 改回合法值后错误消失 | `u6 hint after good: MISSING`、`u7 still says error:`（空）—— 成功后这一行不再出现在界面树里 |
+| 15 | 这些操作没碰系统代理 | `u8 reg: 0`，收尾 `ProxyEnable=0x0` |
+
+### 设计理由
+
+- **复用判据为什么是「端点可解析 + pid 活着 + `/health` 通」三重**：只看 pid 会被 PID 复用骗（重启后旧 pid 可能属于别的进程）；只看 endpoint 文件会被残留文件骗（进程崩了文件还在）。三重都过才认「有活着的 core」。
+- **pid 活着但 `/health` 5 秒不应答，选择「仍然起自己的一个」**：宁可短暂出现两个进程，也不让用户永远卡在「有 pid 但连不上」的死局。这条取舍写在这里，是拍过板的决定，不是遗漏。
+- **提权重启先把自己起的 core 干净关掉**：跨进程交接 core 的所有权要传 token 与 pid，还要防「新实例起来时旧 core 已被杀」的竞态，收益只是一个不到 1 秒的重启空档。选简单可靠的那条，代价写在 README。
+- **热键错误归属用「原话里的 token」而不是自己另写一套解析**：core 已经有一份解析器（`src-tauri/src/hotkeys.rs`），壳再写一份一定会漂移。归不上就放顶部提示条，绝不硬塞到某个框里假装是那一项的问题。
+
+### 坑
+
+1. **`WinsOf` 拿到的第一个句柄不一定是主窗口**。第一轮 `PostMessage(WM_CLOSE)` 打到壳的一个辅助窗口上，日志里根本没有「退出」记录，进程还活着。改成 `Get-Process -Id … .MainWindowHandle` 才对（`solo2` 通过）。**别用「枚举到的所有窗口都发一遍」代替主窗口**——发到错误句柄是静默无效。
+2. **`Get-Member`-式的探针会骗人**：`Test-Path` 为真不等于 endpoint 可用，`Process` 存在不等于 core 可用。判据一律用「文件能解析 + pid 活 + `/health` 200」。
+3. **core 自己的 stderr 没进 `core.out.log`**：这个文件里只有壳写的三行（启动/就绪/失败），core 自己的输出走的是它自己的日志目录。所以「热键注册成功」这一条这一轮**没有独立证据**，只能靠 §60 的 `PostMessage(0x0312, id)` 结论与这里的错误回显链路。
+4. **`schtasks /it` 起的进程没有前台焦点**：`Nav` 第一次点侧栏只把窗口拉前台，第二次才生效（`armed` 那套仍要保留）。
+5. **本机红线**：这一片全程没在本机跑任何产品 exe；`dotnet build` 0 警告 0 错误（子代理那边报 2 条 `NU1900`，是它本机连不上 nuget.org，我这边复跑为 0）。
+
+### 一句实话
+
+**热键「真的能按下生效」这一条这一轮没有新证据**：我验的是「编辑 → 保存 → core 拒绝/接受 → 界面回显」这条链，注册本身依赖 core 的 `RegisterHotKey`（§60 用 `PostMessage(0x0312, id)` 验过动作链，真实物理按键在本机自动化里按不到别的进程）。
+
+**提权的两条分支只验到了「已提权」那一条**：云电脑 `EnableLUA=0`，造不出「非管理员且能弹 UAC」的环境，所以「以管理员身份重启 → UAC → 新实例接上 → 旧实例退出」这条路径仍未验（与 §56 同一台机器的同一限制）。UAC 取消（Win32 1223）只做了代码路径与文案，没有真机证据。
+
+I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺口：托盘图标仍无 tooltip；core 与壳仍各写一次 `X-Matrix` 自启值（P4 收口只留一处）。

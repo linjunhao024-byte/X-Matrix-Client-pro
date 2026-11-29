@@ -683,3 +683,13 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 
 **未做（下一片）**：壳不会自己起 core（I-10）；托盘没有 tooltip；托盘菜单项自动化点不到（回调与界面按钮同方法，已分别验过）。
 
+### §0.33 壳管 core 的生死 / 提权行 / 热键回显（P3 切片 2，I-10 关闭）
+
+`desktop/XMatrix.Desktop/Services/CoreProcess.cs`：`EnsureRunningAsync`（端点可解析 + pid 活 + `GET /health` 三重判活；健康 → 复用并清空 `_owned`；pid 活但 `/health` 5 秒不应答 → 记日志后仍起自己的一个）、`LaunchAsync`（同目录或上三级找 `x-matrix.exe`，`UseShellExecute=false` + `CreateNoWindow=true`，stdout/stderr 追加到 `%APPDATA%\com.xmatrix.client\logs\core.out.log`，每 200ms 轮询最多 15 秒，三种失败文案都带日志路径）、`ShutdownOwnedAsync`（只对自己起的 pid `POST /shutdown` → 等端点消失 5 秒 → `Process.Kill(entireProcessTree:true)` 兜底并写 `shell.log`）。三条退出路径（托盘退出 / `close_to_tray=false` 的 × / `ShutdownRequested`）共用它。
+
+提权：`SettingsView.axaml:136-148` 三件套（`elevation-status` / `elevation-restart` / `elevation-error`），`MainWindow.axaml.cs:693 RestartElevatedAsync` 用 `Verb="runas"` + `--relaunch-wait=<pid>`；UAC 取消（Win32 1223）只报红字不退出；已提权时按钮禁用并写「无需提权」。
+
+热键：不自研解析，错误原话全部来自 core 400 message，按 `「raw」`/`「token」` 字面归属到四个输入框（`hotkey-toggle/window/mode/test-all`），归不上只进顶部 NoticeBar；保存成功统一刷四行（同值赋值不触发 `TextChanged`，必须显式刷）。
+
+坑：`WinsOf` 的第一个句柄不一定是主窗口（`PostMessage(WM_CLOSE)` 会静默无效），要用 `Get-Process -Id … .MainWindowHandle`；`Test-Path` endpoint 为真 ≠ core 可用。
+

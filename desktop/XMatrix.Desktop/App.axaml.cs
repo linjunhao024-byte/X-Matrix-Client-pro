@@ -35,6 +35,22 @@ public partial class App : Application
             // be brought back, and its menu must exist before the user can click it.
             window.InitializeShell();
 
+            // Third exit path (besides the tray's 退出 and close_to_tray=false's X):
+            // anything that asks the lifetime to shut down — an OS session end, a
+            // future caller — goes through the same core-aware exit. The handler
+            // cancels the immediate shutdown and lets ExitApplicationAsync do the
+            // /shutdown first; when it finally calls desktop.Shutdown() the
+            // IsExiting flag lets that second request through.
+            desktop.ShutdownRequested += (_, shutdown) =>
+            {
+                if (_window is null || _window.IsExiting)
+                {
+                    return;
+                }
+                shutdown.Cancel = true;
+                _ = _window.ExitApplicationAsync();
+            };
+
             if (startMinimized)
             {
                 MainWindow.Log("启动：start_minimized=true，不显示主窗口，只留托盘。");

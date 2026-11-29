@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Avalonia;
@@ -205,6 +207,7 @@ public partial class MainWindow : Window
         _settingsView = new SettingsView();
         _settingsView.SaveRequested += async (_, document) => await SaveSettingsAsync(document);
         _settingsView.ReloadRequested += async (_, _) => await ReloadSettingsAsync();
+        _settingsView.ElevationRestartRequested += (_, _) => _ = RestartElevatedAsync();
 
         _aboutView = new AboutView();
         _aboutView.RefreshRequested += async (_, _) => await RefreshAsync();
@@ -634,10 +637,14 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
+    /// <summary>True once the single exit path has started (App's shutdown hook reads it).</summary>
+    internal bool IsExiting => _exiting;
+
     /// <summary>
-    /// The one exit path: ask the core to shut its engine down (which restores the
-    /// system proxy), drop the tray, then end the process. Idempotent — a double
-    /// click on "退出" runs the core call once.
+    /// The one exit path: stop the core this shell started (which is what restores
+    /// the system proxy), drop the tray, then end the process. Idempotent — a double
+    /// click on "退出" runs the core call once. A core that was already running when
+    /// the shell started is nobody's to kill here: CoreProcess tracks ownership.
     /// </summary>
     internal async Task ExitApplicationAsync()
     {
@@ -648,24 +655,18 @@ public partial class MainWindow : Window
 
         _exiting = true;
 
-        var client = _client;
-        if (client is not null)
+        try
         {
-            try
-            {
-                await client.ShutdownAsync();
-                Log("退出：已请求 core /shutdown（含还原系统代理）。");
-            }
-            catch (Exception error)
-            {
-                // A core that already died is not a reason to keep the shell alive.
-                Log($"退出：/shutdown 失败，仍然退出：{error.GetType().Name}: {error.Message}");
-            }
+            await CoreProcess.ShutdownOwnedAsync();
         }
-        else
+        catch (Exception error)
         {
-            Log("退出：core 未连接，跳过 /shutdown。");
+            // A core that already died is not a reason to keep the shell alive.
+            Log($"退出：关停自己起的 core 失败，仍然退出：{error.GetType().Name}: {error.Message}");
         }
+
+        _client?.Dispose();
+        _client = null;
 
         _trayHeartbeat?.Stop();
         _trayHeartbeat = null;
@@ -679,6 +680,54 @@ public partial class MainWindow : Window
         {
             desktop.Shutdown();
         }
+    }
+
+    /// <summary>
+    /// "以管理员身份重启": relaunch this exe through the shell with the runas verb,
+    /// then exit. The new copy waits for this pid (<c>--relaunch-wait</c>) and only
+    /// then takes the single-instance mutex, so the handover never bounces off the
+    /// guard. A cancelled UAC prompt (error 1223) or any other failure is shown in
+    /// the settings card and the shell keeps running — declining elevation is not
+    /// a reason to lose the window.
+    /// </summary>
+    private async Task RestartElevatedAsync()
+    {
+        string? exe = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(exe))
+        {
+            _settingsView.ShowElevationFailure("找不到本程序的可执行文件路径，无法提权重启。");
+            return;
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = exe,
+            Arguments = $"--relaunch-wait={Environment.ProcessId}",
+            WorkingDirectory = AppContext.BaseDirectory,
+            UseShellExecute = true,
+            Verb = "runas",
+        };
+
+        try
+        {
+            Process.Start(startInfo);
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == 1223)
+        {
+            // ERROR_CANCELLED: the user said no at the UAC prompt.
+            Log("提权：用户在 UAC 里取消了授权，继续以普通权限运行。");
+            _settingsView.ShowElevationFailure("你取消了 UAC 授权，程序继续以普通权限运行（TUN 仍然不可用）。");
+            return;
+        }
+        catch (Exception error)
+        {
+            Log($"提权：重启失败：{error.GetType().Name}: {error.Message}");
+            _settingsView.ShowElevationFailure($"提权重启失败（{error.GetType().Name}: {error.Message}），程序继续以普通权限运行。");
+            return;
+        }
+
+        Log("提权：已拉起管理员实例，关闭当前窗口。");
+        await ExitApplicationAsync();
     }
 
     /// <summary>
@@ -828,10 +877,15 @@ public partial class MainWindow : Window
         _client?.Dispose();
         _client = null;
 
-        var endpoint = CoreEndpoint.TryRead();
-        if (endpoint is null)
+        // The shell owns the core's lifetime (I-10): an endpoint that is missing,
+        // stale, or pointing at a dead pid is repaired here instead of being
+        // reported as "go run an exe by hand". EnsureRunning reuses a live core and
+        // only launches when there is none, so a refresh also recovers a core that
+        // died while the window sat in the tray.
+        CoreStartResult ensured = await CoreProcess.EnsureRunningAsync();
+        if (ensured.Endpoint is not { } endpoint)
         {
-            ShowCoreDown("core 未运行 — 先启动 x-matrix.exe --serve，再点刷新。");
+            ShowCoreDown(ensured.Message ?? "core 起不来。");
             return;
         }
 
@@ -991,6 +1045,9 @@ public partial class MainWindow : Window
         {
             _settingsView.RenderDisconnected();
         }
+        // The elevation line is answered by /elevate/app_elevated, not by the
+        // settings document, so it is set even when the document failed to load.
+        _settingsView.SetElevation(_elevated);
         if (_appInfo is { } info)
         {
             _aboutView.RenderAppInfo(info);
@@ -1046,6 +1103,7 @@ public partial class MainWindow : Window
         _logsView.StopFollow();
 
         _settingsView.RenderDisconnected();
+        _settingsView.SetElevation(null);
         _aboutView.RenderElevated(null);
     }
 
@@ -1158,6 +1216,10 @@ public partial class MainWindow : Window
         catch (CoreException error)
         {
             // Verbatim: the Rust side wrote this sentence for a person to read.
+            // When the sentence names the offending key or token, the same text is
+            // also pinned under the matching hotkey box, so the user does not have
+            // to guess which of the four is wrong. It is never reworded.
+            _settingsView.ShowHotkeyIssue(error.Message);
             _settingsView.ShowNotice(error.Message, true);
         }
         catch (Exception error)

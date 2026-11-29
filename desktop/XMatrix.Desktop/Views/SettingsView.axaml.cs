@@ -104,6 +104,147 @@ public partial class SettingsView : UserControl
         SaveStatus.Text = "core 未连接，读不到设置。";
     }
 
+    // ---- elevation (TUN needs an elevated core) ---------------------------
+
+    /// <summary>Raised by the "以管理员身份重启" button; the window owns the relaunch.</summary>
+    public event EventHandler? ElevationRestartRequested;
+
+    /// <summary>
+    /// Render the elevation answer from <c>POST /elevate/app_elevated</c>. Three
+    /// states, kept distinct: true = already administrator, false = not an
+    /// administrator (the button is offered), null = the core did not answer (the
+    /// button is disabled and the line says so) — "unknown" must never read as
+    /// "not admin", because TUN and system proxy fail differently.
+    /// </summary>
+    public void SetElevation(bool? elevated)
+    {
+        if (ElevationText is null)
+        {
+            return;
+        }
+
+        switch (elevated)
+        {
+            case true:
+                // Wording is fixed by the acceptance sheet; the cause lives on the
+                // disabled button (label + tooltip) so it is visible, not guessed.
+                ElevationText.Text = "已以管理员身份运行";
+                ElevationButton.Content = "无需提权";
+                ElevationButton.IsEnabled = false;
+                ToolTip.SetTip(ElevationButton, "当前已经是管理员，不需要重复提权。");
+                break;
+            case false:
+                ElevationText.Text = "当前不是管理员：TUN 需要内核服务，系统代理不受影响";
+                ElevationButton.Content = "以管理员身份重启";
+                ElevationButton.IsEnabled = true;
+                ToolTip.SetTip(ElevationButton, "会弹 UAC 确认框；授权后本程序以管理员身份重新启动。");
+                break;
+            default:
+                ElevationText.Text = "不知道当前是否以管理员身份运行（core 没应答）。";
+                ElevationButton.Content = "以管理员身份重启";
+                ElevationButton.IsEnabled = false;
+                ToolTip.SetTip(ElevationButton, "core 没连上，先连上再判断。");
+                break;
+        }
+
+        ElevationError.Text = string.Empty;
+        ElevationError.IsVisible = false;
+    }
+
+    /// <summary>
+    /// Show why the elevated relaunch did not happen (UAC declined, exe path
+    /// missing…). The shell keeps running: declining elevation is not an exit.
+    /// </summary>
+    public void ShowElevationFailure(string message)
+    {
+        ElevationError.Text = message;
+        ElevationError.IsVisible = true;
+    }
+
+    private void OnElevationRestart(object? sender, RoutedEventArgs e)
+        => ElevationRestartRequested?.Invoke(this, EventArgs.Empty);
+
+    // ---- hotkey feedback (the core's 400 sentence, pinned under its box) ---
+
+    /// <summary>
+    /// Pin the core's verbatim rejection sentence under the hotkey box it is
+    /// about. The core message names either the whole raw string ("快捷键「…」…")
+    /// or the offending token ("看不懂「Nope」…"), never the field, so attribution
+    /// is a literal match against what each box currently holds. Returns true when
+    /// a box was found; false means the sentence stays only in the notice bar —
+    /// it is never attached to a box by guesswork.
+    /// </summary>
+    public bool ShowHotkeyIssue(string message)
+    {
+        bool matched = false;
+        foreach ((TextBox box, TextBlock hint) in HotkeyRows())
+        {
+            string raw = (box.Text ?? string.Empty).Trim();
+            if (raw.Length == 0 || !HotkeyMessageMentions(message, raw))
+            {
+                continue;
+            }
+
+            hint.Text = message;
+            hint.Classes.Set("muted", false);
+            hint.Classes.Set("field-error", true);
+            hint.IsVisible = true;
+            matched = true;
+        }
+        return matched;
+    }
+
+    private static bool HotkeyMessageMentions(string message, string raw)
+    {
+        // Whole string first ("快捷键「Ctrl+Shift+Nope」里…"), then each token
+        // ("「Nope」…"). Case-insensitive: the user may type ctrl+shift+nope while
+        // the core echoes the canonical spelling in the duplicate-key message.
+        if (message.Contains("「" + raw + "」", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        foreach (string token in raw.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (token.Length > 0 && message.Contains("「" + token + "」", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private (TextBox Box, TextBlock Hint)[] HotkeyRows() =>
+    [
+        (HotkeyToggleBox, HotkeyToggleHint),
+        (HotkeyWindowBox, HotkeyWindowHint),
+        (HotkeyModeBox, HotkeyModeHint),
+        (HotkeyTestAllBox, HotkeyTestAllHint),
+    ];
+
+    private void OnHotkeyTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        // Editing a row clears its old complaint; the next save re-judges it.
+        foreach ((TextBox box, TextBlock hint) in HotkeyRows())
+        {
+            if (ReferenceEquals(box, sender))
+            {
+                SetHotkeyHint(hint, box.Text);
+                return;
+            }
+        }
+    }
+
+    /// <summary>An empty box means "not registered"; a filled one stays quiet.</summary>
+    private static void SetHotkeyHint(TextBlock hint, string? text)
+    {
+        bool empty = string.IsNullOrWhiteSpace(text);
+        hint.Text = empty ? "未注册（留空即关闭这一项）" : string.Empty;
+        hint.Classes.Set("field-error", false);
+        hint.Classes.Set("muted", true);
+        hint.IsVisible = empty;
+    }
+
     private void FillFrom(JsonObject document)
     {
         _loading = true;
@@ -153,6 +294,14 @@ public partial class SettingsView : UserControl
             HotkeyWindowBox.Text = SettingsDocument.Str(document, "hotkey_window", SettingsDocument.DefaultHotkeyWindow);
             HotkeyModeBox.Text = SettingsDocument.Str(document, "hotkey_mode", SettingsDocument.DefaultHotkeyMode);
             HotkeyTestAllBox.Text = SettingsDocument.Str(document, "hotkey_test_all", SettingsDocument.DefaultHotkeyTestAll);
+
+            // TextChanged already ran per box, but a same-value assignment raises no
+            // event, so refresh all four explicitly: a rejected row must not keep
+            // its old red sentence after a successful save re-reads the document.
+            foreach ((TextBox box, TextBlock hint) in HotkeyRows())
+            {
+                SetHotkeyHint(hint, box.Text);
+            }
 
             PromptElevationCheck.IsChecked = SettingsDocument.Flag(document, "prompt_elevation", true);
             LiteModeCheck.IsChecked = SettingsDocument.Flag(document, "lite_mode", false);

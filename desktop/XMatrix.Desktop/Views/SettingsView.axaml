@@ -131,6 +131,21 @@
               <CheckBox x:Name="CloseToTrayCheck" Content="关窗口收到托盘（close_to_tray）" />
             </WrapPanel>
             <TextBlock x:Name="AutostartHint" Classes="muted" TextWrapping="Wrap" />
+            <!-- Elevation: TUN needs an elevated core, the system proxy does not.
+                 The answer comes from POST /elevate/app_elevated, so "unknown" is a
+                 real state (core not connected) and is never shown as "not admin". -->
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,6,0,0">
+              <TextBlock x:Name="ElevationText" Grid.Row="0" Grid.Column="0" Classes="muted"
+                         TextWrapping="Wrap" VerticalAlignment="Center"
+                         AutomationProperties.AutomationId="elevation-status" />
+              <Button x:Name="ElevationButton" Grid.Row="0" Grid.Column="1" Margin="12,0,0,0"
+                      Classes="btn sm" Content="以管理员身份重启"
+                      AutomationProperties.AutomationId="elevation-restart"
+                      Click="OnElevationRestart" />
+              <TextBlock x:Name="ElevationError" Grid.Row="1" Grid.ColumnSpan="2"
+                         Classes="field-error" TextWrapping="Wrap" IsVisible="False"
+                         AutomationProperties.AutomationId="elevation-error" />
+            </Grid>
           </StackPanel>
         </Border>
 
@@ -235,19 +250,31 @@
             <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,12,Auto">
               <StackPanel Grid.Column="0" Grid.Row="0">
                 <TextBlock Text="启停内核（hotkey_toggle）" Classes="field-label" />
-                <TextBox x:Name="HotkeyToggleBox" Classes="input" Watermark="Ctrl+Shift+X" />
+                <TextBox x:Name="HotkeyToggleBox" AutomationProperties.AutomationId="hotkey-toggle" Classes="input" Watermark="Ctrl+Shift+X"
+                         TextChanged="OnHotkeyTextChanged" />
+                <TextBlock x:Name="HotkeyToggleHint" Classes="muted" TextWrapping="Wrap" IsVisible="False"
+                           AutomationProperties.AutomationId="hotkey-toggle-hint" />
               </StackPanel>
               <StackPanel Grid.Column="2" Grid.Row="0">
                 <TextBlock Text="显示/隐藏窗口（hotkey_window）" Classes="field-label" />
-                <TextBox x:Name="HotkeyWindowBox" Classes="input" Watermark="Ctrl+Shift+W" />
+                <TextBox x:Name="HotkeyWindowBox" AutomationProperties.AutomationId="hotkey-window" Classes="input" Watermark="Ctrl+Shift+W"
+                         TextChanged="OnHotkeyTextChanged" />
+                <TextBlock x:Name="HotkeyWindowHint" Classes="muted" TextWrapping="Wrap" IsVisible="False"
+                           AutomationProperties.AutomationId="hotkey-window-hint" />
               </StackPanel>
               <StackPanel Grid.Column="0" Grid.Row="2">
                 <TextBlock Text="切换模式（hotkey_mode）" Classes="field-label" />
-                <TextBox x:Name="HotkeyModeBox" Classes="input" Watermark="Ctrl+Shift+M" />
+                <TextBox x:Name="HotkeyModeBox" AutomationProperties.AutomationId="hotkey-mode" Classes="input" Watermark="Ctrl+Shift+M"
+                         TextChanged="OnHotkeyTextChanged" />
+                <TextBlock x:Name="HotkeyModeHint" Classes="muted" TextWrapping="Wrap" IsVisible="False"
+                           AutomationProperties.AutomationId="hotkey-mode-hint" />
               </StackPanel>
               <StackPanel Grid.Column="2" Grid.Row="2">
                 <TextBlock Text="测速全部节点（hotkey_test_all）" Classes="field-label" />
-                <TextBox x:Name="HotkeyTestAllBox" Classes="input" Watermark="Ctrl+Shift+T" />
+                <TextBox x:Name="HotkeyTestAllBox" AutomationProperties.AutomationId="hotkey-test-all" Classes="input" Watermark="Ctrl+Shift+T"
+                         TextChanged="OnHotkeyTextChanged" />
+                <TextBlock x:Name="HotkeyTestAllHint" Classes="muted" TextWrapping="Wrap" IsVisible="False"
+                           AutomationProperties.AutomationId="hotkey-test-all-hint" />
               </StackPanel>
             </Grid>
           </StackPanel>
