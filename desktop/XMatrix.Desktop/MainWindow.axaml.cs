@@ -1456,12 +1456,13 @@ public partial class MainWindow : Window
         {
             JsonObject saved = await client.SaveSettingsAsync(document, null);
 
-            // auto_start ends up in the registry. The core's save writes its own
-            // `X-Matrix` value pointing at x-matrix.exe; the shell writes its own
-            // `X-Matrix Desktop` value pointing at itself, and never touches the
-            // core's. Each build thus owns one value, and a later save by either
-            // cannot clobber the other's entry.
-            bool autostartWanted = SettingsDocument.Flag(saved, "auto_start", fallback: false);
+            // The shell's 「开机自启」 switch owns its own `X-Matrix Desktop`
+            // value pointing at this program; it never writes the core's
+            // `auto_start`. The core's plain `X-Matrix` value belongs to the
+            // Tauri build, and the save only touches it if that field changed —
+            // which it cannot from here, because the payload keeps the value the
+            // core sent. So a shell save leaves the core's entry exactly as is.
+            bool autostartWanted = _settingsView.AutoStartWanted;
             bool autostartWritten = AutostartService.TrySetEnabled(autostartWanted, out string autostartError);
             if (!autostartWritten)
             {
@@ -1554,11 +1555,11 @@ public partial class MainWindow : Window
                 + $"test_timeout_ms={SettingsDocument.Int(saved, "test_timeout_ms", 0)}、"
                 + $"dns_servers=\"{SettingsDocument.Str(saved, "dns_servers", string.Empty)}\"；"
                 + $"生效端口 混合 {mixed} · HTTP {effectiveHttp} · SOCKS {effectiveSocks}；"
-                + $"开机自启 auto_start={autostartWanted}，"
+                + "壳自启（X-Matrix Desktop）："
                 + (autostartWritten
                     ? $@"已写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName}（值 {autostartValue ?? "空"}）"
                     : $@"写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName} 失败（{autostartError}）")
-                + $"，壳自启值 {AutostartService.ValueName}={(_autostart is { } stored ? (stored ? "true" : "false") : "读不到")}。");
+                + $"，core 的 auto_start={SettingsDocument.Flag(saved, "auto_start", false)}（Tauri 版自启 X-Matrix 值，壳不改）。");
         }
         catch (CoreException error)
         {

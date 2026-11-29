@@ -121,7 +121,9 @@
 - **自启值部分（2026-11-30 处理到一半）**：壳改用自己的 `X-Matrix Desktop`（`desktop/XMatrix.Desktop/Services/AutostartService.cs:29`，`ReadEnabled()` 只读自己的值；`MainWindow.axaml.cs` 三处状态改用它），core 保持 `X-Matrix`。
 - **复核（§89 判据 10，**没过**）**：cloudpc-test 上预置哨兵 `X-Matrix = C:\t2\sentinel-other-app.exe`；壳把「开机自启」拨 On 再保存后，`X-Matrix Desktop` 正确等于壳路径，但 `X-Matrix` 被 core 改写成 `"C:\t2\x-matrix.exe"`（core 自己）；再拨 Off 保存，`X-Matrix` 被**整个删掉**。也就是说壳的一次保存仍然通过 `auto_start` 字段指挥 core 改/删别人的值。
 - **下一步（J4）**：core 的 `save_settings` 只在 `auto_start` **相对已存值真的变化**时才动注册表；壳的自启开关不再写 `auto_start` 字段（它只写 `X-Matrix Desktop`）。两条都做才算收口。
-- **状态**：`部分修（值名已分家，core 仍会覆盖/删除 X-Matrix；见 §89 判据 10）`
+- **修法（已做，2026-11-30）**：`src-tauri/src/autostart.rs:74` 新增 `autostart_change(previous, next) -> Option<bool>`（相等返回 `None`），`src-tauri/src/services/settings.rs:146` 只在 `Some(next)` 时调用 `WindowsAutoStart.set`；同文件新增 `points_at(command, exe)`，`apply` 的关闭分支改成「值里写的是 `x-matrix.exe` 才删，别人的值原样留着」；壳的 `SettingsView` 不再回填/回传 `auto_start`，payload 保留 core 自己的值。
+- **复核（§90）**：cloudpc-test 预置哨兵 `X-Matrix = C:\t2\sentinel-other-app.exe`，壳拨 On 保存后 `X-Matrix Desktop` 写入、哨兵原样；拨 Off 保存后 `X-Matrix Desktop` 删除、哨兵仍原样；`store.json` 的 `auto_start` 三次读取都是 `False`（壳不再改）。`del/t2-c3.txt`。
+- **状态**：`已修并复核（2026-11-30，§90）`
 
 ## I-11 字典里两个不同的导航项在繁体下同名（已修 2026-11-29，§79）
 

@@ -3557,3 +3557,61 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 
 判据 1–9 过了；**判据 10 没过**——J3 只把「壳自己的值名」分了出去（`X-Matrix Desktop`），core 在保存设置时仍会因为 `auto_start` 字段去写/删 `X-Matrix`，实测把我预置的哨兵值改写成了 core 自己的路径、关闭时又把它删掉。这条已按其真实状态记进 `docs/ISSUES.md` 的 I-10，下一片 J4 修（方向：core 只在值**真的变化**时才动注册表；壳的自启开关不再写 `auto_start` 字段）。另外：`I-09` 只做到「仓库里有一份当前准确的说明」，GitHub 上 v0.1.0 那段历史正文只能等下次发版时替换；壳的 C# 改动本机用 `D:\CODE.config\dotnet` 编译过（0 警告），但真机只验了自启值这一条链路。
 
+## §90 J4：自启注册表值分家（I-10 第二半，2026-11-30）
+
+### 为什么要这一节
+
+I-10 记的是「壳不自己拉起 core」与「core 和壳双写同一个 `X-Matrix` 值」。第一半在 §77 做完，第二半一直挂着：Tauri 版把开机自启写在 `HKCU\…\Run\X-Matrix`，新的 Avalonia 壳也有一个「开机自启」开关，两者写同一个名字，谁后保存谁覆盖——在一台机器上装两个版本时，A 版用户关掉自启会把 B 版的自启一起删掉，而且两边界面都还显示「开着」。
+
+J3 把壳的值名改成 `X-Matrix Desktop`（§89 中标为「部分修」），J4 补的是 core 侧：**保存设置时只有 `auto_start` 真的变了才动注册表，而且只删自己名下的值。**
+
+### 验法（cloudpc-test，`D:/tmp/shots/t2-autostart.sh`）
+
+1. 预置哨兵：`reg add "HKCU\…\Run" /v X-Matrix /t REG_SZ /d C:\t2\sentinel-other-app.exe /f`（模拟「另一版/别的程序占着这个名字」），并独立 `reg query` 确认写进去了——第一版脚本把 seed 和启动塞在一条 `&` 链里，`tail -1` 只看到 `seeded`，查不出 `reg add` 到底是成是败，白跑了两轮。
+2. 种子 `store.json`（`auto_start=false`）→ `schtasks /it` 起 `x-matrix.exe --serve` 与 `XMatrix.Desktop.exe`。
+3. 驱动（`gen_t2.py` → `t2-e2e.ps1`）读一次哨兵，拨「开机自启」开关到 On 并点「保存」，再读一次；拨回 Off 保存，再读一次。
+4. 收尾 `taskkill` + 删任务 + 删两个值。
+
+### 判据（`del/t2-c3.txt`）
+
+| # | 判据 | 实测 |
+| --- | --- | --- |
+| 1 | 驱动启动时哨兵在（模拟别人占名） | `reg X-Matrix = C:\t2\sentinel-other-app.exe` ✅ |
+| 2 | 拨 On + 保存后壳自己的值被写 | `reg X-Matrix Desktop = "C:\t2\app\XMatrix.Desktop.exe"` ✅ |
+| 3 | 同一时刻哨兵**原样** | `reg X-Matrix = C:\t2\sentinel-other-app.exe` ✅ |
+| 4 | 保存回复说清两边各是谁 | 「壳自启（X-Matrix Desktop）：已写 …，core 的 auto_start=False（Tauri 版自启 X-Matrix 值，壳不改）」✅ |
+| 5 | 拨 Off + 保存后壳自己的值被删 | `reg X-Matrix Desktop = <absent>` ✅ |
+| 6 | 哨兵仍然原样 | `reg X-Matrix = C:\t2\sentinel-other-app.exe` ✅ |
+| 7 | `store.json` 的 `auto_start` 不再被壳改写 | 三次读取都是 `auto_start = False` ✅ |
+| 8 | `cargo test --lib` | **662 passed**（J4 的 `autostart_change` 4 条 + 本轮 `points_at` 2 条）✅ |
+| 9 | `npm run check` | 139 passed / 13 文件、arch 72 文件、contract up to date ✅ |
+| 10 | `dotnet build -c Release` | 0 警告 0 错误 ✅ |
+
+### 两个真缺陷（都在这一节修掉）
+
+1. **core 保存时无条件应用自启。** 旧代码在 `save_settings` 里直接 `WindowsAutoStart.set(settings.auto_start)`，而壳的保存 payload 是「整份回写」——`auto_start` 即使是原值也会被重新应用一次，值为 `false` 时就是一次 `delete`。c1/c2 两轮看到的「保存后哨兵消失」就是这么来的：壳只是保存了端口，core 顺手删了别人的开机自启。
+   修法：`src-tauri/src/autostart.rs` 新增 `autostart_change(previous, next) -> Option<bool>`（相等返回 `None`），`services/settings.rs:146` 只在 `Some(next)` 时动注册表。
+2. **「删」不认主人。** 即使真该关自启，也不能删掉一个指向别人的值。修法：`autostart.rs` 新增 `points_at(command, exe)`，比较文件名（`x-matrix.exe`）而不是整条路径——旧安装被移动过也算「自己的」，一条指向不存在目录的值留在 Run 里比没有更糟。`apply` 的关闭分支改成「读当前值，只有认得出是自己才删」，其余原样留着。
+
+第一版 core（`C:\t2\x-matrix.exe` 还是 J3 那版）没有这两处修改，所以 c1/c2 两轮都失败；换成 J4 + `points_at` 的新 core（10,989,056 B，md5 `128c1c567e27cd196023a0185dcffc22`）之后一次全绿。**教训：真机跑的是哪个二进制，要跟改的代码对得上，别拿旧 core 验新逻辑。**
+
+### 设计理由
+
+- **名字是所有权，不是常量。** 两个版本共存期间，`X-Matrix` 与 `X-Matrix Desktop` 各归各的；这不是 UI 文案问题，是「关掉 A 会不会关掉 B」的问题。
+- **整份回写的保存必须区分「没改」和「改成 false」。** 只比较布尔就会把「我没提这个字段」当成「我要关掉它」；`autostart_change` 只有值真变了才返回动作。
+- **删除要认主人。** 同样的原则在 §80 的系统代理还原里已经用过（只清指向自己端口的残留）：注册表项被别的程序占着时，宁可不删也不误删。
+- 壳的开关不再回传 `auto_start`（`TryBuildPayload` 删掉该键、`FillFrom` 不回填），payload 保留 core 自己的值，所以壳的保存永远不会把 Tauri 版的自启改掉。
+
+### 坑
+
+1. 驱动/脚本里 `reg add` 与启动塞在同一条 `&` 链、再 `tail -1`，等于没有校验；**每个有副作用的命令都要单独读回一次**。
+2. `findstr` 找 `=== DONE` 会命中**上一轮**残留的日志，runner 提前拉日志并杀进程 → 每轮开头必须 `del` 那个日志文件（c1 起固定这么做）。
+3. `reg delete` 一个不存在的值会打「系统找不到指定的注册表项或值。」，退出码非 0 —— 清理脚本里这是正常态，不要当失败。
+4. 真机上 `C:\t2\app\XMatrix.Desktop.exe` 是自包含发布，换壳的二进制要整目录重推；只换 `x-matrix.exe` 不影响壳（本轮就是只换了 core）。
+5. 托盘/壳里保存成功后那句提示很长（一行里同时说端口、core 回读、壳自启），驱动断言时用 `Select-String` 取关键片段，别整行比对。
+
+### 一句实话
+
+- 判据 7 只证明「壳的保存不改 `auto_start`」，没有验「在 Tauri 版界面里把自启打开/关掉」那条路（那需要装 MSI 版并点它的设置页）。
+- 判据 8–10 是本机门槛，真机只验了上面 1–7 条。
+- 这一节没有覆盖「用 `runas` 提权后再改自启」的情形：值在 HKCU，提权后仍是同一个用户，理论上一致，未实测。

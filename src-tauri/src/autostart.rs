@@ -54,12 +54,43 @@ pub trait RunValue {
 /// the whole reason this lives apart from the platform registry code.
 pub fn apply(run: &dyn RunValue, enabled: bool, exe: &Path) -> AppResult<()> {
     if enabled {
-        run.set(VALUE_NAME, &command_line(exe))
-    } else if run.get(VALUE_NAME).is_some() {
-        // Only delete what we wrote: a missing value is not an error.
-        run.delete(VALUE_NAME)
-    } else {
-        Ok(())
+        return run.set(VALUE_NAME, &command_line(exe));
+    }
+    match run.get(VALUE_NAME) {
+        // Only delete what we wrote. A missing value is not an error, and a
+        // value naming a different program has to survive: the name
+        // `X-Matrix` is shared with older installs of this build, so the path
+        // is what proves ownership.
+        Some(current) if points_at(&current, exe) => run.delete(VALUE_NAME),
+        _ => Ok(()),
+    }
+}
+
+/// Whether a Run value's command line names the same executable as `exe`.
+///
+/// The stored value is usually quoted. File names are compared rather than
+/// full paths so a moved install still counts as ours — it is still
+/// `x-matrix.exe`, and a dead path in Run is worse than no value at all.
+pub fn points_at(command: &str, exe: &Path) -> bool {
+    let raw = command.trim().trim_matches('"');
+    match (Path::new(raw).file_name(), exe.file_name()) {
+        (Some(theirs), Some(ours)) => theirs.eq_ignore_ascii_case(ours),
+        _ => false,
+    }
+}
+
+/// Decide whether a save has to touch the Run key at all.
+///
+/// `None` means the value did not move, so the registry must be left exactly as
+/// it is — even if what is there belongs to another program (the shell's
+/// `X-Matrix Desktop`, an older install's `X-Matrix`, anything at all). Writing
+/// on every save is what turned another program's value into ours; comparing
+/// first is what keeps a save that never mentioned launch-at-login from
+/// rewriting or deleting it.
+pub fn autostart_change(previous: bool, next: bool) -> Option<bool> {
+    match previous == next {
+        true => None,
+        false => Some(next),
     }
 }
 
@@ -244,6 +275,81 @@ mod tests {
             assert!(values.contains_key("SomeOtherApp"));
         }
         // Exactly one name was ever deleted, and it is ours.
+        assert_eq!(*run.deleted.lock().unwrap(), vec![VALUE_NAME.to_string()]);
+    }
+
+    #[test]
+    fn unchanged_autostart_asks_for_nothing() {
+        // Both "already on" and "already off" must be a no-op: the save that
+        // carries them did not move the value, so nothing may be written.
+        assert_eq!(autostart_change(true, true), None);
+        assert_eq!(autostart_change(false, false), None);
+    }
+
+    #[test]
+    fn enabling_autostart_asks_for_a_write() {
+        assert_eq!(autostart_change(false, true), Some(true));
+    }
+
+    #[test]
+    fn disabling_autostart_asks_for_a_delete() {
+        assert_eq!(autostart_change(true, false), Some(false));
+    }
+
+    #[test]
+    fn an_unchanged_autostart_leaves_a_foreign_value_untouched() {
+        // The real-machine case: another program (or the other build) already
+        // owns the `X-Matrix` value with a sentinel command line.
+        let run = MemoryRunValue::with(&[(VALUE_NAME, r#""C:\t2\sentinel-other-app.exe""#)]);
+        let exe = PathBuf::from(r"C:\t2\x-matrix.exe");
+
+        // Simulate save_settings when the core's `auto_start` was, and still is,
+        // true. The decision function must say "don't touch", so `apply` never
+        // runs.
+        if let Some(next) = autostart_change(true, true) {
+            apply(&run, next, &exe).unwrap();
+        }
+
+        // Nothing was written and nothing was deleted: the sentinel survives
+        // byte for byte.
+        assert_eq!(
+            run.values.lock().unwrap().get(VALUE_NAME).unwrap(),
+            r#""C:\t2\sentinel-other-app.exe""#
+        );
+        assert!(run.deleted.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn turning_autostart_off_leaves_a_foreign_value_alone() {
+        // Real-machine case from §90: `auto_start` moved true → false, so a
+        // delete was requested, but the value there belongs to another program.
+        // Deleting it would silently disable somebody else's launch at login.
+        let run =
+            MemoryRunValue::with(&[(VALUE_NAME, r#""C:\t2\sentinel-other-app.exe""#)]);
+        let exe = PathBuf::from(r"C:\t2\x-matrix.exe");
+
+        apply(&run, false, &exe).unwrap();
+
+        assert_eq!(
+            run.values.lock().unwrap().get(VALUE_NAME).unwrap(),
+            r#""C:\t2\sentinel-other-app.exe""#
+        );
+        assert!(run.deleted.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn turning_autostart_off_deletes_our_own_value() {
+        // The same delete, but this time the value really is ours: it names
+        // `x-matrix.exe`, so it must go.
+        let run = MemoryRunValue::with(&[(
+            VALUE_NAME,
+            r#""D:\Old Install\x-matrix.exe""#,
+        )]);
+        let exe = PathBuf::from(r"C:\Program Files\X-Matrix\x-matrix.exe");
+
+        apply(&run, false, &exe).unwrap();
+
+        assert!(run.values.lock().unwrap().get(VALUE_NAME).is_none());
         assert_eq!(*run.deleted.lock().unwrap(), vec![VALUE_NAME.to_string()]);
     }
 }

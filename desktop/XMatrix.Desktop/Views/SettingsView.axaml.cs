@@ -319,6 +319,7 @@ public partial class SettingsView : UserControl
     {
         // Reads this build's own value only: the Tauri build's `X-Matrix` entry
         // is a different program's setting and must not drive this switch.
+        AutoStartCheck.IsChecked = enabled == true;
         AutostartHint.Text = enabled switch
         {
             true => $@"开机自启当前已登记在系统里（HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName} 指向本程序）。",
@@ -326,6 +327,13 @@ public partial class SettingsView : UserControl
             null => "读不到开机自启的当前状态（外壳自己的注册表值读不到）。",
         };
     }
+
+    /// <summary>
+    /// The switch as the user left it: what saving should register for the
+    /// shell's own <c>X-Matrix Desktop</c> value. It never reaches the core's
+    /// <c>auto_start</c> field — the save payload keeps whatever the core sent.
+    /// </summary>
+    public bool AutoStartWanted => AutoStartCheck.IsChecked == true;
 
     public void RenderDisconnected()
     {
@@ -662,7 +670,11 @@ public partial class SettingsView : UserControl
             XrayBinaryBox.Text = SettingsDocument.Str(document, "xray_binary", string.Empty);
             SingboxBinaryBox.Text = SettingsDocument.Str(document, "singbox_binary", string.Empty);
             SelectTag(LogLevelCombo, SettingsDocument.Str(document, "log_level", "warn"));
-            AutoStartCheck.IsChecked = SettingsDocument.Flag(document, "auto_start", false);
+            // `auto_start` is the Tauri build's launch-at-login field and is not
+            // shown here: the 「开机自启」 switch owns the shell's own
+            // `X-Matrix Desktop` value, filled from the registry by
+            // SetAutostartHint. Reading the core's flag into the switch would
+            // make the switch lie about (and later overwrite) the core's entry.
             AutoConnectCheck.IsChecked = SettingsDocument.Flag(document, "auto_connect", false);
             StartMinimizedCheck.IsChecked = SettingsDocument.Flag(document, "start_minimized", false);
             CloseToTrayCheck.IsChecked = SettingsDocument.Flag(document, "close_to_tray", true);
@@ -924,7 +936,10 @@ public partial class SettingsView : UserControl
         payload["xray_binary"] = (XrayBinaryBox.Text ?? string.Empty).Trim();
         payload["singbox_binary"] = (SingboxBinaryBox.Text ?? string.Empty).Trim();
         payload["log_level"] = SelectedTag(LogLevelCombo);
-        payload["auto_start"] = AutoStartCheck.IsChecked == true;
+        // auto_start is deliberately NOT written here: it belongs to the Tauri
+        // build's own launch-at-login (`X-Matrix`). The 「开机自启」 switch owns the
+        // shell's `X-Matrix Desktop` value instead, so this payload keeps the
+        // core's value from `_base` and a shell save never rewrites that entry.
         payload["auto_connect"] = AutoConnectCheck.IsChecked == true;
         payload["start_minimized"] = StartMinimizedCheck.IsChecked == true;
         payload["close_to_tray"] = CloseToTrayCheck.IsChecked == true;

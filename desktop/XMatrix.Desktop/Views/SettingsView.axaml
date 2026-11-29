@@ -273,7 +273,7 @@
               </StackPanel>
             </Border>
             <WrapPanel Orientation="Horizontal">
-              <CheckBox x:Name="AutoStartCheck" AutomationProperties.AutomationId="auto-start" Content="开机自启（auto_start）" Margin="0,0,24,0" />
+              <CheckBox x:Name="AutoStartCheck" AutomationProperties.AutomationId="auto-start" Content="开机自启（X-Matrix Desktop）" Margin="0,0,24,0" />
               <CheckBox x:Name="AutoConnectCheck" Content="启动后自动连接（auto_connect）" />
             </WrapPanel>
             <WrapPanel Orientation="Horizontal">

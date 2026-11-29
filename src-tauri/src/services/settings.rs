@@ -143,11 +143,16 @@ pub fn save_settings(
     // decision below needs the document as it stood before this save.
     let before = state.settings.read().clone();
 
-    // Launch-at-login is a side effect of the setting, not a separate switch:
-    // the user flips one thing and the registry follows. Applying it before we
-    // persist means a failure leaves the old value in the file too.
+    // Launch-at-login is a side effect of the setting, not a separate switch,
+    // but only when the value actually moved: the `X-Matrix` Run value may
+    // belong to another build (the Avalonia shell writes `X-Matrix Desktop`, an
+    // older install may own plain `X-Matrix`), and a save that left `auto_start`
+    // alone must not rewrite or delete it. Applying it before we persist means a
+    // failure still leaves the old value in the file too.
     #[cfg(windows)]
-    WindowsAutoStart.set(settings.auto_start)?;
+    if let Some(next) = crate::autostart::autostart_change(before.auto_start, settings.auto_start) {
+        WindowsAutoStart.set(next)?;
+    }
 
     *state.settings.write() = settings.clone();
     state.persist()?;

@@ -56,7 +56,7 @@
 | 上一版未提交清单（留档） | `src-tauri/src/domain/settings.rs`、`src-tauri/src/engine/{mod,render,runtime,xray}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§39 分片）；再上一版：`src-tauri/src/engine/{mod,runtime}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§37 统一提示）；再上一版：`src-tauri/src/commands/settings.rs`、`src-tauri/src/commands/sysproxy.rs`、`src/stores/sysproxy.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`、`docs/ACCEPTANCE.md`（§36 系统代理即时生效） |
 | 本文档 | 随 `docs: a handover map of what is done, what is half done, and what is next` 提交入库；之后每次收尾都跟着更新 |
 | IPC 命令 | **98**（`README.md:81`/`ARCHITECTURE.md:277` 已同步） |
-| Rust 单测 | **656 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10、P4 S1 +4、J1 +3、J3 +2） |
+| Rust 单测 | **662 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10、P4 S1 +4、J1 +3、J3 +2、J4 +6） |
 | 前端检查 | `npm run check` 全绿：vue-tsc / architecture（72 文件）/ contract / vitest **139**（14 文件） |
 | i18n | **873** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
 | 桌面产物 | 桌面上的旧副本**已不存在**；产物是 `src-tauri/target/release/x-matrix.exe`（11,115,008 B @2026-11-26 15:27，md5 `2b48cd496cca5602f609be5c0d729e25`，含 §62 那处订阅刷新修复），以及安装包 `src-tauri/target/release/bundle/msi/X-Matrix_0.1.0_x64_en-US.msi`（5,156,864 B，md5 `5ded88e8bac04a0d706b446d6fc9916c`）与 `bundle/nsis/X-Matrix_0.1.0_x64-setup.exe`（3,587,292 B）——两个包都是同一次带 bundle 的构建产的，§62 的 E2E 就是用这个 MSI 验的 |
@@ -790,3 +790,11 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - **I-09 部分修**：仓库新增 `docs/RELEASE-NOTES.md`（能力表逐项带章节号）；GitHub v0.1.0 正文仍待发版替换。
 - **I-10 部分修**：壳改用 `X-Matrix Desktop` 并只读自己的值；但 core 在保存设置时仍按 `auto_start` 改写/删除 `X-Matrix`——真机实测把预置哨兵 `C:\t2\sentinel-other-app.exe` 换成了 core 自己，关闭时又删掉。下一片 J4 加「只有值变化才动注册表」的守卫，并让壳的开关不再写 `auto_start`。
 - 环境：测试机 2026-11-30 重置后**没有 WebView2 运行时**，Tauri 版起不来；装了 Evergreen 安装器（1,841,888 B，`/silent /install`）之后才验成。本机 `dotnet` 用 `D:\CODE.config\dotnet`（SDK 10.0.404）+ `DOTNET_ROOT` 编译，0 警告 0 错误。
+### §0.46 J4：自启注册表值分家（I-10 收口，2026-11-30）
+
+**做了什么**：`src-tauri/src/autostart.rs` 新增 `autostart_change(previous, next) -> Option<bool>` 与 `points_at(command, exe)`；`services/settings.rs` 只在 `auto_start` 真的变了才动注册表，且关闭时只有「值里写的是 `x-matrix.exe`」才删；壳的保存不再回传 `auto_start`。新增 6 条单测（`autostart.rs` 的 `turning_autostart_off_leaves_a_foreign_value_alone`、`turning_autostart_off_deletes_our_own_value` 等），Rust **662 passed**。
+
+**真机（§90）**：cloudpc-test 预置哨兵 `X-Matrix = C:\t2\sentinel-other-app.exe` → 壳拨 On 保存：`X-Matrix Desktop` 写入、哨兵原样；拨 Off 保存：`X-Matrix Desktop` 删除、哨兵仍原样；`store.json` 的 `auto_start` 始终 `False`。脚本 `D:/tmp/shots/t2-autostart.sh c3`，日志 `del/t2-c3.txt`。
+
+**坑**：真机跑的是哪个 core 要对得上改的代码——c1/c2 两轮失败是因为 `C:\t2\x-matrix.exe` 还是 J3 那版（无条件应用自启）；换成 J4 的新 core（10,989,056 B md5 `128c1c567e27cd196023a0185dcffc22`）后一次全绿。`findstr === DONE` 会命中上一轮残留日志，runner 每轮开头必须删日志。
+
