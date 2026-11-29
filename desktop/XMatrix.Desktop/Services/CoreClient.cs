@@ -300,6 +300,47 @@ public sealed class CoreClient : IDisposable
     }
 
     /// <summary>
+    /// Share links for the given nodes, one per line (<c>POST /node/export_node_links</c>).
+    /// An empty selection and an unknown id both fail in the core with a sentence
+    /// shown verbatim; a protocol that cannot be expressed as a link fails too.
+    /// The core answers with a JSON string (the links joined by "\n"), so the raw
+    /// body is unwrapped before returning.
+    /// </summary>
+    public async Task<string> ExportNodeLinksAsync(
+        IReadOnlyList<string> ids,
+        CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { ids });
+        using var response = await _http.PostAsync("node/export_node_links", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+        return UnwrapTextBody(raw);
+    }
+
+    /// <summary>
+    /// The core serialises its string result as JSON, so a successful body is a
+    /// quoted string with escaped newlines ("vless://a\nvless://b"). Unquote it
+    /// when it looks like a JSON string; otherwise hand the text back untouched.
+    /// </summary>
+    private static string UnwrapTextBody(string raw)
+    {
+        var trimmed = raw.Trim();
+        if (trimmed.Length >= 2 && trimmed[0] == '"' && trimmed[^1] == '"')
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<string>(trimmed) ?? string.Empty;
+            }
+            catch (JsonException)
+            {
+                return raw;
+            }
+        }
+
+        return raw;
+    }
+
+    /// <summary>
     /// Delay measured by a throwaway kernel going through the node
     /// (<c>POST /node/node_delay_offline</c>). While the real kernel runs the core
     /// refuses and that sentence comes back verbatim; SlowHttp is deliberate

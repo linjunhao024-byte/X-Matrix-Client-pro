@@ -113,3 +113,17 @@
 - 现象：切到繁體中文后侧栏出现两个「設定」（配置档 / 设置），点哪个全靠猜。简体（配置 / 设置）与英文（Profiles / Settings）都正常。
 - 原因：`scripts/i18n-pairs.json` 里 `nav.profiles` 与 `nav.settings` 的 `tw` 列都写成「設定」；Tauri 版同样受影响（同一份字典）。
 - 处置：`nav.profiles.tw` 改「設定檔」；`python scripts/gen_i18n.py` + `python desktop/tools/gen_i18n.py` 重生成；`npm run check` 全绿；真机复查 `設定檔@77,436` / `設定@77,828` 分开。
+
+## I-12 同一个 AutomationId 在列表卡片上会被 UIA 折叠成一个（部分已修 2026-11-29，§83）
+
+- **现象**：节点页有三张卡片，每张都有「链接」「二维码」「编辑」按钮；UIA 树里 `node-link` / `node-qr` / `node-edit` 各只出现 **1** 个元素（`AllId "node-qr"` → 1），自动化只能操作第一张卡。视觉与鼠标操作都正常，读屏与自动化点不到第 2、3 张。
+- **原因**：`ItemsControl` 里每张卡用同一个常量 `AutomationProperties.AutomationId`，Avalonia 把它们当成同一可访问对象处理（不是我们的驱动 bug，换 UIA 客户端也一样）。
+- **处置**：`desktop/XMatrix.Desktop/Models/NodeItem.cs` 加 `LinkAutomationId => $"node-link-{Id}"`、`QrAutomationId => $"node-qr-{Id}"`，`NodesView.axaml` 两个按钮改绑定；真机 `node-qr-ss-s4tls-0`、`node-link-vless-18ea2e7eabfffa7c-0` 都能点到（§83）。
+- **仍待做**：`node-edit` / `node-start` / `node-speed` / `node-move-up` / `node-move-down` / `node-delete` / `node-tag` 还是常量 id，自动化仍只能点到第一张卡。修法同上（用 `Id` 拼 id），工作量小但要同步改驱动；留给切片 11 与勾选框精度一起处理。
+
+## I-13 勾选框的 UIA 矩形比真实方框高约 45 px（未修 2026-11-29，§83）
+
+- **现象**：`node-select-0` / `node-select-1` 的 UIA 矩形中心比画面上的方框高约 45 px；驱动连点两次只勾上一个，批量删除变成「删 1 个」（提示如实写「已删除 1 个节点。」）。
+- **原因**：勾选框在卡片顶部，Avalonia 报的可访问矩形把整行标题算进去了；页面刚重排时偏差更大。
+- **影响**：只影响自动化与读屏定位，鼠标点选正常（真机手点两个都勾得上）。
+- **处置**：驱动改为先 `ScrollIntoView` 再按「矩形底边 − 12 px」点击；或给勾选框套一层带 `AutomationProperties.Name` 的 Border 让矩形收敛。留切片 11。

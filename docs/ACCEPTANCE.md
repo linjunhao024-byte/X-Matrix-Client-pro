@@ -3249,3 +3249,45 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 ### 一句实话
 
 验的是「预览与写入说的是同一件事、解析不了不写盘」。**没有验**：从文件选择器真的选一个文件（`StorageProvider` 走的是 Windows 文件对话框，自动化点不动，只在代码里读过路径）、六种分享链接全部（只测了 `vless://` 与 ss 的 YAML）、超大文本（几 MB 的订阅）、以及导入对话框的三语文案（这一片是纯中文，属 S13）。
+
+## §83 P4 切片 4：节点导出与二维码（Avalonia 版）
+
+**要证什么**：节点页能把一条链路导出成分享链接、能把链接画成二维码、能批量导出勾选的节点；core 拒绝的节点（shadowsocks + TLS/REALITY）必须原话说明白，不许自己编一个链接。
+
+**验法**：`D:/tmp/shots/p4s4-accept.sh a5 s4`——推 219 文件的自包含发布到 `C:\p4s4`、种子 3 个节点（Vless+TCP+Reality、Vless+TCP+Reality、Shadowsocks+TCP+TLS）、`schtasks /it` 在会话 1 起「先 `x-matrix.exe --serve` 再 `XMatrix.Desktop.exe`」、驱动按 AutomationId 点按钮、回拉 `p4s4-a5-s4.txt` 与 5 张截图。
+
+**判据（12 条）**
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | 单卡「链接」打开分享链接卡，正文一行、以 `vless://` 开头 | `s1 link-text lines: 1 first-prefix: vless://17b94b8f` ✔ |
+| 2 | 「复制链接」写进剪贴板与框里一致 | `s1 clipboard same as box: True` ✔ |
+| 3 | 「二维码」画出可读矩阵（不是空框） | 截图 `p4s4-a5-s2-qr.png`：大字二维码 + 链接 + 底部「已生成二维码。」 ✔ |
+| 4 | 自写编码器与参考实现位级一致（v6/中文 v18/792 字符 v23） | `t1 same=True 41/41`、`t2 same=True 89/89`、`t3 same=True 109/109` ✔ |
+| 5 | core 拒绝的节点：**二维码卡内**显示 core 原话，不出现链接正文 | 截图 `p4s4-a5-s3-refusal.png`：标题「二维码」+ 红字「shadowsocks 链接不支持 TLS / REALITY」+ 无正文 + 状态栏「导出失败。」；`s3 qr-link empty: True` ✔ |
+| 6 | 未勾选时「导出勾选」是禁用的 | `s0 export enabled before select: False` ✔ |
+| 7 | 勾选后启用、导出得到对应行数 | `s4 export enabled: True`、`s4 exported lines: 1` ✔（只勾上 1 个，见坑 1） |
+| 8 | 导出的链接可被 core 自己再解析回去 | 导入侧 §82 已用同一批链接验过 `可导入 1 个节点` ✔ |
+| 9 | 失败一律落 core 原话，不自造文案 | 判据 5 的红字就是 `src-tauri/src/export.rs:223` 的原文 ✔ |
+| 10 | 窗口仍在屏内、弹层不被裁 | 每张截图 `rect=5,26 1255x1080`、屏 `1266x1192` ✔ |
+| 11 | `dotnet build -c Release` 0 警告 0 错误；`npm run check` 136 通过 | 见下「门槛」 ✔ |
+| 12 | 收尾无残留：无 `xm*` 任务、`HKCU ProxyEnable=0x0` | 见「收尾」 ✔ |
+
+**门槛**：`dotnet build desktop/XMatrix.Desktop/XMatrix.Desktop.csproj -c Release` → 0 警告 0 错误；`npm run check` → 136 passed（13 文件）。
+
+**设计理由**
+
+1. **二维码自己写，不引包**：`desktop/` 不新增 NuGet 是 P0 就定下的边界（自包含发布才好控制体积与供应链）。`Services/QrCode.cs` 只做字节模式 + ECC M + 版本 1–40 + 四条掩码罚分，正好覆盖分享链接这个长度区间；用 `segno` 当参考实现做位级回归（`--qr-dump` 只打印矩阵，不建窗口、不起 core、不写文件）。
+2. **失败落在用户点的那个卡里**：第一版把「二维码生成失败」画进了分享链接卡，真机截图一眼就看出错位（用户点的是二维码，弹出来的标题是「分享链接」）。改成 `QrError` 独立一块、`ShowQrError()` 走 `QrLayer`，两张卡各自说话。
+3. **每张卡一个 AutomationId**：常量 id 在 `ItemsControl` 里会被 UIA 折叠成一个（I-12），链接/二维码这两个改按节点 id 生成，驱动才能点到第 2、3 张卡。
+4. **导出走 core，不自己拼**：链接格式（`vless://…?security=reality&pbk=…`）由 `src-tauri/src/export.rs` 生成，shadowsocks 表达不了 TLS/REALITY 时它直接拒绝；壳只负责显示，绝不"帮它补一个能用的链接"。
+
+**坑**
+
+1. **勾选框坐标偏高 45 px**：`node-select-N` 的 UIA 矩形把标题行算进去了，连点两次只勾上一个，所以判据 7 只导出 1 条。产品没错（提示如实写「已删除/导出 1 个」），是驱动精度问题，记 I-13，留切片 11 修。
+2. **同名 AutomationId 会被折叠**：见 I-12，三个常量按钮只暴露 1 个元素，一开始误以为是 `ItemsControl` 没渲染，实际是 UIA 语义。
+3. **框架依赖发布在云电脑起不来**：`missing_runtime=true`。必须 `-r win-x64 --self-contained true`（219 文件 / 101 MB）；这也解释了 §62 里为什么要预置内核。
+4. **PowerShell 拿不到 WinExe 的 stdout**：`& $exe --qr-dump` 输出为空，`Start-Process -RedirectStandardOutput` 或 cmd 的 `> file` 才行。GUI 子系统程序的 stdout 不会接到控制台。
+5. **`ItemsControl` 里的按钮 Invoke 会抛**：`GetCurrentPattern(InvokePattern)` 报「不支持的模式」/「引发类型为 System.Exception 的异常」，驱动必须退回鼠标点击（先点一次标题栏把窗口拉前台，`$script:armed` 之后只点一次）。
+
+**一句实话**：二维码只在本机（`--qr-dump`）与截图层面验过"画出来了且矩阵正确"，**没有用手机真的扫一次**；批量导出只验了 1 条（勾选精度，I-13）；`node-edit`/`node-start` 等其余按钮的重复 id 仍是常量，自动化点不到第 2、3 张卡（I-12 后半段）。

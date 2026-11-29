@@ -205,6 +205,9 @@ public partial class MainWindow : Window
         _nodesView.SaveRequested += async (_, request) => await SaveNodeAsync(request);
         _nodesView.ImportPreviewRequested += async (_, request) => await PreviewImportAsync(request);
         _nodesView.ImportRequested += async (_, request) => await ImportNodesAsync(request);
+        _nodesView.ExportLinksRequested += async (_, ids) => await ExportLinksAsync(ids);
+        _nodesView.LinkRequested += async (_, node) => await ExportNodeLinkAsync(node);
+        _nodesView.QrRequested += async (_, node) => await ExportNodeQrAsync(node);
 
         _subscriptionsView = new SubscriptionsView();
         _subscriptionsView.RefreshRequested += async (_, _) => await RefreshAsync();
@@ -3345,6 +3348,97 @@ public partial class MainWindow : Window
             Note(error);
             _nodesView.ShowNotice($"删除失败：{error.Message}", true);
             StatusText.Text = "删除失败。";
+        }
+        finally
+        {
+            _busy = false;
+            _nodesView.SetBusy(false);
+        }
+    }
+
+    /// <summary>
+    /// Exports share links for an explicit id set (single row or checked batch) and
+    /// shows them in the read-only link dialog. Any core error (empty selection,
+    /// unknown id, a protocol that cannot be a link) is shown verbatim in link-error.
+    /// </summary>
+    private async Task ExportLinksAsync(IReadOnlyList<string> ids)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowLinkError("core 未连接，无法导出。");
+            return;
+        }
+        if (_busy || ids.Count == 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        _nodesView.SetBusy(true);
+        StatusText.Text = ids.Count == 1 ? "正在导出 1 条链接…" : $"正在导出 {ids.Count} 条链接…";
+        try
+        {
+            var links = await client.ExportNodeLinksAsync(ids);
+            _nodesView.OpenLinkDialog(links);
+            StatusText.Text = "已导出链接。";
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _nodesView.ShowLinkError(error.Message);
+            StatusText.Text = "导出失败。";
+        }
+        finally
+        {
+            _busy = false;
+            _nodesView.SetBusy(false);
+        }
+    }
+
+    private async Task ExportNodeLinkAsync(NodeItem node) => await ExportLinksAsync([node.Id]);
+
+    /// <summary>
+    /// Exports one node's link and paints it as a QR code. When the core refuses the
+    /// export its sentence is shown verbatim (link-error) and no code is drawn.
+    /// </summary>
+    private async Task ExportNodeQrAsync(NodeItem node)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowQrError("core 未连接，无法导出。");
+            return;
+        }
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _nodesView.SetBusy(true);
+        StatusText.Text = $"正在生成「{node.Name}」的二维码…";
+        try
+        {
+            var links = await client.ExportNodeLinksAsync([node.Id]);
+            var link = links
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .FirstOrDefault();
+            if (string.IsNullOrEmpty(link))
+            {
+                _nodesView.ShowQrError("core 没有返回链接。");
+                StatusText.Text = "导出失败。";
+                return;
+            }
+
+            _nodesView.OpenQrDialog(link);
+            StatusText.Text = "已生成二维码。";
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _nodesView.ShowQrError(error.Message);
+            StatusText.Text = "导出失败。";
         }
         finally
         {

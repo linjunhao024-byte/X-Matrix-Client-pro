@@ -48,7 +48,12 @@
                   Content="删除勾选" Margin="0,0,8,8" Click="OnDeleteSelected" />
           <Button x:Name="BatchTagButton" Classes="btn sm" IsEnabled="False"
                   AutomationProperties.AutomationId="node-tag-selected"
-                  Content="给勾选打标签" Margin="0,0,0,8" Click="OnTagSelected" />
+                  Content="给勾选打标签" Margin="0,0,8,8" Click="OnTagSelected" />
+          <!-- Batch export mirrors the single-row "链接" action for every checked
+               row, and stays disabled until something is checked. -->
+          <Button x:Name="BatchExportButton" Classes="btn sm" IsEnabled="False"
+                  AutomationProperties.AutomationId="node-export"
+                  Content="导出勾选" Margin="0,0,0,8" Click="OnExportSelected" />
         </WrapPanel>
       </StackPanel>
 
@@ -124,6 +129,14 @@
                               AutomationProperties.AutomationId="node-delay-real"
                               ToolTip.Tip="起一个临时内核，经节点发一次请求（约十几秒）"
                               Click="OnRealDelay" IsEnabled="{Binding CanProbe}" />
+                      <Button Classes="btn sm" Content="链接" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="{Binding LinkAutomationId}"
+                              ToolTip.Tip="导出这个节点的分享链接"
+                              Click="OnLinkOne" />
+                      <Button Classes="btn sm" Content="二维码" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="{Binding QrAutomationId}"
+                              ToolTip.Tip="把分享链接画成二维码"
+                              Click="OnQrOne" />
                       <Button Classes="btn sm" Content="上移" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="node-up"
                               Click="OnMoveUp" />
@@ -512,6 +525,57 @@
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Share-link export: the core hands back the links joined by newlines; this
+         read-only box shows them verbatim so the user can copy the whole block. -->
+    <Grid x:Name="LinkLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="LinkCard" Classes="dialog" MaxWidth="560" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Classes="form">
+          <TextBlock Text="分享链接" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="一行一条，由 core 生成；协议不同，链接格式也不同。" />
+          <TextBox x:Name="LinkText" Classes="area" MinHeight="120" MaxHeight="280"
+                   IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   AutomationProperties.AutomationId="link-text" />
+          <TextBlock x:Name="LinkError" Classes="field-error" IsVisible="False"
+                     TextWrapping="Wrap"
+                     AutomationProperties.AutomationId="link-error" />
+          <TextBlock x:Name="LinkInfo" Classes="muted" IsVisible="False" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="LinkCopyButton" Classes="btn" Content="复制"
+                    AutomationProperties.AutomationId="link-copy" Click="OnLinkCopy" />
+            <Button x:Name="LinkCloseButton" Classes="primary" Content="关闭"
+                    AutomationProperties.AutomationId="link-close" Click="OnLinkClose" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- QR of one node's share link. The matrix is drawn by QrMatrixView (a plain
+         Control) so no image/bitmap dependency is needed; the 4-module quiet zone
+         is added by that control, not by the encoder. -->
+    <Grid x:Name="QrLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="QrCard" Classes="dialog" MaxWidth="420" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Classes="form">
+          <TextBlock Text="二维码" FontSize="16" FontWeight="SemiBold" />
+          <Border x:Name="QrHost" HorizontalAlignment="Center" Background="White"
+                  Padding="10" IsVisible="False" />
+          <TextBlock x:Name="QrLinkText" Classes="mono" TextWrapping="Wrap"
+                     AutomationProperties.AutomationId="qr-link" />
+          <TextBlock x:Name="QrError" Classes="error" TextWrapping="Wrap" IsVisible="False"
+                     AutomationProperties.AutomationId="qr-error" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="QrCopyButton" Classes="btn" Content="复制链接"
+                    AutomationProperties.AutomationId="qr-copy" Click="OnQrCopy" />
+            <Button x:Name="QrCloseButton" Classes="primary" Content="关闭"
+                    AutomationProperties.AutomationId="qr-close" Click="OnQrClose" />
+          </StackPanel>
+        </StackPanel>
       </Border>
     </Grid>
 

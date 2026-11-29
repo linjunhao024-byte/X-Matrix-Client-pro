@@ -41,6 +41,13 @@ public partial class NodesView : UserControl
     // this describes exactly the text in the box; any edit drops it.
     private ImportPreviewResult? _importPreview;
 
+    // The QR painter inside QrHost; created once and reused so repeated opens
+    // do not stack child controls.
+    private QrMatrixView? _qrView;
+
+    // The link the QR dialog is currently showing, for its Copy button.
+    private string _qrLink = string.Empty;
+
     public NodesView()
     {
         InitializeComponent();
@@ -76,6 +83,15 @@ public partial class NodesView : UserControl
     public event EventHandler<NodeImportPreviewRequest>? ImportPreviewRequested;
 
     public event EventHandler<NodeImportRequest>? ImportRequested;
+
+    /// <summary>Export links for an explicit set of ids (single row or checked selection).</summary>
+    public event EventHandler<IReadOnlyList<string>>? ExportLinksRequested;
+
+    /// <summary>Export the one node's link for display in the read-only link dialog.</summary>
+    public event EventHandler<NodeItem>? LinkRequested;
+
+    /// <summary>Export the one node's link for display as a QR code.</summary>
+    public event EventHandler<NodeItem>? QrRequested;
 
     /// <summary>Which kernel the user wants this list driven by ("xray" / "sing-box").</summary>
     public string EngineKind
@@ -229,6 +245,110 @@ public partial class NodesView : UserControl
     }
 
     /// <summary>
+    /// Shows the exported links (one per line) in the read-only dialog. The count
+    /// announced after a copy is derived from the number of non-empty lines.
+    /// </summary>
+    public void OpenLinkDialog(string links)
+    {
+        LinkText.Text = links;
+        LinkError.Text = string.Empty;
+        LinkError.IsVisible = false;
+        LinkInfo.Text = string.Empty;
+        LinkInfo.IsVisible = false;
+        LinkLayer.IsVisible = true;
+        SizeDialogs();
+    }
+
+    /// <summary>Failure path: the core's sentence goes in verbatim, no links shown.</summary>
+    public void ShowLinkError(string message)
+    {
+        LinkText.Text = string.Empty;
+        LinkInfo.Text = string.Empty;
+        LinkInfo.IsVisible = false;
+        LinkError.Text = message;
+        LinkError.IsVisible = !string.IsNullOrEmpty(message);
+        LinkLayer.IsVisible = true;
+        SizeDialogs();
+    }
+
+    public void CloseLinkDialog()
+    {
+        LinkLayer.IsVisible = false;
+        LinkText.Text = string.Empty;
+        LinkError.Text = string.Empty;
+        LinkError.IsVisible = false;
+        LinkInfo.Text = string.Empty;
+        LinkInfo.IsVisible = false;
+    }
+
+    /// <summary>
+    /// Encodes one share link and shows it. Called only on success — a failure in
+    /// the core is surfaced through <see cref="ShowLinkError"/> instead, so no code
+    /// is ever painted for a link that could not be produced.
+    /// </summary>
+    public void OpenQrDialog(string link)
+    {
+        QrCode.QrMatrix matrix;
+        try
+        {
+            matrix = QrCode.Encode(link);
+        }
+        catch (Exception error)
+        {
+            // Deterministic encoder; a throw means the text overflowed a version-40
+            // symbol, which the core never hands us for a single node.
+            ShowQrError(error.Message);
+            return;
+        }
+
+        _qrLink = link;
+        QrLinkText.Text = link;
+        QrError.Text = string.Empty;
+        QrError.IsVisible = false;
+
+        _qrView ??= new QrMatrixView();
+        // At least 180px, at most 360px, roughly half the window height — so the
+        // code grows on a big window but never shrinks below scannable size.
+        var side = Math.Max(180, Math.Min(360, (TopLevel.GetTopLevel(this)?.Bounds.Height ?? 600) * 0.5));
+        _qrView.Width = side;
+        _qrView.Height = side;
+        _qrView.SetMatrix(matrix.Modules, matrix.Size);
+        QrHost.Child = _qrView;
+        QrHost.IsVisible = true;
+
+        QrLayer.IsVisible = true;
+        SizeDialogs();
+    }
+
+    /// <summary>
+    /// Failure path for a QR request: the core's sentence belongs in the QR card,
+    /// not in the share-link card — a user who clicked 二维码 must not be shown a
+    /// different dialog.
+    /// </summary>
+    public void ShowQrError(string message)
+    {
+        _qrLink = string.Empty;
+        QrLinkText.Text = string.Empty;
+        QrHost.Child = null;
+        QrHost.IsVisible = false;
+        QrError.Text = message;
+        QrError.IsVisible = !string.IsNullOrEmpty(message);
+        QrLayer.IsVisible = true;
+        SizeDialogs();
+    }
+
+    public void CloseQrDialog()
+    {
+        QrLayer.IsVisible = false;
+        QrHost.IsVisible = false;
+        QrHost.Child = null;
+        QrLinkText.Text = string.Empty;
+        QrError.Text = string.Empty;
+        QrError.IsVisible = false;
+        _qrLink = string.Empty;
+    }
+
+    /// <summary>
     /// Paint the four-line preview the core returned. <c>null</c> clears it.
     /// A zero-node answer is valid but not writable: the box says the core
     /// parsed nothing, and confirm stays disabled so a stray click writes
@@ -317,6 +437,8 @@ public partial class NodesView : UserControl
         ConfirmCard.MaxHeight = max;
         TagCard.MaxHeight = max;
         ImportCard.MaxHeight = max;
+        LinkCard.MaxHeight = max;
+        QrCard.MaxHeight = max;
     }
 
     private void UpdateSegments()
@@ -330,8 +452,10 @@ public partial class NodesView : UserControl
         var count = _source.Count(node => node.IsSelected);
         BatchDeleteButton.IsEnabled = !_busy && count > 0;
         BatchTagButton.IsEnabled = !_busy && count > 0;
+        BatchExportButton.IsEnabled = !_busy && count > 0;
         BatchDeleteButton.Content = count > 0 ? $"删除勾选（{count}）" : "删除勾选";
         BatchTagButton.Content = count > 0 ? $"给勾选打标签（{count}）" : "给勾选打标签";
+        BatchExportButton.Content = count > 0 ? $"导出勾选（{count}）" : "导出勾选";
     }
 
     private void ApplyFilter()
@@ -618,6 +742,100 @@ public partial class NodesView : UserControl
         }
 
         OpenTagDialog(ids, $"勾选的 {ids.Count} 个节点");
+    }
+
+    private void OnExportSelected(object? sender, RoutedEventArgs e)
+    {
+        var ids = _source.Where(node => node.IsSelected).Select(node => node.Id).ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        ExportLinksRequested?.Invoke(this, ids);
+    }
+
+    private void OnLinkOne(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: NodeItem node })
+        {
+            LinkRequested?.Invoke(this, node);
+        }
+    }
+
+    private void OnQrOne(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: NodeItem node })
+        {
+            QrRequested?.Invoke(this, node);
+        }
+    }
+
+    private void OnLinkClose(object? sender, RoutedEventArgs e)
+    {
+        CloseLinkDialog();
+    }
+
+    private void OnQrClose(object? sender, RoutedEventArgs e)
+    {
+        CloseQrDialog();
+    }
+
+    private async void OnLinkCopy(object? sender, RoutedEventArgs e)
+    {
+        var text = LinkText.Text ?? string.Empty;
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null)
+        {
+            LinkError.Text = "这个窗口拿不到剪贴板。";
+            LinkError.IsVisible = true;
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(text);
+            var count = text
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Length;
+            LinkInfo.Text = $"已复制 {count} 条链接。";
+            LinkInfo.IsVisible = true;
+        }
+        catch (Exception error)
+        {
+            LinkError.Text = error.Message;
+            LinkError.IsVisible = true;
+        }
+    }
+
+    private async void OnQrCopy(object? sender, RoutedEventArgs e)
+    {
+        if (_qrLink.Length == 0)
+        {
+            return;
+        }
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null)
+        {
+            ShowNotice("这个窗口拿不到剪贴板。", true);
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(_qrLink);
+            ShowNotice("已复制链接。", false);
+        }
+        catch (Exception error)
+        {
+            ShowNotice(error.Message, true);
+        }
     }
 
     private void OnSelectToggled(object? sender, RoutedEventArgs e)

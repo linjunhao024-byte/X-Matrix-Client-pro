@@ -1,3 +1,13 @@
+### §0.39 P4 切片 4：节点导出与二维码
+
+- 新增 `desktop/XMatrix.Desktop/Services/QrCode.cs`（1041 行，字节模式 UTF-8 + ECC M + 版本 1–40 + 四条掩码罚分）与 `Views/QrMatrixView.cs`（71 行，纯 `Control` 画模块，四周 4 模块 quiet zone）。
+- `Program.cs` 加 `--qr-dump "<文本>"`：只打印矩阵、不建窗口、不起 core、不写文件，用来和 `segno` 做位级回归（v6 / 中文 v18 / 792 字符 v23 三份参考全部 `same=True`）。
+- `Services/CoreClient.cs` 的 `ExportNodeLinksAsync` 走 `/node/export_node_links`（返回纯文本，core 的 JSON 字符串用 `UnwrapTextBody` 还原换行）。
+- `Views/NodesView.axaml(.cs)` 加分享链接卡（`link-text` / `link-copy` / `link-close` / `link-error`）与二维码卡（`qr-link` / `qr-copy` / `qr-close` / `qr-error`）；`ShowQrError()` 让失败落在用户点的那个卡里。
+- `Models/NodeItem.cs` 加 `LinkAutomationId` / `QrAutomationId`（按节点 id 生成），因为常量 id 在 `ItemsControl` 里会被 UIA 折叠成一个（I-12）。
+- 真机验收见 `docs/ACCEPTANCE.md` §83；脚本 `D:/tmp/shots/p4s4-accept.sh <label> s4`，参考矩阵 `D:/tmp/shots/qrref/*`，回归 `D:/tmp/shots/qr-verify.ps1`。
+- 未修：`I-12` 后半段（`node-edit`/`node-start` 等仍是常量 id）、`I-13`（勾选框 UIA 矩形偏高 45 px）；二维码没有用手机真扫过。
+
 ### §0.38 P4 切片 3：节点导入（预览 → 写入）
 
 - 交付：节点页工具栏「导入」(`node-import`) 打开对话框，多行文本框 (`import-text`)、`import-paste`（Avalonia `TopLevel.Clipboard`）、`import-file`（`StorageProvider.OpenFilePickerAsync`，UTF-8）、`import-preview`/`import-confirm`/`import-cancel`/`import-preview-box`/`import-error`；预览四行（可导入 N / 跳过逐行 / 组名 / 规则逐条），0 节点时写「没有解析出节点」并列出跳过原文；确认后按 `imported/duplicates/groups/rules` 拼一句结果并用返回列表重画。

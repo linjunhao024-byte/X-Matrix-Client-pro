@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
 using Avalonia;
 using XMatrix.Desktop.Services;
 
@@ -16,6 +18,14 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Developer switch (no UI, no core, no files): dump a QR matrix as 0/1 rows
+        // and exit. Used to diff the self-contained encoder against a reference.
+        // It runs before anything else so it never touches the mutex or the core.
+        if (TryQrDump(args))
+        {
+            return;
+        }
+
         // "以管理员身份重启" hands over to a new elevated copy and leaves: the
         // new copy must not bounce off the single-instance guard, and it must not
         // come up before the old one has released the mutex (and, if it owned the
@@ -131,6 +141,79 @@ internal static class Program
         }
         instance = null;
         return false;
+    }
+
+    /// <summary>
+    /// Implements the <c>--qr-dump "&lt;text&gt;"</c> developer switch. Returns false when the
+    /// switch is absent (normal launch). When present it prints the encoder's module
+    /// matrix (no quiet zone), one row of 0/1 per line, then returns true so Main
+    /// exits with the process exit code set to 0. It builds no window, starts no
+    /// core and writes no file.
+    /// </summary>
+    private static bool TryQrDump(string[] args)
+    {
+        int index = Array.IndexOf(args, "--qr-dump");
+        if (index < 0)
+        {
+            return false;
+        }
+
+        // A WinExe has no console of its own. When output is redirected (as in the
+        // automated diff) Console.Out already targets that handle; otherwise attach
+        // to the parent console so an interactive run is not silent. Best effort.
+        if (!Console.IsOutputRedirected)
+        {
+            TryAttachConsole();
+        }
+
+        if (index + 1 >= args.Length)
+        {
+            Console.Error.WriteLine("--qr-dump 需要一个文本参数。");
+            Environment.ExitCode = 2;
+            return true;
+        }
+
+        QrCode.QrMatrix matrix;
+        try
+        {
+            matrix = QrCode.Encode(args[index + 1]);
+        }
+        catch (ArgumentException error)
+        {
+            Console.Error.WriteLine(error.Message);
+            Environment.ExitCode = 1;
+            return true;
+        }
+
+        var builder = new StringBuilder(matrix.Size * (matrix.Size + 1));
+        for (int row = 0; row < matrix.Size; row++)
+        {
+            for (int column = 0; column < matrix.Size; column++)
+            {
+                builder.Append(matrix.Modules[row, column] ? '1' : '0');
+            }
+            builder.Append('\n');
+        }
+
+        Console.Out.Write(builder.ToString());
+        Console.Out.Flush();
+        Environment.ExitCode = 0;
+        return true;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AttachConsole(int processId);
+
+    private static void TryAttachConsole()
+    {
+        try
+        {
+            AttachConsole(-1); // ATTACH_PARENT_PROCESS
+        }
+        catch
+        {
+            // No console to attach to; redirected output still works.
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

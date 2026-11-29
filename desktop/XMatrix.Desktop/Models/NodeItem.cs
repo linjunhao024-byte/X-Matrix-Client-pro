@@ -40,7 +40,14 @@ public sealed class NodeItem : INotifyPropertyChanged
     public string Id
     {
         get => _id;
-        set => SetField(ref _id, value);
+        set
+        {
+            if (SetField(ref _id, value))
+            {
+                OnPropertyChanged(nameof(LinkAutomationId));
+                OnPropertyChanged(nameof(QrAutomationId));
+            }
+        }
     }
 
     public string Name
@@ -149,6 +156,15 @@ public sealed class NodeItem : INotifyPropertyChanged
     }
 
     public string SelectAutomationId => $"node-select-{Index}";
+
+    /// <summary>
+    /// Per-card ids for the two export buttons. Duplicate AutomationIds inside an
+    /// ItemsControl collapse to a single element in the UIA tree, so these carry
+    /// the node id instead of a constant.
+    /// </summary>
+    public string LinkAutomationId => $"node-link-{Id}";
+
+    public string QrAutomationId => $"node-qr-{Id}";
 
     /// <summary>Round-trip latency in milliseconds, null until a probe succeeds.</summary>
     public int? LatencyMs
