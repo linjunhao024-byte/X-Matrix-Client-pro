@@ -714,3 +714,9 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - 交付：设置页新增「代理模式」三选（规则 / 全局 / 直连，`AutomationId` `mode-rule`/`mode-global`/`mode-direct`）；`TryBuildPayload` 显式写 `mode`，修掉「只改端口、保存后模式被重置」；保存后重读 `/status` 再算 stale 条（点名哪一项没生效 + 「用新设置重启内核」按钮，走 `/engine/engine_apply`）；系统代理卡显示真实状态与「还原系统代理」按钮（走 `/sysproxy/system_proxy_disable`）。
 - core 侧两个真缺陷：`ProxyGuard::release` 在没有快照时也敢清「指向我们自己端口的残留」，并识别「快照本身就是死指针」的情况；`ProxyGuard::recover` 在启动时收掉这类残留。新增 4 条单测（Rust 647 → **651**）。
 - 真机 12 条判据全过，见 `docs/ACCEPTANCE.md` §80。坑：代理写 HKCU 而非 HKLM；壳的 `_status` 是缓存；`Set-Content -Encoding UTF8` 的 BOM 会让 core 的 JSON 解析报 `expected value at line 1 column 1`。
+### §0.37 P4 切片 2：节点页能改（增/改/删/排序/标签/探测）
+
+- 交付：`desktop/XMatrix.Desktop/Models/NodeDocument.cs`（新，437 行，Node 的完整 DTO 与手写 JSON）；`Views/NodesView.axaml(.cs)` 加新建/编辑模态（协议 × 传输 × 安全，必填就地标注）、行内编辑/上移/下移/删除/标签、勾选批量删除与批量打标签、`测速（TCP）` 与 `真实延迟（离线）` 分开；`MainWindow.axaml.cs` 的 `ApplyNodeList` 按服务端顺序重建。
+- 七个通道接上：`/node/{upsert_node,delete_nodes,move_node,tag_nodes,node_probes,clear_node_probes,node_delay_offline}`，另加读用的 `/node/list_nodes`（`GET /nodes` 只暴露五个字段）。
+- 真机 12 条判据全过（新建 → 编辑 → 上移 → 打标签 → 真实延迟只报 core 原话 → 单删 → 勾选删），见 `docs/ACCEPTANCE.md` §81。
+- 已知：节点 id 是客户端造的 `node-<8hex>`（core 的 upsert 从不生成 id，Tauri 版同样是 `crypto.randomUUID()`）；勾选框只能坐标点且 UIA 矩形偏高约 45 px，两连勾选没点成过（记 §81 坑 4，留切片 11）。

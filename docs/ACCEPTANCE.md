@@ -3162,3 +3162,47 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 ### 一句实话
 
 只验了 rule↔global 的**存与生效**，没有用真实流量验证 global 模式下所有请求真的进了代理；PAC 与 TUN 的组合、服务模式下的接管都没有验；stale 的真机证据只有「代理模式」一项，其余字段的比对逻辑是读码确认的。另外 `cargo test --lib` 在并发跑时偶发过一次 12 条失败（单跑与随后复跑均 651 全绿），没有查清根因，只记在这里。
+
+## 81. P4 切片 2：节点页从「只能看」变成「能改」（Avalonia 壳）
+
+**要证什么**：`desktop/XMatrix.Desktop` 的节点页原来只有列表、搜索、排序、启停、测速；这一片把七个写/探测通道接上——`/node/upsert_node`、`/node/delete_nodes`、`/node/move_node`、`/node/tag_nodes`、`/node/node_probes`、`/node/clear_node_probes`、`/node/node_delay_offline`，并证明界面改的确实是 core 里的那份数据，而不是界面自己的副本。
+
+### 验法
+
+`D:/tmp/shots/p4s2-accept.sh <label> s2`（由 `p3d-accept.sh` 派生的同一条通道）：`dotnet publish` 自包含 → tar 推到 `C:\p4s2` → 连同 core `x-matrix.exe` 与 `C:\engines\{xray,sing-box}.exe` → 清 `%APPDATA%\com.xmatrix.client` 后写两节点种子（`system_proxy=False`、`mode=rule`、`mixed_port=7890`）→ `schtasks /it` 起 `run-p4s2.bat`（先 `x-matrix.exe --serve` 再 `XMatrix.Desktop.exe`）→ 驱动 `p4s2-e2e.ps1 -Phase s2` 用 UIA 真点、每步读 `/node/list_nodes` 与 `store.json` 作对照、逐屏截图。另有 `-Phase s2b` 专验批量勾选。
+
+### 判据（12 行，全部实测）
+
+| # | 判据 | 证据 |
+|---|---|---|
+| 1 | `dotnet build -c Release` 0 警告 0 错误 | `已成功生成。 0 个警告 0 个错误`（3.74s） |
+| 2 | `dotnet publish` 成功 | 219 文件 |
+| 3 | 新建 `S2-ONE`（Vless/Tcp/None，203.0.113.9:443）后 core 与 store 都有它 | `n1 nodes(3): … | S2-ONE`；`S2-ONE:node-8f2465c9:443` |
+| 4 | 编辑改名 + 改端口落盘 | `n2 nodes(3): … | S2-ONE-B`；`S2-ONE-B:node-8f2465c9:8443` |
+| 5 | 上移真的改了 core 的顺序 | `n3 nodes(3): The-One-Line-in-US | S2-ONE-B | 香港-HK-02`（原来在最后） |
+| 6 | 打标签 `s2tag` 进 store，卡片上出现标签行 | `S2-ONE-B:…:8443:s2tag`；notice「已加上标签「s2tag」。」；`tag badge lines: 2` |
+| 7 | 不可达地址点「真实延迟」只显示 core 原话，没有 0 ms | `测不到=1`；底部原文「真实延迟失败：临时内核没能就绪：内核已退出（exit code: 23）…」 |
+| 8 | 单条删除：列表、store 同时少一条 | `n6 nodes(2)`、`store nodes(2)` |
+| 9 | 勾选后工具栏显示选中数并按选中删除 | `删除勾选（1）`／`给勾选打标签（1）`；`b3 notice: 已删除 1 个节点。`、`nodes(1)` |
+| 10 | 每次写操作后按**服务端返回的列表**重画 | 驱动每步都用 `/node/list_nodes` 对照，顺序与界面一致 |
+| 11 | 失败只显示 core 原话 | 见判据 7；未出现「保存失败」这类自造文案 |
+| 12 | 窗口完整在屏、卡片与模态不被裁 | `w1 window: 0,26 1255x1106`；截图 `p4s2-a2-s5-delay.png` 里五个行内按钮与标签行都在 |
+
+### 设计理由
+
+1. **id 由客户端造，不是 core 给**。`src-tauri/src/services/node.rs` 的 `upsert_node` 按 id 替换、否则 push，**从不生成 id**；空 id 会互相覆盖。Tauri 版的 `src/components/NodeEditor.vue:317` 也是 `crypto.randomUUID()` 自造。所以壳里用 `node-<8hex>`，与既有产品行为一致；要真改成 core 生成，得动 core 与契约，不在这一片。
+2. **编辑表单读 `/node/list_nodes` 而不是 `GET /nodes`**。`GET /nodes` 的 `NodeView` 只暴露五个字段（`endpoints.rs` 有测试钉住），编辑需要的 uuid / 密码 / transport / security 只能从 `list_nodes` 取；刷新时多一次请求，失败只降级成「—」，不会把可编辑状态弄坏。
+3. **`测速（TCP）` 与 `真实延迟（离线）` 分开**。前者是 core 里已有的 TCP 握手测量（快），后者走 `node_delay_offline`——它会临时起一个内核去试，慢且可能失败。两个按钮、两种解释，用户不会把「测不到」误当成「0 毫秒」。
+4. **写后用返回列表重画**（`ApplyNodeList` 按服务端顺序重建），因为原来的 `MergeNodes` 只合并不重排，上移下移在界面上看不出来。
+
+### 坑
+
+1. **`Rect()` 拼字符串**：`("... " + (Rect))` 打印出类型名 `W2+RECT`，必须逐字段取 `Left/Top/Right/Bottom`。
+2. **`CoreGet` 走 GET，而所有通道都是 POST**：驱动第一版用 `CoreGet "/node/list_nodes"` 恒得空数组，`idx=-1` 导致后面编辑/移动/标签全被跳过——看着像「产品没反应」，其实是驱动调错了方法。**这条是这一轮最值钱的教训：断言失败先怀疑驱动。**
+3. **截图不带扩展名**：驱动 `Shot "s0-list"` 在云电脑上落成 `C:\p4s2\s0-list`（无 `.png`），拉取时要按原名。
+4. **勾选框点不准**：`node-select-N` 是自定义控件，`InvokePattern` 报「不支持的模式」，只能坐标点；而 UIA 报的矩形比实际勾选框高约 45 px（页面刚重排时更明显），于是两连点常常只有一次落上。这一轮能证「勾选被采纳、计数正确、删除数如实」，但**两连勾选我自己没点成过**，只删到 1 个。要不要给勾选框补 `AutomationProperties.AutomationId` 之外的稳定命中点，留 P4 切片 11（列表页收尾）一起处理。
+5. **`store.json` 是唯一可信对照**：界面显示「共 3 个节点」与 store 里 3 条必须同时成立才算过；只看界面会被缓存骗。
+
+### 一句实话
+
+验的是「界面改的东西 core 真的收到了、真的落盘了」，**没有验**：节点真实可用性（用的是 TEST-NET 地址，连不上是预期的）、六种协议各自的表单组合（只走通了 Vless/Tcp/None）、批量勾选两个以上（见坑 4）、800 px 窄窗下模态的表现、以及拖拽排序（没有拖拽，只有上移下移）。

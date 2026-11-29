@@ -195,6 +195,13 @@ public partial class MainWindow : Window
         _nodesView.TestAllRequested += async (_, _) => await ProbeAllAsync();
         _nodesView.StartRequested += async (_, node) => await StartNodeAsync(node);
         _nodesView.LatencyRequested += async (_, node) => await ProbeNodeAsync(node);
+        _nodesView.RealDelayRequested += async (_, node) => await ProbeNodeRealAsync(node);
+        _nodesView.ClearProbesRequested += async (_, _) => await ClearNodeProbesAsync();
+        _nodesView.MoveRequested += async (_, request) => await MoveNodeAsync(request);
+        _nodesView.EditRequested += async (_, nodeId) => await OpenNodeEditorAsync(nodeId);
+        _nodesView.DeleteRequested += async (_, ids) => await DeleteNodesAsync(ids);
+        _nodesView.TagRequested += async (_, request) => await TagNodesAsync(request);
+        _nodesView.SaveRequested += async (_, request) => await SaveNodeAsync(request);
 
         _subscriptionsView = new SubscriptionsView();
         _subscriptionsView.RefreshRequested += async (_, _) => await RefreshAsync();
@@ -1092,6 +1099,11 @@ public partial class MainWindow : Window
         {
             var nodes = await _client.GetNodesAsync();
             MergeNodes(nodes);
+            // GET /nodes carries five fields only. Tags and the transport/security
+            // words live on POST /node/list_nodes; without this the cards would
+            // drop their tag line and every layer label on each refresh. A failure
+            // here must not blank the page — it just leaves those labels as "—".
+            await EnrichNodeLayersAsync(nodes);
 
             var status = await _client.GetStatusAsync();
             _status = status;
@@ -2959,6 +2971,9 @@ public partial class MainWindow : Window
         }
 
         node.IsProbing = true;
+        // The badge says which probe produced the number: this button is the
+        // TCP handshake, the other one is the throwaway-kernel measurement.
+        node.LatencyKind = "tcp";
         try
         {
             var milliseconds = await client.TestNodeLatencyAsync(node.Id);
@@ -2995,6 +3010,7 @@ public partial class MainWindow : Window
         foreach (var node in snapshot)
         {
             node.IsProbing = true;
+            node.LatencyKind = "tcp";
         }
         StatusText.Text = $"正在测试 {snapshot.Count} 个节点…";
         try
@@ -3028,6 +3044,405 @@ public partial class MainWindow : Window
                 node.IsProbing = false;
             }
             _probing = false;
+        }
+    }
+
+    /// <summary>
+    /// Repaint the node page from the list a write returned. This is a rebuild,
+    /// not a patch: upsert / delete / move all answer with the whole ordered list,
+    /// and MergeNodes deliberately leaves existing rows where they are — so the
+    /// only way to show the order the core just produced is to follow its array.
+    /// Per-row state that belongs to us (a latency already measured, a checked
+    /// box) is carried across by id.
+    /// </summary>
+    private void ApplyNodeList(IReadOnlyList<NodeDocument> documents)
+    {
+        Dictionary<string, NodeItem> previous = new(StringComparer.Ordinal);
+        foreach (var node in _nodes)
+        {
+            previous[node.Id] = node;
+        }
+
+        var checkedIds = new HashSet<string>(
+            _nodes.Where(node => node.IsSelected).Select(node => node.Id),
+            StringComparer.Ordinal);
+
+        _nodes.Clear();
+        foreach (var document in documents)
+        {
+            var item = document.ToNodeItem();
+            if (previous.TryGetValue(item.Id, out var old))
+            {
+                item.LatencyMs = old.LatencyMs;
+                item.LatencyError = old.LatencyError;
+                item.LatencyKind = old.LatencyKind;
+                item.IsRunning = old.IsRunning;
+            }
+
+            item.IsSelected = checkedIds.Contains(item.Id);
+            _nodes.Add(item);
+        }
+
+        _nodesView.Render(_status, _nodes);
+    }
+
+    /// <summary>
+    /// GET /nodes carries five fields only (core endpoints.rs NodeView, with a test
+    /// pinning that key set). Tags and the transport/security words live on
+    /// POST /node/list_nodes, so a refresh reads them from there; without this the
+    /// cards would lose their tag line and layer labels on every refresh. A
+    /// failure here is decoration only — the list itself is already on screen.
+    /// </summary>
+    private async Task EnrichNodeLayersAsync(IReadOnlyList<NodeItem> nodes)
+    {
+        var client = _client;
+        if (client is null || nodes.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var documents = await client.ListNodesAsync();
+            Dictionary<string, NodeDocument> byId = new(StringComparer.Ordinal);
+            foreach (var document in documents)
+            {
+                byId[document.Id] = document;
+            }
+
+            foreach (var node in nodes)
+            {
+                if (!byId.TryGetValue(node.Id, out var document))
+                {
+                    continue;
+                }
+
+                node.TagsText = string.Join(" · ", document.Tags);
+                node.TransportLabel = NodeDocument.TransportLabelOf(document.TransportKind);
+                node.SecurityLabel = NodeDocument.SecurityLabelOf(document.SecurityKind);
+            }
+
+            // Stored probes: /node/node_probes is the only place a measurement
+            // survives a restart (and the only trace of a "真实延迟" run). Fill a
+            // row only when this session has no newer answer for it, so an
+            // older record can never overwrite a fresh click.
+            try
+            {
+                var probes = await client.GetNodeProbesAsync();
+                foreach (var node in nodes)
+                {
+                    if (node.LatencyMs is not null || node.LatencyError is not null)
+                    {
+                        continue;
+                    }
+
+                    if (probes.TryGetValue(node.Id, out var probe) && probe.DelayMs is int stored)
+                    {
+                        node.LatencyMs = stored;
+                        node.LatencyKind = probe.Kind == "real" ? "real" : "tcp";
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                Log($"读取测速记录失败：{error.GetType().Name}: {error.Message}");
+            }
+        }
+        catch (Exception error)
+        {
+            Log($"读取节点细节失败：{error.GetType().Name}: {error.Message}");
+        }
+    }
+
+    /// <summary>Re-read /status after a write so "运行中" is not left stale.</summary>
+    private async Task SyncNodeStatusAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _status = await client.GetStatusAsync();
+            _nodesView.Render(_status, _nodes);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+        }
+    }
+
+    private async Task SaveNodeAsync(NodeSaveRequest request)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowEditorError("core 未连接，无法保存。");
+            return;
+        }
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _nodesView.SetBusy(true);
+        StatusText.Text = $"正在保存「{request.Node.Name}」…";
+        try
+        {
+            var list = await client.UpsertNodeAsync(request.Node);
+            ApplyNodeList(list);
+            _nodesView.CloseEditor();
+            await SyncNodeStatusAsync();
+            _nodesView.ShowNotice($"已保存节点「{request.Node.Name}」。", false);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            // The core's sentence goes to the form untouched: it names the field
+            // that is wrong far more precisely than "保存失败" could.
+            _nodesView.ShowEditorError(error.Message);
+            StatusText.Text = "保存失败。";
+        }
+        finally
+        {
+            _busy = false;
+            _nodesView.SetBusy(false);
+        }
+    }
+
+    private async Task DeleteNodesAsync(IReadOnlyList<string> ids)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowNotice("core 未连接，无法删除。", true);
+            return;
+        }
+        if (_busy || ids.Count == 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        _nodesView.SetBusy(true);
+        StatusText.Text = ids.Count == 1 ? "正在删除 1 个节点…" : $"正在删除 {ids.Count} 个节点…";
+        try
+        {
+            var list = await client.DeleteNodesAsync(ids);
+            ApplyNodeList(list);
+            await SyncNodeStatusAsync();
+            _nodesView.ShowNotice(ids.Count == 1 ? "已删除 1 个节点。" : $"已删除 {ids.Count} 个节点。", false);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _nodesView.ShowNotice($"删除失败：{error.Message}", true);
+            StatusText.Text = "删除失败。";
+        }
+        finally
+        {
+            _busy = false;
+            _nodesView.SetBusy(false);
+        }
+    }
+
+    private async Task MoveNodeAsync(NodeMoveRequest request)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowNotice("core 未连接，无法排序。", true);
+            return;
+        }
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _nodesView.SetBusy(true);
+        var before = _nodes.Select(item => item.Id).ToList();
+        try
+        {
+            var list = await client.MoveNodeAsync(request.Node.Id, request.Delta);
+            ApplyNodeList(list);
+            var position = 0;
+            for (var index = 0; index < _nodes.Count; index++)
+            {
+                if (_nodes[index].Id == request.Node.Id)
+                {
+                    position = index + 1;
+                    break;
+                }
+            }
+
+            var verb = request.Delta < 0 ? "上移" : "下移";
+            // apply_move clamps at the ends by returning the list unchanged. Saying
+            // "已上移" there would be a lie, so compare the server's order first.
+            var moved = !before.SequenceEqual(_nodes.Select(item => item.Id));
+            _nodesView.ShowNotice(
+                position == 0
+                    ? $"「{request.Node.Name}」{verb}后 core 的列表里没有它了。"
+                    : moved
+                        ? $"「{request.Node.Name}」{verb}后在第 {position} 位。"
+                        : $"「{request.Node.Name}」已经在{(request.Delta < 0 ? "第一位" : "最后一位")}，core 没有移动它。",
+                position == 0);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _nodesView.ShowNotice($"排序失败：{error.Message}", true);
+        }
+        finally
+        {
+            _busy = false;
+            _nodesView.SetBusy(false);
+        }
+    }
+
+    private async Task TagNodesAsync(NodeTagRequest request)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowTagError("core 未连接，无法改标签。");
+            return;
+        }
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var list = await client.TagNodesAsync(request.Ids, request.Tag, request.Remove);
+            ApplyNodeList(list);
+            _nodesView.CloseTagDialog();
+            _nodesView.ShowNotice(request.Remove
+                ? $"已移除标签「{request.Tag}」。"
+                : $"已加上标签「{request.Tag}」。", false);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _nodesView.ShowTagError(error.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ClearNodeProbesAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowNotice("core 未连接，无法清理测速记录。", true);
+            return;
+        }
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var remaining = await client.ClearNodeProbesAsync([]);
+            _nodesView.ShowNotice(
+                remaining.Count == 0
+                    ? "已清空 core 的测速记录。"
+                    : $"core 还留着 {remaining.Count} 条测速记录，没有清干净。",
+                remaining.Count != 0);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _nodesView.ShowNotice($"清理测速记录失败：{error.Message}", true);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// The "真实延迟" button: the core starts a throwaway kernel and sends one
+    /// request through the node (POST /node/node_delay_offline), which is a
+    /// different measurement from the TCP handshake above it — and can take tens
+    /// of seconds. While the real kernel runs the core refuses, and that sentence
+    /// is shown as is.
+    /// </summary>
+    private async Task ProbeNodeRealAsync(NodeItem node)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            StatusText.Text = "core 未连接，无法测真实延迟。";
+            return;
+        }
+        if (node.IsProbing)
+        {
+            return;
+        }
+
+        node.IsProbing = true;
+        node.LatencyKind = "real";
+        StatusText.Text = $"正在测「{node.Name}」的真实延迟（要起临时内核，可能十几秒）…";
+        try
+        {
+            var milliseconds = await client.NodeDelayOfflineAsync(node.Id);
+            node.LatencyMs = milliseconds;
+            node.LatencyError = milliseconds is null ? "core 没有返回毫秒数" : null;
+            StatusText.Text = milliseconds is null
+                ? $"「{node.Name}」没有测出真实延迟。"
+                : $"「{node.Name}」真实延迟 {milliseconds} ms。";
+        }
+        catch (Exception error)
+        {
+            Log($"真实延迟失败 {node.Name}：{error.GetType().Name}: {error.Message}");
+            node.LatencyMs = null;
+            node.LatencyError = error.Message;
+            StatusText.Text = $"真实延迟失败：{error.Message}";
+        }
+        finally
+        {
+            node.IsProbing = false;
+        }
+    }
+
+    private async Task OpenNodeEditorAsync(string nodeId)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowNotice("core 未连接，读不到节点。", true);
+            return;
+        }
+
+        try
+        {
+            var documents = await client.ListNodesAsync();
+            var document = documents.FirstOrDefault(item => item.Id == nodeId);
+            if (document is null)
+            {
+                // The row on screen is a GET /nodes row; the document may be gone.
+                _nodesView.ShowNotice("这个节点已经不在 core 里了，列表已刷新。", true);
+                await RefreshAsync();
+                return;
+            }
+
+            _nodesView.OpenEditor(document);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _nodesView.ShowNotice($"读取节点失败：{error.Message}", true);
         }
     }
 

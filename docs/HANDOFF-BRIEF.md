@@ -131,4 +131,4 @@ SSH="C:/Windows/System32/OpenSSH/ssh.exe"
 41. ⭐ **节点页顶部的 `Xray`/`sing-box` 不是筛选器**，是「用哪个内核跑」；列表空就是前端 nodes store 空，不是页签问题。
 42. ⭐ **`sc query` 中文输出在 bash 里是 GBK 乱码**：判「服务不存在」只认数字 `1060`。
 43. ⭐ **E2E 抓到的产品缺口**：新建订阅原先只写一行、不拉节点；现在 `SubscriptionsView.submit()` 新建成功后 `await refreshOne(created)`，失败保留订阅行并显示原因。
-- P4 切片 1（代理模式 / 保存闭环 / stale / 还原系统代理）已完成并真机验收，见 `docs/ACCEPTANCE.md` §80；下一片 S2 = 节点 CRUD。
+- P4 切片 1（代理模式 / 保存闭环 / stale / 还原系统代理）§80、切片 2（节点增/改/删/排序/标签/探测）§81 已完成并真机验收；下一片 S3 = 节点导入（`import_preview`/`import_nodes`，剪贴板与文件）。

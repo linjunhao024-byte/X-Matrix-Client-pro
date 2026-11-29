@@ -4,90 +4,453 @@
              xmlns:conv="using:XMatrix.Desktop.Converters"
              x:Class="XMatrix.Desktop.Views.NodesView">
 
-  <Grid RowDefinitions="Auto,*">
+  <Grid>
 
-    <!-- Two explicit rows: search + count, then the segment and the buttons.
-         The search box is a fixed 190 DIP and left-aligned on purpose: a
-         stretched box with MaxWidth gets centred in its column, which pushed it
-         off the right edge on a 560-DIP-wide screen. -->
-    <StackPanel Spacing="8">
-      <StackPanel Orientation="Horizontal" Spacing="10">
-        <TextBox x:Name="SearchBox" Classes="input" Width="190"
-                 Watermark="搜索节点 / 地址 / 协议" />
-        <TextBlock x:Name="SummaryText" Classes="muted" VerticalAlignment="Center" />
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+
+      <!-- Row 1: what can be done to the whole list. Wrapped, not stretched:
+           at 800 DIP the buttons fold onto a second line instead of clipping
+           or pushing the search box off the right edge. -->
+      <StackPanel Spacing="8">
+        <WrapPanel Orientation="Horizontal">
+          <Button x:Name="AddButton" AutomationProperties.AutomationId="node-add"
+                  Classes="primary" Content="新建节点" Margin="0,0,8,8" Click="OnAddOpen" />
+          <Button x:Name="RefreshButton" AutomationProperties.AutomationId="node-refresh"
+                  Classes="btn" Content="刷新" Margin="0,0,8,8" Click="OnRefresh" />
+          <Button x:Name="TestAllButton" AutomationProperties.AutomationId="node-test-all"
+                  Classes="btn" Content="全部测速（TCP）" Margin="0,0,8,8" Click="OnTestAll" />
+          <Button x:Name="ClearProbesButton" AutomationProperties.AutomationId="node-clear-probes"
+                  Classes="btn" Content="清除测速记录" Margin="0,0,0,8" Click="OnClearProbes" />
+        </WrapPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBox x:Name="SearchBox" Classes="input" Width="190"
+                   Watermark="搜索节点 / 地址 / 协议 / 标签" />
+          <TextBlock x:Name="SummaryText" Classes="muted" VerticalAlignment="Center"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+
+        <WrapPanel Orientation="Horizontal">
+          <Border Classes="seg" VerticalAlignment="Center" Margin="0,0,8,8">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button x:Name="SegXray" Classes="active" Content="Xray" Tag="xray"
+                      AutomationProperties.AutomationId="node-engine-xray" Click="OnEngineKind" />
+              <Button x:Name="SegSingBox" Content="sing-box" Tag="sing-box"
+                      AutomationProperties.AutomationId="node-engine-singbox" Click="OnEngineKind" />
+            </StackPanel>
+          </Border>
+          <Button x:Name="BatchDeleteButton" Classes="danger sm" IsEnabled="False"
+                  AutomationProperties.AutomationId="node-delete-selected"
+                  Content="删除勾选" Margin="0,0,8,8" Click="OnDeleteSelected" />
+          <Button x:Name="BatchTagButton" Classes="btn sm" IsEnabled="False"
+                  AutomationProperties.AutomationId="node-tag-selected"
+                  Content="给勾选打标签" Margin="0,0,0,8" Click="OnTagSelected" />
+        </WrapPanel>
       </StackPanel>
-      <WrapPanel Orientation="Horizontal">
-        <Border Classes="seg" VerticalAlignment="Center" Margin="0,0,8,8">
-          <StackPanel Orientation="Horizontal" Spacing="2">
-            <Button x:Name="SegXray" Classes="active" Content="Xray" Tag="xray" Click="OnEngineKind" />
-            <Button x:Name="SegSingBox" Content="sing-box" Tag="sing-box" Click="OnEngineKind" />
-          </StackPanel>
-        </Border>
-        <Button Classes="btn" Content="刷新" Margin="0,0,8,8" Click="OnRefresh" />
-        <Button Classes="btn" Content="全部测速" Margin="0,0,0,8" Click="OnTestAll" />
-      </WrapPanel>
-    </StackPanel>
 
-    <Grid Grid.Row="1" Margin="0,14,0,0">
-      <ListBox x:Name="NodeList" Classes="transparent"
-               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-               SelectionMode="Single" SelectionChanged="OnSelectionChanged">
-        <ListBox.ItemsPanel>
-          <ItemsPanelTemplate>
-            <WrapPanel Orientation="Horizontal" />
-          </ItemsPanelTemplate>
-        </ListBox.ItemsPanel>
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="models:NodeItem">
-            <!-- 308 is the design width; on a narrow window the card shrinks to
-                 the list's width instead of being clipped (I-06). -->
-            <Border Classes="nodecard" Padding="16" Margin="0,0,12,12"
-                    Width="{ReflectionBinding $parent[ListBox].Bounds.Width, Converter={x:Static conv:ClampWidthConverter.Instance}, ConverterParameter='308,20'}">
-              <StackPanel Spacing="10">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="3">
-                    <TextBlock Text="{Binding Name}" Classes="card-title"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Address}" Classes="mono"
-                               TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
-                              VerticalAlignment="Top">
-                    <Border Classes="badge accent">
-                      <TextBlock Text="{Binding ProtocolLabel}" />
-                    </Border>
-                    <Border Classes="badge success" IsVisible="{Binding RunningBadgeVisible}">
-                      <TextBlock Text="运行中" />
-                    </Border>
-                  </StackPanel>
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*">
-                  <Border Classes="badge latency"
-                          Classes.good="{Binding IsLatencyGood}"
-                          Classes.mid="{Binding IsLatencyMid}"
-                          Classes.bad="{Binding IsLatencyBad}"
-                          ToolTip.Tip="{Binding LatencyDetail}">
-                    <TextBlock Text="{Binding LatencyText}" />
-                  </Border>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
-                              HorizontalAlignment="Right">
-                    <Button Classes="btn sm" Content="测速" Click="OnTestOne" />
-                    <Button Classes="primary sm" Content="启动" Click="OnStartOne"
-                            IsEnabled="{Binding CanStart}" />
-                  </StackPanel>
-                </Grid>
-              </StackPanel>
-            </Border>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+      <Border x:Name="NoticeBar" Grid.Row="1" Classes="notice" IsVisible="False">
+        <TextBlock x:Name="NoticeText" TextWrapping="Wrap" />
+      </Border>
 
-      <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
-        <TextBlock Text="没有节点" FontSize="15" FontWeight="SemiBold"
-                   HorizontalAlignment="Center" />
-        <TextBlock Text="core 的 /nodes 返回了空列表。先给当前配置加节点（从订阅导入，或在 core 里添加），再点刷新。"
-                   Classes="muted" TextWrapping="Wrap" MaxWidth="360" TextAlignment="Center" />
-      </StackPanel>
+      <Grid Grid.Row="2" Margin="0,4,0,0">
+        <ListBox x:Name="NodeList" Classes="transparent"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 SelectionMode="Single" SelectionChanged="OnSelectionChanged">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="models:NodeItem">
+              <!-- 308 is the design width; on a narrow window the card shrinks to
+                   the list's width instead of being clipped (I-06). -->
+              <Border Classes="nodecard" Padding="16" Margin="0,0,12,12"
+                      Width="{ReflectionBinding $parent[ListBox].Bounds.Width, Converter={x:Static conv:ClampWidthConverter.Instance}, ConverterParameter='308,20'}">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                              VerticalAlignment="Top"
+                              AutomationProperties.AutomationId="{Binding SelectAutomationId}"
+                              AutomationProperties.Name="勾选这个节点"
+                              ToolTip.Tip="勾选后可以批量删除、批量打标签"
+                              Click="OnSelectToggled" />
+                    <StackPanel Grid.Column="1" Margin="8,4,0,0" Spacing="3">
+                      <TextBlock Text="{Binding Name}" Classes="card-title"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Address}" Classes="mono"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding LayersText}" Classes="muted" FontSize="11"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                                Margin="8,0,0,0" VerticalAlignment="Top">
+                      <Border Classes="badge accent">
+                        <TextBlock Text="{Binding ProtocolLabel}" />
+                      </Border>
+                      <Border Classes="badge success" IsVisible="{Binding RunningBadgeVisible}">
+                        <TextBlock Text="运行中" />
+                      </Border>
+                    </StackPanel>
+                  </Grid>
+
+                  <TextBlock Classes="muted" IsVisible="{Binding HasTags}" TextWrapping="Wrap">
+                    <Run Text="标签：" />
+                    <Run Text="{Binding TagsText}" />
+                  </TextBlock>
+
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Border Classes="badge latency"
+                            Classes.good="{Binding IsLatencyGood}"
+                            Classes.mid="{Binding IsLatencyMid}"
+                            Classes.bad="{Binding IsLatencyBad}"
+                            ToolTip.Tip="{Binding LatencyDetail}">
+                      <TextBlock Text="{Binding LatencyText}" />
+                    </Border>
+                    <WrapPanel Grid.Column="1" Orientation="Horizontal"
+                               HorizontalAlignment="Right">
+                      <Button Classes="primary sm" Content="启动" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="node-start"
+                              Click="OnStartOne" IsEnabled="{Binding CanStart}" />
+                      <Button Classes="btn sm" Content="测速" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="node-test-tcp"
+                              ToolTip.Tip="TCP 握手延迟，core 直连测"
+                              Click="OnTestOne" IsEnabled="{Binding CanProbe}" />
+                      <Button Classes="btn sm" Content="真实延迟" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="node-delay-real"
+                              ToolTip.Tip="起一个临时内核，经节点发一次请求（约十几秒）"
+                              Click="OnRealDelay" IsEnabled="{Binding CanProbe}" />
+                      <Button Classes="btn sm" Content="上移" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="node-up"
+                              Click="OnMoveUp" />
+                      <Button Classes="btn sm" Content="下移" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="node-down"
+                              Click="OnMoveDown" />
+                      <Button Classes="btn sm" Content="编辑" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="node-edit"
+                              Click="OnEdit" />
+                      <Button Classes="btn sm" Content="标签" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="node-tag"
+                              Click="OnTagOne" />
+                      <Button Classes="danger sm" Content="删除" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="node-delete"
+                              Click="OnDeleteOne" />
+                    </WrapPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
+          <TextBlock Text="没有节点" FontSize="15" FontWeight="SemiBold"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="点「新建节点」手动加一个；从订阅导入的节点也会出现在这里。"
+                     Classes="muted" TextWrapping="Wrap" MaxWidth="360" TextAlignment="Center" />
+        </StackPanel>
+      </Grid>
+
     </Grid>
+
+    <!-- Create / edit. One form for both: editing carries the id and every
+         credential the core returned, because upsert replaces the whole node. -->
+    <Grid x:Name="EditorLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="EditorCard" Classes="dialog" MaxWidth="520" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Classes="form">
+            <TextBlock x:Name="EditorTitle" Text="新建节点" FontSize="16"
+                       FontWeight="SemiBold" />
+            <TextBlock x:Name="EditorKindHint" Classes="muted" TextWrapping="Wrap"
+                       Text="字段跟着协议、传输、安全变；提交后 core 会校验，不通过就把它的原话显示在这里。" />
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="名称" Classes="field-label" />
+              <TextBox x:Name="FormName" Classes="input"
+                       AutomationProperties.AutomationId="node-form-name"
+                       Watermark="例如 S2-ONE" />
+              <TextBlock x:Name="NameError" Classes="field-error" IsVisible="False" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="服务器" Classes="field-label" />
+              <TextBox x:Name="FormServer" Classes="input"
+                       AutomationProperties.AutomationId="node-form-server"
+                       Watermark="域名或 IP，例如 203.0.113.9" />
+              <TextBlock x:Name="ServerError" Classes="field-error" IsVisible="False" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="端口" Classes="field-label" />
+              <TextBox x:Name="FormPort" Classes="input" Width="120"
+                       HorizontalAlignment="Left"
+                       AutomationProperties.AutomationId="node-form-port"
+                       Watermark="443" />
+              <TextBlock x:Name="PortError" Classes="field-error" IsVisible="False" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="协议" Classes="field-label" />
+              <ComboBox x:Name="FormProtocol" Classes="input" SelectedIndex="0"
+                        AutomationProperties.AutomationId="node-form-protocol"
+                        SelectionChanged="OnProtocolChanged">
+                <ComboBoxItem Content="VLESS" Tag="Vless" />
+                <ComboBoxItem Content="VMess" Tag="Vmess" />
+                <ComboBoxItem Content="Trojan" Tag="Trojan" />
+                <ComboBoxItem Content="Shadowsocks" Tag="Shadowsocks" />
+                <ComboBoxItem Content="Hysteria2（只 sing-box）" Tag="Hysteria2" />
+                <ComboBoxItem Content="TUIC v5（只 sing-box）" Tag="Tuic" />
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel x:Name="PanelUuid" Spacing="2">
+              <TextBlock x:Name="UuidLabel" Text="uuid" Classes="field-label" />
+              <TextBox x:Name="FormUuid" Classes="input"
+                       AutomationProperties.AutomationId="node-form-uuid"
+                       Watermark="用户 ID / uuid" />
+              <TextBlock x:Name="UuidError" Classes="field-error" IsVisible="False" />
+            </StackPanel>
+
+            <StackPanel x:Name="PanelFlow" Spacing="2">
+              <TextBlock Text="flow" Classes="field-label" />
+              <TextBox x:Name="FormFlow" Classes="input"
+                       AutomationProperties.AutomationId="node-form-flow"
+                       Watermark="可空，例如 xtls-rprx-vision" />
+            </StackPanel>
+
+            <StackPanel x:Name="PanelAlterId" Spacing="2">
+              <TextBlock Text="alter_id" Classes="field-label" />
+              <TextBox x:Name="FormAlterId" Classes="input" Width="120"
+                       HorizontalAlignment="Left"
+                       AutomationProperties.AutomationId="node-form-alter-id"
+                       Watermark="0" />
+            </StackPanel>
+
+            <StackPanel x:Name="PanelPassword" Spacing="2">
+              <TextBlock Text="密码" Classes="field-label" />
+              <TextBox x:Name="FormPassword" Classes="input"
+                       AutomationProperties.AutomationId="node-form-password"
+                       PasswordChar="•" />
+              <TextBlock x:Name="PasswordError" Classes="field-error" IsVisible="False" />
+            </StackPanel>
+
+            <StackPanel x:Name="PanelMethod" Spacing="2">
+              <TextBlock Text="加密方式" Classes="field-label" />
+              <TextBox x:Name="FormMethod" Classes="input"
+                       AutomationProperties.AutomationId="node-form-method"
+                       Watermark="例如 aes-256-gcm" />
+              <TextBlock x:Name="MethodError" Classes="field-error" IsVisible="False" />
+            </StackPanel>
+
+            <StackPanel x:Name="PanelObfs" Spacing="2">
+              <TextBlock Text="混淆密码（obfs_password）" Classes="field-label" />
+              <TextBox x:Name="FormObfsPassword" Classes="input"
+                       AutomationProperties.AutomationId="node-form-obfs-password"
+                       Watermark="可空；服务器不混淆就留空" />
+            </StackPanel>
+
+            <Grid x:Name="PanelBandwidth" ColumnDefinitions="*,*" ColumnSpacing="12">
+              <StackPanel Spacing="2">
+                <TextBlock Text="上行 Mbps" Classes="field-label" />
+                <TextBox x:Name="FormUpMbps" Classes="input"
+                         AutomationProperties.AutomationId="node-form-up-mbps"
+                         Watermark="可空" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="下行 Mbps" Classes="field-label" />
+                <TextBox x:Name="FormDownMbps" Classes="input"
+                         AutomationProperties.AutomationId="node-form-down-mbps"
+                         Watermark="可空" />
+              </StackPanel>
+            </Grid>
+
+            <StackPanel x:Name="PanelCongestion" Spacing="2">
+              <TextBlock Text="拥塞控制" Classes="field-label" />
+              <TextBox x:Name="FormCongestion" Classes="input"
+                       AutomationProperties.AutomationId="node-form-congestion"
+                       Watermark="可空；cubic / new_reno / bbr" />
+            </StackPanel>
+
+            <StackPanel x:Name="PanelUdpRelay" Spacing="2">
+              <TextBlock Text="UDP relay 模式" Classes="field-label" />
+              <TextBox x:Name="FormUdpRelay" Classes="input"
+                       AutomationProperties.AutomationId="node-form-udp-relay"
+                       Watermark="可空；native / quic" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="传输" Classes="field-label" />
+              <ComboBox x:Name="FormTransport" Classes="input" SelectedIndex="0"
+                        AutomationProperties.AutomationId="node-form-transport"
+                        SelectionChanged="OnTransportChanged">
+                <ComboBoxItem Content="TCP" Tag="Tcp" />
+                <ComboBoxItem Content="WebSocket" Tag="Ws" />
+                <ComboBoxItem Content="gRPC" Tag="Grpc" />
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel x:Name="PanelWs" Spacing="8">
+              <StackPanel Spacing="2">
+                <TextBlock Text="WS 路径（path）" Classes="field-label" />
+                <TextBox x:Name="FormWsPath" Classes="input"
+                         AutomationProperties.AutomationId="node-form-ws-path"
+                         Watermark="/" />
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Text="WS Host（可空）" Classes="field-label" />
+                <TextBox x:Name="FormWsHost" Classes="input"
+                         AutomationProperties.AutomationId="node-form-ws-host" />
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel x:Name="PanelGrpc" Spacing="2">
+              <TextBlock Text="gRPC service_name" Classes="field-label" />
+              <TextBox x:Name="FormGrpcService" Classes="input"
+                       AutomationProperties.AutomationId="node-form-grpc-service" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="安全" Classes="field-label" />
+              <ComboBox x:Name="FormSecurity" Classes="input" SelectedIndex="0"
+                        AutomationProperties.AutomationId="node-form-security"
+                        SelectionChanged="OnSecurityChanged">
+                <ComboBoxItem Content="无 TLS" Tag="None" />
+                <ComboBoxItem Content="TLS" Tag="Tls" />
+                <ComboBoxItem Content="Reality（Xray 用）" Tag="Reality" />
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel x:Name="PanelTls" Spacing="8">
+              <StackPanel Spacing="2">
+                <TextBlock Text="SNI（可空）" Classes="field-label" />
+                <TextBox x:Name="FormSni" Classes="input"
+                         AutomationProperties.AutomationId="node-form-sni" />
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Text="ALPN（逗号分隔，可空）" Classes="field-label" />
+                <TextBox x:Name="FormAlpn" Classes="input"
+                         AutomationProperties.AutomationId="node-form-alpn"
+                         Watermark="h2, http/1.1" />
+              </StackPanel>
+              <CheckBox x:Name="FormAllowInsecure"
+                        AutomationProperties.AutomationId="node-form-allow-insecure"
+                        Content="跳过证书校验" />
+              <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                         Text="sing-box 认这个开关；Xray 26 起不认，Xray 下要填证书指纹。" />
+              <StackPanel Spacing="2">
+                <TextBlock Text="证书指纹（每行一个，64 位十六进制）" Classes="field-label" />
+                <TextBox x:Name="FormPins" Classes="area" Height="64" AcceptsReturn="True"
+                         AutomationProperties.AutomationId="node-form-pins" />
+                <TextBlock x:Name="PinsError" Classes="field-error" IsVisible="False"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel x:Name="PanelReality" Spacing="8">
+              <StackPanel Spacing="2">
+                <TextBlock Text="public_key" Classes="field-label" />
+                <TextBox x:Name="FormPublicKey" Classes="input"
+                         AutomationProperties.AutomationId="node-form-public-key" />
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Text="short_id" Classes="field-label" />
+                <TextBox x:Name="FormShortId" Classes="input"
+                         AutomationProperties.AutomationId="node-form-short-id" />
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Text="server_name" Classes="field-label" />
+                <TextBox x:Name="FormRealityServerName" Classes="input"
+                         AutomationProperties.AutomationId="node-form-reality-server-name" />
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Text="fingerprint（可空，默认 chrome）" Classes="field-label" />
+                <TextBox x:Name="FormFingerprint" Classes="input"
+                         AutomationProperties.AutomationId="node-form-fingerprint" />
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <TextBlock Text="spider_x（可空，默认 /）" Classes="field-label" />
+                <TextBox x:Name="FormSpiderX" Classes="input"
+                         AutomationProperties.AutomationId="node-form-spider-x" />
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="标签（逗号分隔，可空）" Classes="field-label" />
+              <TextBox x:Name="FormTags" Classes="input"
+                       AutomationProperties.AutomationId="node-form-tags"
+                       Watermark="例如 s2tag, home" />
+              <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
+                         Text="不能以 sub: 开头——那是订阅自己用的标签。" />
+            </StackPanel>
+
+            <TextBlock x:Name="EditorError" Classes="field-error" IsVisible="False"
+                       TextWrapping="Wrap" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button x:Name="FormCancel" Classes="ghost" Content="取消"
+                      AutomationProperties.AutomationId="node-form-cancel"
+                      Click="OnEditorCancel" />
+              <Button x:Name="FormSave" Classes="primary" Content="保存"
+                      AutomationProperties.AutomationId="node-form-save"
+                      Click="OnEditorSubmit" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Delete confirmation. The core deletes for real, so it is always asked. -->
+    <Grid x:Name="ConfirmLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="ConfirmCard" Classes="dialog" MaxWidth="420" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Classes="form">
+          <TextBlock Text="删除节点" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock x:Name="ConfirmText" Classes="field-error" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="这一步不能撤销：core 会同时把它从策略组里摘掉、清掉它的测速记录。" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="ConfirmCancel" Classes="ghost" Content="取消"
+                    AutomationProperties.AutomationId="node-delete-cancel"
+                    Click="OnConfirmCancel" />
+            <Button x:Name="ConfirmDelete" Classes="danger" Content="删除"
+                    AutomationProperties.AutomationId="node-delete-confirm"
+                    Click="OnConfirmDelete" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Tag dialog: one tag, applied to a row or to the checked selection. -->
+    <Grid x:Name="TagLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="TagCard" Classes="dialog" MaxWidth="420" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Classes="form">
+          <TextBlock Text="打标签" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock x:Name="TagTargets" Classes="muted" TextWrapping="Wrap" />
+          <StackPanel Spacing="2">
+            <TextBlock Text="标签" Classes="field-label" />
+            <TextBox x:Name="TagInput" Classes="input"
+                     AutomationProperties.AutomationId="node-tag-input"
+                     Watermark="例如 s2tag" />
+          </StackPanel>
+          <TextBlock x:Name="TagError" Classes="field-error" IsVisible="False"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="TagCancel" Classes="ghost" Content="取消"
+                    AutomationProperties.AutomationId="node-tag-cancel"
+                    Click="OnTagCancel" />
+            <Button x:Name="TagRemove" Classes="btn" Content="移除标签"
+                    AutomationProperties.AutomationId="node-tag-remove"
+                    Click="OnTagRemove" />
+            <Button x:Name="TagAdd" Classes="primary" Content="添加标签"
+                    AutomationProperties.AutomationId="node-tag-add"
+                    Click="OnTagAdd" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
   </Grid>
 </UserControl>

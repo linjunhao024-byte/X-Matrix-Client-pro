@@ -56,6 +56,9 @@ public sealed class CoreException(string code, string message) : Exception(messa
 /// <summary>One row of `POST /node/test_nodes_latency`.</summary>
 public sealed record NodeLatency(string Id, int? Ms, string? Error);
 
+/// <summary>One stored probe: `POST /node/node_probes` values.</summary>
+public sealed record NodeProbe(int? DelayMs, long At, string Kind);
+
 /// <summary>
 /// The five routes from the P0 task, typed for the window. One instance per
 /// core endpoint; disposing it releases the loopback connection pool.
@@ -103,6 +106,148 @@ public sealed class CoreClient : IDisposable
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
             cancellationToken);
         return nodes ?? [];
+    }
+
+    // ---- nodes: reads and writes ----------------------------------------
+    //
+    // Every write route answers with the whole node list, and the window repaints
+    // from that answer instead of patching its own copy. Three traits of the core
+    // shaped these signatures:
+    //   * upsert_node matches by id and appends when the id is unknown — it never
+    //     invents one, so a brand-new node already carries an id
+    //     (NodeDocument.NewId), otherwise two "new" nodes would both be "" and
+    //     the second would overwrite the first;
+    //   * node_delay_offline starts a throwaway kernel and can take tens of
+    //     seconds, so it goes through SlowHttp() rather than the 5 s client;
+    //   * the errors arrive in the same `{"error":{...}}` envelope, so the
+    //     caller shows `CoreException.Message` verbatim.
+
+    /// <summary>
+    /// Full documents (credentials, transport, security, tags) from
+    /// <c>POST /node/list_nodes</c>. <c>GET /nodes</c> cannot be used for the
+    /// edit form: its NodeView carries only five public fields.
+    /// </summary>
+    public async Task<List<NodeDocument>> ListNodesAsync(CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { });
+        using var response = await _http.PostAsync("node/list_nodes", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return NodeDocument.ParseList(await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    public async Task<List<NodeDocument>> UpsertNodeAsync(
+        NodeDocument node,
+        CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { node = node.ToJson() });
+        using var response = await _http.PostAsync("node/upsert_node", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return NodeDocument.ParseList(await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    public async Task<List<NodeDocument>> DeleteNodesAsync(
+        IReadOnlyList<string> ids,
+        CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { ids });
+        using var response = await _http.PostAsync("node/delete_nodes", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return NodeDocument.ParseList(await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    /// <summary>Move one node by <paramref name="delta"/> rows; the core clamps silently.</summary>
+    public async Task<List<NodeDocument>> MoveNodeAsync(
+        string nodeId,
+        int delta,
+        CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { id = nodeId, delta });
+        using var response = await _http.PostAsync("node/move_node", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return NodeDocument.ParseList(await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    public async Task<List<NodeDocument>> TagNodesAsync(
+        IReadOnlyList<string> ids,
+        string tag,
+        bool remove,
+        CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { ids, tag, remove });
+        using var response = await _http.PostAsync("node/tag_nodes", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return NodeDocument.ParseList(await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    /// <summary>The stored probe table, keyed by node id.</summary>
+    public async Task<Dictionary<string, NodeProbe>> GetNodeProbesAsync(CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { });
+        using var response = await _http.PostAsync("node/node_probes", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return ParseProbes(await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    /// <summary>Clears the probe table — an empty <paramref name="ids"/> means all of them, as in the core.</summary>
+    public async Task<Dictionary<string, NodeProbe>> ClearNodeProbesAsync(
+        IReadOnlyList<string> ids,
+        CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { ids });
+        using var response = await _http.PostAsync("node/clear_node_probes", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return ParseProbes(await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// Delay measured by a throwaway kernel going through the node
+    /// (<c>POST /node/node_delay_offline</c>). While the real kernel runs the core
+    /// refuses and that sentence comes back verbatim; SlowHttp is deliberate
+    /// because the probe really dials out.
+    /// </summary>
+    public async Task<int?> NodeDelayOfflineAsync(string nodeId, CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { id = nodeId });
+        using var response = await SlowHttp().PostAsync("node/node_delay_offline", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var text = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim().Trim('"');
+        return int.TryParse(text, out var milliseconds) ? milliseconds : null;
+    }
+
+    private static Dictionary<string, NodeProbe> ParseProbes(string json)
+    {
+        Dictionary<string, NodeProbe> probes = new(StringComparer.Ordinal);
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            return probes;
+        }
+
+        foreach (var entry in document.RootElement.EnumerateObject())
+        {
+            if (entry.Value.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            int? delay = entry.Value.TryGetProperty("delay_ms", out var milliseconds)
+                         && milliseconds.ValueKind == JsonValueKind.Number
+                         && milliseconds.TryGetInt32(out var parsed)
+                ? Math.Max(0, parsed)
+                : null;
+            long at = entry.Value.TryGetProperty("at", out var stamp)
+                      && stamp.ValueKind == JsonValueKind.Number
+                      && stamp.TryGetInt64(out var seconds)
+                ? seconds
+                : 0L;
+            string kind = entry.Value.TryGetProperty("kind", out var kindElement)
+                          && kindElement.ValueKind == JsonValueKind.String
+                ? kindElement.GetString() ?? "tcp"
+                : "tcp";
+            probes[entry.Name] = new NodeProbe(delay, at, kind);
+        }
+
+        return probes;
     }
 
     public async Task<CoreStatus> GetStatusAsync(CancellationToken cancellationToken = default)
