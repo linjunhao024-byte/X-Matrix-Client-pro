@@ -25,11 +25,21 @@ pub fn system_proxy_status(
 
 /// Restore whatever was configured before X-Matrix took over.
 ///
-/// Safe to call at any time: it does nothing unless a snapshot says we took it.
+/// Not a no-op when there is no snapshot any more: a machine can be left
+/// pointing at one of our own loopback ports by a run that died before it could
+/// write the snapshot back, and "give it back" has to keep that promise. The
+/// ports come from the saved settings so this never touches a proxy that merely
+/// happens to be local (a second proxy client on 10808, for instance).
 pub fn system_proxy_disable(
+    state: &crate::AppState,
     guard: &Arc<ProxyGuard>,
     _args: EmptyArgs,
 ) -> AppResult<SystemProxyStatus> {
-    guard.disable()?;
+    let (mixed, http, socks) = {
+        let settings = state.settings.read();
+        (settings.mixed_port, settings.http_port, settings.socks_port)
+    };
+    let ports = [mixed, http, socks];
+    let _ = guard.release(&ports)?;
     guard.status()
 }

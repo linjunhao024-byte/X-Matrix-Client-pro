@@ -3116,3 +3116,49 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 **没有单测工程**：`Loc.T("不存在的键")` 返回键名、非法语言不写盘这两条是读代码确认的，不是跑出来的。
 
 **中文之外的排版宽度没验**：英文/繁体的长词（`Subscriptions`、`Proxy groups`）在窄窗口下有没有挤压、截断，这一片没量。
+
+## 80. P4 切片 1：代理模式、保存闭环、stale 提示、还原系统代理（Avalonia 壳）
+
+这一节补的是**壳与 core 之间丢掉的那一圈**：设置页缺了「代理模式」，保存后没人告诉用户「你改的东西内核还没用上」，系统代理被接管之后也没有任何地方能把它放开。三件事都在本片做完，并把真机上抓到的两个错一并修掉。
+
+### 验法
+
+在 cloudpc-test（`Administrator@100.106.121.0`）上跑 `D:/tmp/shots/p4s1-accept.sh <label> s1`：清空 `%APPDATA%\com.xmatrix.client` 后写种子（`system_proxy=false`、`mode=rule`、`mixed_port=7890`、`log_level=info`、两个节点），从 `C:\engines` 补回 `xray.exe`/`sing-box.exe`，`schtasks /it` 起 `x-matrix.exe --serve` 与 `XMatrix.Desktop.exe`，驱动 `p4s1-e2e.ps1` 用 UIA 真点（`AutomationId`：`mode-rule`/`mode-global`/`mode-direct`/`save-settings`/`stale-apply`/`restore-proxy`/`system-proxy`），每一步回读 `store.json`、`/status`、`HKCU\...\Internet Settings` 与屏上文本。
+
+### 判据（12 条，全部实测）
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | 窗口完整落在屏幕内 | `w1 0,26 1255x1080`、`screen 1266x1192`、`w2 fits: True` |
+| 2 | 内核能由 core 起起来 | `k1 started: running=True pid=5856 mode=rule` |
+| 3 | 不改任何字段点保存，模式不被重置 | `p1 store: ... （mode 仍 rule）` |
+| 4 | 切「全局」保存后真的存下去 | `p2` 之后 `p5 ... mode=global` |
+| 5 | 保存后出现 stale 条并点名哪一项 | `p3 stale texts: [stale-apply] 用新设置重启内核`；`p4 stale sentence: 代理模式` |
+| 6 | 点「用新设置重启内核」内核真的换了模式 | `p5 after apply: running=True pid=1800 mode=global`、`p6 pid changed: True` |
+| 7 | 生效后 stale 条消失 | `p7 stale texts after apply: （空）` |
+| 8 | 打开接管并保存，机器真的被接管 | `q2 reg(HKCU): ProxyEnable=1 ProxyServer=127.0.0.1:7890`，HKLM 仍 `0` |
+| 9 | 点「还原系统代理」机器真的放开 | `q3 reg(HKCU): ProxyEnable=0 ProxyServer=` |
+| 10 | 还原后的文案不吹牛 | 屏上「已还原系统代理：注册表回到了接管前的样子。core 回读：接管=否、系统代理=关、ProxyServer=空。」 |
+| 11 | 上一轮留下的死指针在 core 启动时被清掉 | 本轮 `st0 reg(HKCU): ProxyEnable=0`（上一轮结束时留的是 `1`/`127.0.0.1:7890`） |
+| 12 | 门槛 | `dotnet build -c Release` 0 警告 0 错误；`cargo test --lib` **651 passed**；`npm run check` 136 passed（13 文件） |
+
+### 设计理由
+
+- **模式是「保存的一部分」，不是「另一个开关」**。`mode` 落在 `Settings` 里，`save_settings` 整份回写；旧壳用 `_base.DeepClone()` 拼请求，mode 被悄悄带成默认值 —— 用户只改端口，保存后模式就被重置。这一片显式写进 payload，并且种子测试专门验「不改模式，保存后模式不变」。
+- **「已保存」和「已生效」是两件事**。内核只在启动时读配置，所以保存之后必须有一处告诉用户「哪些字段内核还没用上」；stale 条就是那个地方，比较的是 `/status` 里内核**正在**用的值和刚保存的值，只比对真正需要重启才生效的字段（模式、端口、日志级别、allow_lan、mux/fragment、dns、test_url；其中后三项只对 sing-box 有意义）。
+- **重启用的节点只能是内核正在跑的那个**。「用新设置重启内核」的语义是「重启当前内核」，不是「切节点」：因此节点优先级是 `/status.node_id` > 节点页选中 > `last_node_id`。否则用户在节点页浏览一圈，回来点重启，流量就跑到另一个节点上去了 —— 那不是他按这个按钮的意思。
+- **还原系统代理必须四种结局四种话**。快照有 → 真还原；没快照但机器指向我们自己的端口 → 清成直连并说明「回不到更早的设置」；指向别人的代理 → 一个字不动并说明；还是我们拿着 → 明说没成功。旧文案只有三种，会把「清掉了残留」说成「本来就没接管」，把没做的事说成做了。
+- **启动时也要收尸**。进程可能死在「接管完成」与「写快照」之间，甚至死在「删快照」之后：这时机器指着一个没人听的 7890 端口，而程序自己不承认。`ProxyGuard::recover` 现在除了恢复快照，还会把「指向我们自己端口、但没有快照」的残留清成直连。
+
+### 坑
+
+1. **代理写在 HKCU，不是 HKLM**（`src-tauri/src/sysproxy/mod.rs` 的 `HKEY_CURRENT_USER`）。我第一版驱动读 HKLM，一路读到 `ProxyEnable=0`，差点把「已经接管成功」判成失败。
+2. **壳的 `_status` 是缓存**。保存后不重读 `/status`，stale 条永远算不出来 —— 内核若是经 API 或托盘起的，这个缓存可能是几分钟前的。
+3. **快照本身可能是坏值**。上一轮崩在写快照之前，这一轮接管的「之前状态」就是 `127.0.0.1:7890`；照原样恢复等于写回一个死指针。现在 `release`/`recover` 都会识别并清成直连。
+4. **PowerShell 的 `Set-Content -Encoding UTF8` 会写 BOM**，core 的 JSON 解析器读到 BOM 会报 `expected value at line 1 column 1`。给 core 递正文一律用 `[IO.File]::WriteAllText(... UTF8Encoding($false))`。
+5. **驱动里三个撞名**：`$ts`（UIA `TreeScope` 别名）、`$log`（`Say` 的日志路径）、`$home`（自动变量）—— 同名赋值会静默失效或让 `All` 报「无法将参数 scope 从 Null 转换」。
+6. **`FRESH` 清 `%APPDATA%\com.xmatrix.client` 会把 `engines\` 一起删掉**，之后 `engine_start` 返回 500。现在先在云电脑常驻 `C:\engines`，清完再 `copy /y` 回去（`xcopy` 到不存在的目录会静默失败）。
+
+### 一句实话
+
+只验了 rule↔global 的**存与生效**，没有用真实流量验证 global 模式下所有请求真的进了代理；PAC 与 TUN 的组合、服务模式下的接管都没有验；stale 的真机证据只有「代理模式」一项，其余字段的比对逻辑是读码确认的。另外 `cargo test --lib` 在并发跑时偶发过一次 12 条失败（单跑与随后复跑均 651 全绿），没有查清根因，只记在这里。

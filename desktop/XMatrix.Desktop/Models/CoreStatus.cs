@@ -18,6 +18,14 @@ public sealed record CoreStatus(
     ProxyStatus Proxy,
     string? Mode)
 {
+    /// <summary>
+    /// The rest of what the kernel was started with. `/status` carries these so
+    /// the settings page can say which saved fields the running kernel does not
+    /// have yet; they are copied here instead of being read again from a second
+    /// endpoint, because one snapshot is one truth.
+    /// </summary>
+    public EngineRuntime Runtime { get; init; } = EngineRuntime.Empty;
+
     public string EngineText => Running
         ? $"{Loc.T("common.running")} · {KindLabel}" + (string.IsNullOrEmpty(NodeName) ? "" : $" · {NodeName}")
         : Loc.T("common.stopped");
@@ -59,19 +67,24 @@ public sealed record CoreStatus(
             ? parsedPort
             : 0;
 
-        var proxy = new ProxyStatus(false, string.Empty);
+        var proxy = new ProxyStatus(false, false, string.Empty);
         if (root.TryGetProperty("proxy", out var proxyValue) && proxyValue.ValueKind == JsonValueKind.Object)
         {
             bool active = proxyValue.TryGetProperty("active", out var activeValue)
                           && activeValue.ValueKind == JsonValueKind.True;
+            bool enabled = proxyValue.TryGetProperty("enabled", out var enabledValue)
+                           && enabledValue.ValueKind == JsonValueKind.True;
             string server = proxyValue.TryGetProperty("server", out var serverValue)
                             && serverValue.ValueKind == JsonValueKind.String
                 ? serverValue.GetString() ?? string.Empty
                 : string.Empty;
-            proxy = new ProxyStatus(active, server);
+            proxy = new ProxyStatus(active, enabled, server);
         }
 
-        return new CoreStatus(running, kind, nodeName, nodeId, pid, mixedPort, proxy, mode);
+        return new CoreStatus(running, kind, nodeName, nodeId, pid, mixedPort, proxy, mode)
+        {
+            Runtime = EngineRuntime.FromJson(root),
+        };
     }
 
     private static string? ReadString(JsonElement root, string name)
@@ -80,4 +93,61 @@ public sealed record CoreStatus(
             : null;
 }
 
-public sealed record ProxyStatus(bool Active, string Server);
+/// <summary>
+/// The system-proxy block of `/status`: `active` means this process holds the
+/// registry snapshot it wrote, `enabled` means Windows routes through a proxy
+/// right now (whoever wrote it), `server` is the registry's ProxyServer value.
+/// </summary>
+public sealed record ProxyStatus(bool Active, bool Enabled, string Server);
+
+/// <summary>
+/// Fields a restart would change. Kept separate from <see cref="CoreStatus"/>
+/// because they are only used by the "saved ≠ running" comparison; the header
+/// cards keep reading the flat record above.
+/// </summary>
+public sealed record EngineRuntime(
+    int MixedPort,
+    int HttpPort,
+    int SocksPort,
+    int ApiPort,
+    string LogLevel,
+    bool AllowLan,
+    string DnsServers,
+    bool MuxEnabled,
+    int MuxConcurrency,
+    bool FragmentEnabled,
+    string FragmentLength,
+    string FragmentInterval,
+    string TestUrl)
+{
+    public static EngineRuntime Empty { get; } = new(0, 0, 0, 0, string.Empty, false, string.Empty, false, 0, false, string.Empty, string.Empty, string.Empty);
+
+    public static EngineRuntime FromJson(JsonElement root)
+    {
+        return new EngineRuntime(
+            ReadInt(root, "mixed_port"),
+            ReadInt(root, "http_port"),
+            ReadInt(root, "socks_port"),
+            ReadInt(root, "api_port"),
+            ReadText(root, "log_level"),
+            ReadBool(root, "allow_lan"),
+            ReadText(root, "dns_servers"),
+            ReadBool(root, "mux_enabled"),
+            ReadInt(root, "mux_concurrency"),
+            ReadBool(root, "fragment_enabled"),
+            ReadText(root, "fragment_length"),
+            ReadText(root, "fragment_interval"),
+            ReadText(root, "test_url"));
+    }
+
+    private static int ReadInt(JsonElement root, string name)
+        => root.TryGetProperty(name, out var value) && value.TryGetInt32(out var parsed) ? parsed : 0;
+
+    private static bool ReadBool(JsonElement root, string name)
+        => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+    private static string ReadText(JsonElement root, string name)
+        => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
+            : string.Empty;
+}

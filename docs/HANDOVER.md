@@ -22,7 +22,7 @@
 | 上一版未提交清单（留档） | `src-tauri/src/domain/settings.rs`、`src-tauri/src/engine/{mod,render,runtime,xray}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§39 分片）；再上一版：`src-tauri/src/engine/{mod,runtime}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§37 统一提示）；再上一版：`src-tauri/src/commands/settings.rs`、`src-tauri/src/commands/sysproxy.rs`、`src/stores/sysproxy.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`、`docs/ACCEPTANCE.md`（§36 系统代理即时生效） |
 | 本文档 | 随 `docs: a handover map of what is done, what is half done, and what is next` 提交入库；之后每次收尾都跟着更新 |
 | IPC 命令 | **98**（`README.md:81`/`ARCHITECTURE.md:277` 已同步） |
-| Rust 单测 | **647 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10） |
+| Rust 单测 | **651 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10） |
 | 前端检查 | `npm run check` 全绿：vue-tsc / architecture（70 文件）/ contract / vitest **136**（13 文件） |
 | i18n | **873** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
 | 桌面产物 | 桌面上的旧副本**已不存在**；产物是 `src-tauri/target/release/x-matrix.exe`（11,115,008 B @2026-11-26 15:27，md5 `2b48cd496cca5602f609be5c0d729e25`，含 §62 那处订阅刷新修复），以及安装包 `src-tauri/target/release/bundle/msi/X-Matrix_0.1.0_x64_en-US.msi`（5,156,864 B，md5 `5ded88e8bac04a0d706b446d6fc9916c`）与 `bundle/nsis/X-Matrix_0.1.0_x64-setup.exe`（3,587,292 B）——两个包都是同一次带 bundle 的构建产的，§62 的 E2E 就是用这个 MSI 验的 |
@@ -634,7 +634,7 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - 坑记：`save_settings` 入参是 `{settings:{…}}` 再包一层；`profile_merge_set` 入参字段叫 `text`（读回来才叫 `merge`）；`webdav_state` 的 `has_password` 来自凭据库、`url` 来自 store，两者不同源；`kernel_check`/`check_update`/`exit_ip` 都是读命令也会出网。
 - 验收文档：`docs/ACCEPTANCE.md` §70。
 
-**计数**：IPC 98、Rust **647**、vitest 136、i18n 873。P1 收官，下一阶段 P2（11 个视图迁到 Avalonia）。
+**计数**：IPC 98、Rust **651**、vitest 136、i18n 873。P1 收官，P2/P3 切片交付中。
 
 ## §0.28 P2 切片 2（订阅 / 配置 / 主题持久化）
 
@@ -654,7 +654,7 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - 已知缺口：深色模式不持久化（只改 `RequestedThemeVariant`，重启回浅色）；托盘/单实例/提权未做。
 - 验收文档：`docs/ACCEPTANCE.md` §71。
 
-**计数**：IPC 98、Rust 647、vitest 136、i18n 873（本片只动桌面工程，均未变）。
+**计数**：IPC 98、Rust 647 → **651**（P4 切片 1 补了 4 条代理释放单测）、vitest 136、i18n 873。
 
 ## §0.29 P2 切片 3（路由 / 规则集 / 合并覆盖）
 
@@ -708,3 +708,9 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - 已本地化：侧栏 11 项 + 分组标题以外的页头/页脚、底部状态词、设置页四卡标题/外观说明/系统代理/三按钮、`language-combo`。**页面正文未本地化**，清单见 `D:/tmp/shots/P3D-REPORT.md`。
 - 修掉字典缺陷：`nav.profiles.tw` 与 `nav.settings.tw` 同为「設定」→ `nav.profiles.tw = 設定檔`；已重生成 `src/i18n/tw.ts` 与三份 json，`npm run check` 136 绿。
 - 验收：`docs/ACCEPTANCE.md` §79；真机语言切换、`shell-ui.json` 三态、重启保持、切回简体、`ProxyEnable` 不变全部通过。
+
+### §0.36 P4 切片 1：代理模式 / 保存闭环 / stale / 还原系统代理
+
+- 交付：设置页新增「代理模式」三选（规则 / 全局 / 直连，`AutomationId` `mode-rule`/`mode-global`/`mode-direct`）；`TryBuildPayload` 显式写 `mode`，修掉「只改端口、保存后模式被重置」；保存后重读 `/status` 再算 stale 条（点名哪一项没生效 + 「用新设置重启内核」按钮，走 `/engine/engine_apply`）；系统代理卡显示真实状态与「还原系统代理」按钮（走 `/sysproxy/system_proxy_disable`）。
+- core 侧两个真缺陷：`ProxyGuard::release` 在没有快照时也敢清「指向我们自己端口的残留」，并识别「快照本身就是死指针」的情况；`ProxyGuard::recover` 在启动时收掉这类残留。新增 4 条单测（Rust 647 → **651**）。
+- 真机 12 条判据全过，见 `docs/ACCEPTANCE.md` §80。坑：代理写 HKCU 而非 HKLM；壳的 `_status` 是缓存；`Set-Content -Encoding UTF8` 的 BOM 会让 core 的 JSON 解析报 `expected value at line 1 column 1`。

@@ -47,6 +47,13 @@ public partial class MainWindow : Window
     private CoreClient? _client;
     private CoreStatus? _status;
     private string? _mode;
+    // Registry truth from /sysproxy/system_proxy_status, kept apart from
+    // _status.Proxy because only this answer knows the PAC URL and whether a
+    // restore snapshot exists.
+    private SystemProxyInfo? _proxy;
+    // The core's own sentence when the registry could not be read; shown next to
+    // the button instead of a generic "读不到".
+    private string? _proxyError;
     private bool _busy;
     private bool _probing;
     private bool _dark;
@@ -245,6 +252,10 @@ public partial class MainWindow : Window
         _settingsView.SaveRequested += async (_, document) => await SaveSettingsAsync(document);
         _settingsView.ReloadRequested += async (_, _) => await ReloadSettingsAsync();
         _settingsView.ElevationRestartRequested += (_, _) => _ = RestartElevatedAsync();
+        // P4-S1: the two answers that need a core round trip stay in the window,
+        // which owns the client and the busy state.
+        _settingsView.StaleApplyRequested += async (_, _) => await ApplySavedSettingsAsync();
+        _settingsView.RestoreProxyRequested += async (_, _) => await RestoreSystemProxyAsync();
         // The accent is the shell's own preference (shell-ui.json), so this path
         // never goes through the core and never waits for a save round trip.
         _settingsView.AccentChanged += (_, accent) => ApplyAccent(accent, persist: true);
@@ -1085,6 +1096,21 @@ public partial class MainWindow : Window
             var status = await _client.GetStatusAsync();
             _status = status;
 
+            // The saved system_proxy flag is an intention; this is what Windows
+            // really has. A failure here must not blank the page — the card says
+            // "读不到" instead of pretending the proxy is off.
+            try
+            {
+                _proxy = await _client.GetSystemProxyStatusAsync();
+                _proxyError = null;
+            }
+            catch (Exception error)
+            {
+                Note(error);
+                _proxy = null;
+                _proxyError = error.Message;
+            }
+
             // The saved mode is a separate document; failing to read it must not
             // fail the whole page (the mode card then says "—").
             try
@@ -1265,6 +1291,18 @@ public partial class MainWindow : Window
         {
             _settingsView.RenderDisconnected();
         }
+        // P4-S1: the mode card and the stale bar are answered by /status, so they
+        // are set even when the document failed to load (the mode line still
+        // knows what the kernel is running).
+        _settingsView.SetModeRun(status.Running ? status.Mode : null, status.Running);
+        _settingsView.SetProxyStatus(_proxy, canRestore: _client is not null);
+        if (_proxyError is { } proxyError)
+        {
+            // Verbatim: the core's sentence explains whether the token was
+            // rejected or the registry could not be read.
+            _settingsView.ShowProxyFailure($"读系统代理状态失败（core 原文）：{proxyError}");
+        }
+        UpdateStaleNotice(_settingsDocument, status);
         // The elevation line is answered by /elevate/app_elevated, not by the
         // settings document, so it is set even when the document failed to load.
         _settingsView.SetElevation(_elevated);
@@ -1284,6 +1322,7 @@ public partial class MainWindow : Window
         _endpoint = null;
         _coreDownMessage = message;
         _mode = null;
+        _proxy = null;
         _settingsDocument = null;
         _autostart = null;
         _appInfo = null;
@@ -1321,6 +1360,11 @@ public partial class MainWindow : Window
         _logsView.StopFollow();
 
         _settingsView.RenderDisconnected();
+        // A dead core cannot know the registry, so the proxy card and the stale
+        // bar must not keep the last answers they got — that would read as live.
+        _settingsView.SetProxyStatus(null, canRestore: false);
+        _settingsView.ShowStale([]);
+        _settingsView.SetModeRun(null, kernelRunning: false);
         _settingsView.SetElevation(null);
         _aboutView.RenderElevated(null);
     }
@@ -1427,6 +1471,42 @@ public partial class MainWindow : Window
             _settingsView.SetAutostartHint(_autostart);
             _mode = SettingsDocument.Str(saved, "mode", "rule");
 
+            // save_settings takes or releases the system proxy at once when those
+            // fields changed, so the registry line is re-read instead of being
+            // left at the pre-save answer.
+            try
+            {
+                _proxy = await client.GetSystemProxyStatusAsync();
+                _proxyError = null;
+            }
+            catch (Exception error)
+            {
+                Note(error);
+                _proxyError = error.Message;
+            }
+            _settingsView.SetProxyStatus(_proxy, canRestore: true);
+            if (_proxyError is { } saveProxyError)
+            {
+                _settingsView.ShowProxyFailure($"读系统代理状态失败（core 原文）：{saveProxyError}");
+            }
+            // 已保存 ≠ 已生效: /status is the kernel that is still up, and this is
+            // where the difference turns into a list under the save row.
+            //
+            // Re-read it first: the cached answer can be minutes old (a kernel
+            // started from the tray or through the API never told this page), and
+            // comparing against a stale answer leaves the list empty while the
+            // saved settings and the live kernel really do disagree.
+            try
+            {
+                _status = await client.GetStatusAsync();
+            }
+            catch (Exception error)
+            {
+                Note(error);
+            }
+            _settingsView.SetModeRun(_mode, _status?.Running ?? false);
+            UpdateStaleNotice(saved, _status);
+
             int mixed = SettingsDocument.Int(saved, "mixed_port", 0);
             int http = SettingsDocument.Int(saved, "http_port", 0);
             int socks = SettingsDocument.Int(saved, "socks_port", 0);
@@ -1506,6 +1586,264 @@ public partial class MainWindow : Window
         {
             _settingsView.SetBusy(false);
         }
+    }
+
+    // ---- P4-S1: apply saved settings / give the proxy back ----------------
+
+    /// <summary>
+    /// Restart the kernel so the stored document takes effect. The mode, the
+    /// ports and the routing all go into the kernel config at start, so this is
+    /// the only way "saved" becomes "running" without stopping by hand.
+    /// </summary>
+    private async Task ApplySavedSettingsAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _settingsView.ShowNotice("core 未连接，先点刷新。", true);
+            return;
+        }
+
+        // This button means "restart the kernel I am looking at, with the settings I
+        // just saved" - not "switch node". So the node the kernel already runs wins;
+        // merely browsing another node on the node page must not redirect the
+        // restart onto it. The node page's selection and then last_node_id are only
+        // fallbacks for "the kernel is not running / never started".
+        string? nodeId = _status is { Running: true, NodeId: { Length: > 0 } live } ? live : null;
+        if (string.IsNullOrEmpty(nodeId))
+        {
+            nodeId = _nodesView.SelectedNode?.Id;
+        }
+        if (string.IsNullOrEmpty(nodeId) && _settingsDocument is { } document)
+        {
+            string stored = SettingsDocument.Str(document, "last_node_id", string.Empty);
+            nodeId = stored.Length > 0 ? stored : null;
+        }
+        if (nodeId is null)
+        {
+            _settingsView.ShowNotice("没有可用的节点：先在节点页选一个，再让内核按新设置重启。", true);
+            return;
+        }
+
+        // Keep the engine kind the kernel was started with when the node is the
+        // one already running; otherwise honour the node page's kind selection.
+        bool sameNode = string.Equals(nodeId, _status?.NodeId, StringComparison.Ordinal);
+        string kind = sameNode && _status is { Kind: { Length: > 0 } runningKind }
+            ? runningKind
+            : _nodesView.EngineKind;
+
+        _settingsView.SetBusy(true);
+        try
+        {
+            CoreStatus applied = await client.EngineApplyAsync(nodeId, kind);
+            _status = applied;
+            // A full refresh re-reads the document, /status and the proxy block.
+            // It is also what makes the stale bar disappear on its own: the new
+            // kernel is started from the stored settings, so the list is empty.
+            await RefreshAsync();
+            _settingsView.ShowSaved(
+                $"内核已按新设置重启（{applied.KindLabel} · 节点 {applied.NodeName ?? nodeId} · pid {applied.Pid} · "
+                + $"代理模式 {CoreStatus.ModeLabel(applied.Mode)}）。"
+                + "这条来自 core 回读的 /status，不是壳的推断。");
+        }
+        catch (CoreException error)
+        {
+            _settingsView.ShowNotice(error.Message, true);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _settingsView.ShowNotice($"重启内核失败：{error.Message}", true);
+        }
+        finally
+        {
+            _settingsView.SetBusy(false);
+        }
+    }
+
+    /// <summary>
+    /// Give the Windows proxy back through the core (it owns the registry write
+    /// and its snapshot). The message is built from the state the core read back
+    /// after the call, so "已还原" is only said when the proxy really is gone.
+    /// </summary>
+    private async Task RestoreSystemProxyAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _settingsView.ShowNotice("core 未连接：还原系统代理要由 core 改注册表，先点刷新连上它。", true);
+            return;
+        }
+
+        bool held = _proxy?.Active == true;
+        SystemProxyInfo? before = _proxy;
+        _settingsView.SetBusy(true);
+        try
+        {
+            SystemProxyInfo after = await client.DisableSystemProxyAsync();
+            _proxy = after;
+            if (_status is { } status)
+            {
+                _status = status with { Proxy = new ProxyStatus(after.Active, after.Enabled, after.Server) };
+            }
+            await RefreshAsync();
+            SystemProxyInfo final = _proxy ?? after;
+            // Four outcomes, four sentences. The old wording had three, and told
+            // a person whose machine was still pointed at a dead port that
+            // nothing had been touched.
+            string head;
+            if (final.Active)
+            {
+                head = "core 仍报「由 X-Matrix 接管」：这次点击没有还原成功。";
+            }
+            else if (before is { Enabled: true } && !final.Enabled)
+            {
+                head = before.SnapshotPresent && held
+                    ? "已还原系统代理：注册表回到了接管前的样子。"
+                    : $"已清除残留的系统代理：它指向 {before.Server}，而那个端口已经没有进程在听，"
+                        + "所以恢复成直连；接管前的设置本来就是它，回不到比这更早的样子。";
+            }
+            else if (before is { Enabled: false } && !final.Enabled)
+            {
+                head = "系统代理本来就是关着的，这次点击没有改动注册表。";
+            }
+            else
+            {
+                head = final.Enabled
+                    ? $"系统代理仍指向 {final.Server}，不是本程序写的——没有动它。"
+                    : "已放开系统代理。";
+            }
+            string tail =
+                $"core 回读：接管={(final.Active ? "是" : "否")}、系统代理={(final.Enabled ? "开" : "关")}、"
+                + $"ProxyServer={(string.IsNullOrEmpty(final.Server) ? "空" : final.Server)}。";
+            _settingsView.ShowSaved(head + tail);
+        }
+        catch (CoreException error)
+        {
+            _settingsView.ShowNotice(error.Message, true);
+            _settingsView.ShowProxyFailure(error.Message);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _settingsView.ShowNotice($"还原失败：{error.Message}", true);
+            _settingsView.ShowProxyFailure(error.Message);
+        }
+        finally
+        {
+            _settingsView.SetBusy(false);
+        }
+    }
+
+    /// <summary>
+    /// The fields whose stored value the running kernel does not have yet.
+    /// Mirrors src/views/SettingsView.vue (the Vue page's stale list) item for
+    /// item, including the two rules that are easy to get wrong: a zero
+    /// http_port/socks_port means "follow mixed" and is resolved before
+    /// comparing, and test_url does not exist on Xray at all.
+    /// </summary>
+    private void UpdateStaleNotice(JsonObject? saved, CoreStatus? status)
+    {
+        if (saved is null || status is not { Running: true })
+        {
+            _settingsView.ShowStale([]);
+            return;
+        }
+
+        var items = new List<string>();
+        if (!string.Equals(SettingsDocument.Str(saved, "mode", "rule"), status.Mode, StringComparison.Ordinal))
+        {
+            items.Add(Loc.T("settings.stale.itemMode"));
+        }
+
+        int mixed = SettingsDocument.Int(saved, "mixed_port", 0);
+        int savedHttp = SettingsDocument.Int(saved, "http_port", 0);
+        int savedSocks = SettingsDocument.Int(saved, "socks_port", 0);
+        if (savedHttp == 0)
+        {
+            savedHttp = mixed;
+        }
+        if (savedSocks == 0)
+        {
+            savedSocks = mixed;
+        }
+        if (mixed != status.MixedPort
+            || SettingsDocument.Int(saved, "api_port", 0) != status.Runtime.ApiPort
+            || savedHttp != status.Runtime.HttpPort
+            || savedSocks != status.Runtime.SocksPort)
+        {
+            items.Add(Loc.T("settings.stale.itemPorts"));
+        }
+
+        if (!string.Equals(
+                SettingsDocument.Str(saved, "log_level", "warn"),
+                status.Runtime.LogLevel,
+                StringComparison.Ordinal))
+        {
+            items.Add(Loc.T("settings.stale.itemLog"));
+        }
+        if (SettingsDocument.Flag(saved, "allow_lan", false) != status.Runtime.AllowLan)
+        {
+            items.Add(Loc.T("settings.stale.itemLan"));
+        }
+
+        bool mux = SettingsDocument.Flag(saved, "mux_enabled", false);
+        if (mux != status.Runtime.MuxEnabled
+            || (mux && SettingsDocument.Int(saved, "mux_concurrency", 0) != status.Runtime.MuxConcurrency))
+        {
+            items.Add(Loc.T("settings.stale.itemMux"));
+        }
+
+        bool fragment = SettingsDocument.Flag(saved, "fragment_enabled", false);
+        if (fragment != status.Runtime.FragmentEnabled
+            || (fragment
+                && (!string.Equals(
+                        SettingsDocument.Str(saved, "fragment_length", string.Empty),
+                        status.Runtime.FragmentLength,
+                        StringComparison.Ordinal)
+                    || !string.Equals(
+                        SettingsDocument.Str(saved, "fragment_interval", string.Empty),
+                        status.Runtime.FragmentInterval,
+                        StringComparison.Ordinal))))
+        {
+            items.Add(Loc.T("settings.stale.itemFragment"));
+        }
+
+        if (!string.Equals(
+                NormalizeDns(SettingsDocument.Str(saved, "dns_servers", string.Empty)),
+                NormalizeDns(status.Runtime.DnsServers),
+                StringComparison.Ordinal))
+        {
+            items.Add(Loc.T("settings.stale.itemDns"));
+        }
+
+        // Xray has no test_url, so comparing it there would report a difference
+        // that a restart cannot fix — the one thing this bar must never do.
+        if (status.Kind == "sing-box"
+            && !string.Equals(
+                SettingsDocument.Str(saved, "test_url", string.Empty),
+                status.Runtime.TestUrl,
+                StringComparison.Ordinal))
+        {
+            items.Add(Loc.T("settings.stale.itemTestUrl"));
+        }
+
+        _settingsView.ShowStale(items);
+    }
+
+    /// <summary>The same list-of-names normalization the core and the Vue page use.</summary>
+    private static string NormalizeDns(string raw)
+    {
+        var parts = new List<string>();
+        foreach (string piece in raw.Split(','))
+        {
+            string trimmed = piece.Trim();
+            if (trimmed.Length > 0)
+            {
+                parts.Add(trimmed);
+            }
+        }
+        return string.Join(',', parts);
     }
 
     private async Task CheckUpdateAsync()

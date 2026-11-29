@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
@@ -25,6 +25,23 @@ public partial class SettingsView : UserControl
     private JsonObject? _base;
     private bool _loading;
 
+    /// <summary>
+    /// The mode this form will write. It is a field instead of a passthrough
+    /// from <see cref="_base"/> on purpose: 恢复默认 fills the defaults without
+    /// replacing the base document, so a save after it would otherwise write
+    /// whatever mode the last loaded document had — the mode box would say one
+    /// thing and store.json another.
+    /// </summary>
+    private string _mode = "rule";
+
+    /// <summary>What the running kernel was started with; null while it is off.</summary>
+    private string? _runningMode;
+    private bool _kernelRunning;
+
+    private SystemProxyInfo? _proxy;
+    private bool _canRestore;
+    private IReadOnlyList<string> _staleItems = [];
+
     public SettingsView()
     {
         InitializeComponent();
@@ -41,6 +58,15 @@ public partial class SettingsView : UserControl
         LocUi.BindContent(ReloadButton, "common.refresh");
         LocUi.BindContent(DefaultsButton, "settings.accentReset");
         LocUi.BindContent(SaveButton, "common.save");
+        LocUi.Bind(ModeTitle, "settings.mode");
+        LocUi.Bind(ModeHint, "settings.modeHint");
+        LocUi.BindContent(ModeRuleButton, "settings.mode.rule");
+        LocUi.BindContent(ModeGlobalButton, "settings.mode.global");
+        LocUi.BindContent(ModeDirectButton, "settings.mode.direct");
+        // Reuse the catalog key the Vue page already has for this exact action, so
+        // the button follows the UI language instead of being a hard-coded sentence.
+        LocUi.BindContent(StaleApplyButton, "settings.staleListApply");
+        LocUi.BindContent(RestoreProxyButton, "settings.restoreProxy");
 
         // The language box is the shell's own control: picking a value applies
         // immediately (to shell-ui.json) instead of waiting for 保存.
@@ -67,6 +93,11 @@ public partial class SettingsView : UserControl
     {
         // Keep the combo on the live language even if something else changed it.
         SelectTag(LanguageCombo, Loc.Current);
+        // Sentences assembled from catalog pieces (mode line, proxy state, stale
+        // list) are rebuilt here so a language switch does not leave them behind.
+        RenderModeRun();
+        RenderProxy();
+        RenderStale();
     }
 
     /// <summary>The complete document to write, built from the form.</summary>
@@ -74,6 +105,12 @@ public partial class SettingsView : UserControl
 
     /// <summary>Re-read the document from the core.</summary>
     public event EventHandler? ReloadRequested;
+
+    /// <summary>Restart the kernel so the stored document takes effect.</summary>
+    public event EventHandler? StaleApplyRequested;
+
+    /// <summary>Give the Windows proxy back (the core owns the registry write).</summary>
+    public event EventHandler? RestoreProxyRequested;
 
     /// <summary>Fill the form from a document (the core's answer or a re-read).</summary>
     public void LoadDocument(JsonObject document)
@@ -117,9 +154,15 @@ public partial class SettingsView : UserControl
 
     public void SetBusy(bool busy)
     {
-        SaveButton.IsEnabled = !busy;
+        // No base document means there is nothing honest to save: a form that was
+        // never loaded would otherwise write defaults over the stored settings.
+        SaveButton.IsEnabled = !busy && _base is not null;
         ReloadButton.IsEnabled = !busy;
         DefaultsButton.IsEnabled = !busy;
+        StaleApplyButton.IsEnabled = !busy;
+        // The restore button has its own precondition (a core that can write the
+        // registry); busy only takes it away while the call is in flight.
+        RestoreProxyButton.IsEnabled = !busy && _canRestore;
         if (busy)
         {
             SaveButton.Content = Loc.T("common.saving");
@@ -143,6 +186,156 @@ public partial class SettingsView : UserControl
         SaveButton.IsEnabled = false;
         SaveStatus.Text = "core 未连接，读不到设置。";
     }
+
+    // ---- proxy mode (saved value, and what the running kernel has) ---------
+
+    /// <summary>
+    /// Select the saved mode. Called from the document and from a click; the
+    /// payload builder reads the same field, so the box and the write cannot
+    /// disagree even after 恢复默认 (which fills the form without touching
+    /// <c>_base</c>).
+    /// </summary>
+    private void SetModeButtons(string mode)
+    {
+        _mode = mode is "global" or "direct" ? mode : "rule";
+        foreach ((Button button, string tag) in ModeButtons())
+        {
+            button.Classes.Set("active", tag == _mode);
+        }
+        RenderModeRun();
+    }
+
+    private IEnumerable<(Button Button, string Tag)> ModeButtons()
+    {
+        yield return (ModeRuleButton, "rule");
+        yield return (ModeGlobalButton, "global");
+        yield return (ModeDirectButton, "direct");
+    }
+
+    private void OnModeClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tag })
+        {
+            SetModeButtons(tag);
+        }
+    }
+
+    /// <summary>
+    /// Say out loud whether the selected mode is the one the kernel is running.
+    /// The mode is written into the kernel config at start, so "saved" and "in
+    /// effect" are different answers and both are worth a line.
+    /// </summary>
+    public void SetModeRun(string? runningMode, bool kernelRunning)
+    {
+        _runningMode = runningMode;
+        _kernelRunning = kernelRunning;
+        RenderModeRun();
+    }
+
+    private void RenderModeRun()
+    {
+        ModeRunText.Text = _kernelRunning
+            ? $"内核正在跑的模式：{CoreStatus.ModeLabel(_runningMode)}。上面选的是已保存的值；改了要点「保存」，再让内核重启才生效。"
+            : "内核没在运行：上面选的是已保存的值，下次启动内核才生效。";
+    }
+
+    // ---- saved but not running (stale config) ------------------------------
+
+    /// <summary>
+    /// Show the fields whose saved value the running kernel does not have yet.
+    /// The window owns the comparison (it has both the document and /status);
+    /// this method only words it from the catalog, because the sentence and the
+    /// button label already exist in the Vue app and must read the same here.
+    /// </summary>
+    public void ShowStale(IReadOnlyList<string> items)
+    {
+        _staleItems = items;
+        RenderStale();
+    }
+
+    private void RenderStale()
+    {
+        if (_staleItems.Count == 0)
+        {
+            StaleBar.IsVisible = false;
+            StaleText.Text = string.Empty;
+            return;
+        }
+        string joined = string.Join(Loc.T("settings.stale.sep"), _staleItems);
+        StaleText.Text = Loc.T("settings.staleList").Replace("{items}", joined);
+        StaleBar.Classes.Set("error", false);
+        StaleBar.Classes.Set("info", true);
+        StaleBar.IsVisible = true;
+    }
+
+    private void OnStaleApply(object? sender, RoutedEventArgs e)
+        => StaleApplyRequested?.Invoke(this, EventArgs.Empty);
+
+    // ---- real system-proxy state ------------------------------------------
+
+    /// <summary>
+    /// Render what the registry really holds, not what the checkbox above says.
+    /// <paramref name="canRestore"/> is "a core is reachable to do the write";
+    /// when it is false the button still shows but explains why it cannot act,
+    /// instead of disappearing and leaving the user to guess.
+    /// </summary>
+    public void SetProxyStatus(SystemProxyInfo? status, bool canRestore)
+    {
+        _proxy = status;
+        _canRestore = canRestore;
+        if (status is not null)
+        {
+            ProxyErrorText.Text = string.Empty;
+            ProxyErrorText.IsVisible = false;
+        }
+        RenderProxy();
+    }
+
+    public void ShowProxyFailure(string message)
+    {
+        ProxyErrorText.Text = message;
+        ProxyErrorText.IsVisible = true;
+    }
+
+    private void RenderProxy()
+    {
+        if (_proxy is { } proxy)
+        {
+            string pac = string.IsNullOrEmpty(proxy.PacUrl) ? Loc.T("settings.pacNone") : proxy.PacUrl!;
+            PacStateText.Text = $"{Loc.T("settings.pacState")} {pac}";
+
+            string state = $"{Loc.T("settings.proxyState")} "
+                + (proxy.Enabled ? Loc.T("settings.proxyOn") : Loc.T("settings.proxyOff"));
+            if (!string.IsNullOrEmpty(proxy.Server))
+            {
+                state += " " + Loc.T("settings.proxyServer").Replace("{server}", proxy.Server);
+            }
+            if (proxy.Active)
+            {
+                // "held" means the snapshot we wrote is still in place, which is
+                // the only case the restore button can undo.
+                state += Loc.T("settings.proxyHeldSuffix");
+            }
+            ProxyStateText.Text = state;
+        }
+        else
+        {
+            PacStateText.Text = $"{Loc.T("settings.pacState")} —";
+            ProxyStateText.Text = _canRestore
+                ? $"{Loc.T("settings.proxyState")} 读不到（core 没应答 /sysproxy/system_proxy_status）"
+                : $"{Loc.T("settings.proxyState")} 读不到（core 未连接）";
+        }
+
+        RestoreProxyButton.IsEnabled = _canRestore;
+        ToolTip.SetTip(
+            RestoreProxyButton,
+            _canRestore
+                ? "让 core 把注册表还原成接管前的样子；本来没接管时这次点击什么也不改，并会如实说明。"
+                : "core 未连接：还原系统代理要由 core 改注册表，先点刷新连上它。");
+    }
+
+    private void OnRestoreProxy(object? sender, RoutedEventArgs e)
+        => RestoreProxyRequested?.Invoke(this, EventArgs.Empty);
 
     // ---- elevation (TUN needs an elevated core) ---------------------------
 
@@ -290,6 +483,12 @@ public partial class SettingsView : UserControl
         _loading = true;
         try
         {
+            // The mode has its own card; it is read from the document here so the
+            // box always shows the stored value, and written back explicitly in
+            // TryBuildPayload from this same field.
+            _mode = SettingsDocument.Str(document, "mode", "rule");
+            SetModeButtons(_mode);
+
             MixedPortBox.Text = SettingsDocument.Int(document, "mixed_port", 7890).ToString(CultureInfo.InvariantCulture);
             ApiPortBox.Text = SettingsDocument.Int(document, "api_port", 9090).ToString(CultureInfo.InvariantCulture);
             HttpPortBox.Text = SettingsDocument.Int(document, "http_port", 0).ToString(CultureInfo.InvariantCulture);
@@ -548,6 +747,10 @@ public partial class SettingsView : UserControl
             return false;
         }
 
+        // Written from the mode card, never inherited from _base. FillDefaults fills
+        // the form without replacing _base, so a passthrough would write the mode
+        // of the last loaded document while the card showed another value.
+        payload["mode"] = _mode;
         payload["mixed_port"] = mixed;
         payload["api_port"] = api;
         payload["http_port"] = http;

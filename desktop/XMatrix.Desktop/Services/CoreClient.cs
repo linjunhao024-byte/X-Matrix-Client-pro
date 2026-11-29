@@ -135,6 +135,61 @@ public sealed class CoreClient : IDisposable
     }
 
     /// <summary>
+    /// Restart the kernel so the stored settings take effect (`engine_apply` is
+    /// stop-then-start on the core side, and it is the only route that re-reads
+    /// settings.json). The answer is the new `/status` payload; the caller swaps
+    /// it in instead of polling, so the page cannot show "restarted" before the
+    /// kernel is really up.
+    /// </summary>
+    public async Task<CoreStatus> EngineApplyAsync(
+        string nodeId,
+        string kind,
+        CancellationToken cancellationToken = default)
+    {
+        var payload = JsonSerializer.Serialize(new { kind, nodeId });
+        using var body = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var response = await _http.PostAsync("engine/engine_apply", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        return CoreStatus.FromJson(document.RootElement);
+    }
+
+    /// <summary>
+    /// Who owns the Windows proxy right now, per the core. Separate from the
+    /// `/status` proxy block because only this route knows the PAC URL and
+    /// whether a snapshot is on disk.
+    /// </summary>
+    public async Task<SystemProxyInfo> GetSystemProxyStatusAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "sysproxy/system_proxy_status",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        return SystemProxyInfo.FromJson(document.RootElement);
+    }
+
+    /// <summary>
+    /// Give the proxy back: restore the registry snapshot, then answer with the
+    /// state that is really there now. Idempotent on the core side, so calling
+    /// it when nothing was taken is a truthful no-op rather than an error.
+    /// </summary>
+    public async Task<SystemProxyInfo> DisableSystemProxyAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "sysproxy/system_proxy_disable",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        return SystemProxyInfo.FromJson(document.RootElement);
+    }
+
+    /// <summary>
     /// Read the saved proxy mode only. The settings page is P2-later, so this
     /// asks for the document and picks one field; nothing here writes settings.
     /// </summary>

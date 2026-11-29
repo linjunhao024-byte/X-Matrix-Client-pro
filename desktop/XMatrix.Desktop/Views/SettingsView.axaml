@@ -79,6 +79,30 @@
           </StackPanel>
         </Border>
 
+        <!-- ===================================================== 0 代理模式 -->
+        <!--
+          The mode is baked into the kernel config at start, so this card is the
+          one place that says "saved" and "running" are two different things.
+          It sits before the ports card because it decides how traffic leaves.
+        -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock x:Name="ModeTitle" Text="代理模式" Classes="card-title" />
+            <Border Classes="seg" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button x:Name="ModeRuleButton" Classes="active" Tag="rule"
+                        AutomationProperties.AutomationId="mode-rule" Click="OnModeClick" />
+                <Button x:Name="ModeGlobalButton" Tag="global"
+                        AutomationProperties.AutomationId="mode-global" Click="OnModeClick" />
+                <Button x:Name="ModeDirectButton" Tag="direct"
+                        AutomationProperties.AutomationId="mode-direct" Click="OnModeClick" />
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="ModeHint" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock x:Name="ModeRunText" Classes="mono" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
         <!-- ======================================================= 1 端口 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
@@ -124,6 +148,16 @@
                       Content="同时生成 PAC 脚本（只做域名层直连）" />
             <TextBlock x:Name="PacHint" Classes="muted" TextWrapping="Wrap"
                        Text="PAC 只在系统代理开启时才有效；它只表达域名这一层，IP、端口、协议规则仍靠内核路由。" />
+            <!-- What the registry really says, not what the checkbox above says:
+                 another client can own the proxy while ours is off. -->
+            <TextBlock x:Name="PacStateText" Classes="mono" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="proxy-pac-state" />
+            <TextBlock x:Name="ProxyStateText" Classes="mono" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="proxy-state" />
+            <Button x:Name="RestoreProxyButton" Content="还原系统代理" HorizontalAlignment="Left"
+                    AutomationProperties.AutomationId="restore-proxy" Click="OnRestoreProxy" />
+            <TextBlock x:Name="ProxyErrorText" Classes="field-error" IsVisible="False"
+                       TextWrapping="Wrap" AutomationProperties.AutomationId="proxy-error" />
             <StackPanel>
               <TextBlock Text="不走代理的地址（proxy_bypass）" Classes="field-label" />
               <TextBox x:Name="ProxyBypassBox" Classes="area" MinHeight="96"
@@ -371,9 +405,25 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Border x:Name="NoticeBar" Grid.Row="2" Classes="notice" IsVisible="False">
-      <TextBlock x:Name="NoticeText" />
-    </Border>
+    <!--
+      Two separate answers, deliberately stacked:
+      StaleBar = "saved, but the running kernel still has the old config" and it
+      names the fields; NoticeBar = a failure sentence from the core. Showing
+      them in one bar would let a success notice hide the stale warning.
+    -->
+    <StackPanel Grid.Row="2" Spacing="8">
+      <Border x:Name="StaleBar" Classes="notice" IsVisible="False"
+              AutomationProperties.AutomationId="stale-notice">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="StaleText" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button x:Name="StaleApplyButton" Grid.Column="1" Classes="primary" Margin="12,0,0,0"
+                  AutomationProperties.AutomationId="stale-apply" Click="OnStaleApply" />
+        </Grid>
+      </Border>
+      <Border x:Name="NoticeBar" Classes="notice" IsVisible="False">
+        <TextBlock x:Name="NoticeText" TextWrapping="Wrap" />
+      </Border>
+    </StackPanel>
 
     <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
       <TextBlock x:Name="SaveStatus" Classes="muted" VerticalAlignment="Center"

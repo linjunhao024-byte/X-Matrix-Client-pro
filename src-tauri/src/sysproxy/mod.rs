@@ -54,6 +54,45 @@ impl ProxyState {
     }
 }
 
+/// What [`ProxyGuard::release`] found and did.
+#[derive(Debug, Clone)]
+pub enum ReleaseOutcome {
+    /// A snapshot existed: the machine is back to what it was before us.
+    Restored(ProxyState),
+    /// No snapshot, but the machine was pointed at one of our own ports: cleared.
+    ClearedLeftover(ProxyState),
+    /// No snapshot and the proxy is somebody else's: left untouched.
+    NotOurs(ProxyState),
+}
+
+/// Does `server` name one of our loopback ports, in a form WinINet writes?
+///
+/// `ProxyServer` is `host:port`, or `proto=host:port;proto=host:port` for a
+/// split proxy, optionally with a scheme. Anything we cannot parse is not ours.
+fn points_at_loopback(server: &str, ports: &[u16]) -> bool {
+    let text = server.trim().to_ascii_lowercase();
+    let without_scheme = text
+        .strip_prefix("http://")
+        .or_else(|| text.strip_prefix("https://"))
+        .unwrap_or(&text);
+    without_scheme
+        .split(';')
+        .filter_map(|entry| {
+            let value = match entry.split_once('=') {
+                Some((_, right)) => right,
+                None => entry,
+            }
+            .trim();
+            let (host, tail) = value.rsplit_once(':')?;
+            let host = host.trim_start_matches('[').trim_end_matches(']');
+            if host != "127.0.0.1" && host != "localhost" {
+                return None;
+            }
+            tail.parse::<u16>().ok()
+        })
+        .any(|port| ports.contains(&port))
+}
+
 /// What the UI shows on the settings page.
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct SystemProxyStatus {
@@ -215,6 +254,57 @@ impl ProxyGuard {
         Ok(())
     }
 
+    /// What the "give the system proxy back" button actually did.
+    ///
+    /// Kept apart from [`ProxyGuard::disable`], which is the silent housekeeping
+    /// path and may only undo our own takeover. This one is pressed by a person
+    /// looking at a machine that might be pointed at a port nothing listens on
+    /// any more, so it answers truthfully in all three cases instead of
+    /// reporting a success it did not have.
+    pub fn release(&self, own_ports: &[u16]) -> AppResult<ReleaseOutcome> {
+        if let Some(previous) = self.load_snapshot() {
+            // A snapshot that *itself* points at one of our own ports is the
+            // leftover of an earlier run that died: restoring it would write back
+            // a pointer to a port nothing listens on, and the user would be told
+            // their proxy was restored while every request kept failing.
+            if previous.enabled && points_at_loopback(&previous.server, own_ports) {
+                let off = ProxyState {
+                    enabled: false,
+                    server: String::new(),
+                    bypass: previous.bypass.clone(),
+                    auto_config: String::new(),
+                };
+                self.backend.write(&off)?;
+                self.remove_snapshot();
+                *self.active.lock() = false;
+                return Ok(ReleaseOutcome::ClearedLeftover(previous));
+            }
+            self.backend.write(&previous)?;
+            self.remove_snapshot();
+            *self.active.lock() = false;
+            return Ok(ReleaseOutcome::Restored(previous));
+        }
+
+        let current = self.backend.read()?;
+        // Only claim the leftovers that are visibly ours: a proxy pointing at one
+        // of our own loopback ports. Anything else belongs to the user or another
+        // program (a local v2rayN on 10808, say), and clearing it would be the
+        // kind of help that loses somebody's settings.
+        if current.enabled && points_at_loopback(&current.server, own_ports) {
+            let off = ProxyState {
+                enabled: false,
+                server: String::new(),
+                bypass: current.bypass.clone(),
+                auto_config: String::new(),
+            };
+            self.backend.write(&off)?;
+            *self.active.lock() = false;
+            return Ok(ReleaseOutcome::ClearedLeftover(current));
+        }
+
+        Ok(ReleaseOutcome::NotOurs(current))
+    }
+
     /// Give the proxy back only if we are the ones holding it.
     ///
     /// Called right after an unexpected kernel exit: the tunnel is gone, so the
@@ -230,14 +320,30 @@ impl ProxyGuard {
 
     /// Called at start: if a snapshot exists, the previous run died while
     /// holding the proxy. Restore it now, so the machine is not left hijacked.
-    pub fn recover(&self) -> AppResult<bool> {
-        let Some(previous) = self.load_snapshot() else {
-            return Ok(false);
-        };
-        self.backend.write(&previous)?;
-        self.remove_snapshot();
-        *self.active.lock() = false;
-        Ok(true)
+    pub fn recover(&self, own_ports: &[u16]) -> AppResult<bool> {
+        if let Some(previous) = self.load_snapshot() {
+            self.backend.write(&previous)?;
+            self.remove_snapshot();
+            *self.active.lock() = false;
+            return Ok(true);
+        }
+        // No snapshot, but the machine is still pointed at one of our own ports:
+        // a run died between taking the proxy and writing the snapshot, or after
+        // removing it. Left alone, every request would go to a dead port until
+        // somebody noticed, so clear it on the way in.
+        let current = self.backend.read()?;
+        if current.enabled && points_at_loopback(&current.server, own_ports) {
+            let off = ProxyState {
+                enabled: false,
+                server: String::new(),
+                bypass: current.bypass.clone(),
+                auto_config: String::new(),
+            };
+            self.backend.write(&off)?;
+            *self.active.lock() = false;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     /// Write the script where `AutoConfigURL` will point.
@@ -572,7 +678,7 @@ mod tests {
         std::fs::write(&path, serde_json::to_string(&before).unwrap()).unwrap();
 
         let guard = ProxyGuard::new(Box::new(fake.clone()), &path, scratch("pac"));
-        assert!(guard.recover().unwrap());
+        assert!(guard.recover(&[]).unwrap());
 
         assert_eq!(*fake.state.lock(), before);
         assert!(!path.exists());
@@ -585,7 +691,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let guard = ProxyGuard::new(Box::new(fake.clone()), &path, scratch("pac"));
 
-        assert!(!guard.recover().unwrap());
+        assert!(!guard.recover(&[]).unwrap());
         assert!(fake.writes().is_empty());
     }
 
@@ -738,5 +844,97 @@ mod tests {
         std::mem::forget(guard);
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(&pac);
+    }
+
+    #[test]
+    fn release_clears_a_leftover_that_points_at_our_own_port() {
+        // No snapshot: a previous run died before it could write one back. The
+        // machine still points at 127.0.0.1:7890, which nobody listens on now.
+        let leftover = ProxyState {
+            enabled: true,
+            server: "127.0.0.1:7890".into(),
+            bypass: "localhost".into(),
+            auto_config: String::new(),
+        };
+        let fake = Arc::new(FakeProxy::with(leftover));
+        let path = scratch("release-leftover");
+        let pac = scratch_pac("release-leftover-script");
+        let guard = ProxyGuard::new(Box::new(fake.clone()), &path, &pac);
+
+        match guard.release(&[7890, 0, 0]).unwrap() {
+            ReleaseOutcome::ClearedLeftover(before) => {
+                assert_eq!(before.server, "127.0.0.1:7890");
+            }
+            other => panic!("expected ClearedLeftover, got {other:?}"),
+        }
+        let after = fake.read().unwrap();
+        assert!(!after.enabled);
+        assert_eq!(after.server, "");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn release_leaves_somebody_elses_proxy_alone() {
+        // The user runs a second proxy client on 10808. Clearing that would be
+        // help nobody asked for.
+        let theirs = ProxyState {
+            enabled: true,
+            server: "127.0.0.1:10808".into(),
+            bypass: "localhost".into(),
+            auto_config: String::new(),
+        };
+        let fake = Arc::new(FakeProxy::with(theirs));
+        let path = scratch("release-not-ours");
+        let pac = scratch_pac("release-not-ours-script");
+        let guard = ProxyGuard::new(Box::new(fake.clone()), &path, &pac);
+
+        match guard.release(&[7890, 0, 0]).unwrap() {
+            ReleaseOutcome::NotOurs(state) => assert_eq!(state.server, "127.0.0.1:10808"),
+            other => panic!("expected NotOurs, got {other:?}"),
+        }
+        assert!(fake.writes().is_empty(), "must not write anything");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn release_restores_the_snapshot_when_there_is_one() {
+        let fake = Arc::new(FakeProxy::with(custom()));
+        let path = scratch("release-restored");
+        let pac = scratch_pac("release-restored-script");
+        let guard = ProxyGuard::new(Box::new(fake.clone()), &path, &pac);
+        guard
+            .enable_with_bypass("127.0.0.1", 7890, DEFAULT_BYPASS)
+            .unwrap();
+
+        match guard.release(&[7890, 0, 0]).unwrap() {
+            ReleaseOutcome::Restored(previous) => {
+                assert_eq!(previous.server, "10.0.0.1:8080");
+            }
+            other => panic!("expected Restored, got {other:?}"),
+        }
+        assert_eq!(fake.read().unwrap().server, "10.0.0.1:8080");
+        assert!(!path.exists(), "the snapshot is consumed");
+    }
+
+    #[test]
+    fn recover_clears_a_leftover_pointer_to_our_own_port() {
+        // A run died after taking the proxy but before writing the snapshot, so
+        // nothing says "we did this" — yet the machine still points at 7890.
+        let leftover = ProxyState {
+            enabled: true,
+            server: "127.0.0.1:7890".into(),
+            bypass: "localhost".into(),
+            auto_config: String::new(),
+        };
+        let fake = Arc::new(FakeProxy::with(leftover));
+        let path = scratch("recover-leftover");
+        let pac = scratch_pac("recover-leftover-script");
+        let guard = ProxyGuard::new(Box::new(fake.clone()), &path, &pac);
+
+        assert!(guard.recover(&[7890, 0, 0]).unwrap());
+        let after = fake.read().unwrap();
+        assert!(!after.enabled);
+        assert_eq!(after.server, "");
+        let _ = std::fs::remove_file(&path);
     }
 }

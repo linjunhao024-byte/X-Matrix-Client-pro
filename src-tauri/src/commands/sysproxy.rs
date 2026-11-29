@@ -29,11 +29,13 @@ pub fn system_proxy_status(guard: Guard<'_>) -> AppResult<SystemProxyStatus> {
     svc::system_proxy_status(guard.inner(), EmptyArgs {})
 }
 
-/// Restore whatever was configured before X-Matrix took over.
-///
-/// Safe to call at any time: it does nothing unless a snapshot says we took it.
+/// Give the system proxy back: restore the snapshot when one exists, and clear
+/// a leftover that points at one of our own ports when it does not.
 #[tauri::command]
 #[specta::specta]
-pub fn system_proxy_disable(guard: Guard<'_>) -> AppResult<SystemProxyStatus> {
-    svc::system_proxy_disable(guard.inner(), EmptyArgs {})
+pub fn system_proxy_disable(
+    state: State<'_, crate::AppState>,
+    guard: Guard<'_>,
+) -> AppResult<SystemProxyStatus> {
+    svc::system_proxy_disable(&state, guard.inner(), EmptyArgs {})
 }

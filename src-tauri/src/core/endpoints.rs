@@ -611,7 +611,7 @@ fn r_system_proxy_status(ctx: &CoreContext, request: &http::Request) -> http::Re
 
 fn r_system_proxy_disable(ctx: &CoreContext, request: &http::Request) -> http::Response {
     handle("system_proxy_disable", &request.body, |args: EmptyArgs| {
-        svc_sysproxy::system_proxy_disable(&ctx.proxy, args)
+        svc_sysproxy::system_proxy_disable(&ctx.state, &ctx.proxy, args)
     })
 }
 

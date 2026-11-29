@@ -313,9 +313,8 @@ export const commands = {
 	/**  What the system proxy looks like right now, and whether we are holding it. */
 	systemProxyStatus: () => typedError<SystemProxyStatus_Serialize, AppError>(__TAURI_INVOKE("system_proxy_status")),
 	/**
-	 *  Restore whatever was configured before X-Matrix took over.
-	 * 
-	 *  Safe to call at any time: it does nothing unless a snapshot says we took it.
+	 *  Give the system proxy back: restore the snapshot when one exists, and clear
+	 *  a leftover that points at one of our own ports when it does not.
 	 */
 	systemProxyDisable: () => typedError<SystemProxyStatus_Serialize, AppError>(__TAURI_INVOKE("system_proxy_disable")),
 	listSubscriptions: () => __TAURI_INVOKE<Subscription_Serialize[]>("list_subscriptions"),

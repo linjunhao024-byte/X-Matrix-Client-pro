@@ -131,7 +131,12 @@ pub fn run() {
                 base.join("proxy-snapshot.json"),
                 base.join("x-matrix.pac"),
             );
-            match guard.recover() {
+            let own_ports = {
+                let saved_now = app.state::<AppState>();
+                let read = saved_now.settings.read();
+                [read.mixed_port, read.http_port, read.socks_port]
+            };
+            match guard.recover(&own_ports) {
                 Ok(true) => eprintln!("x-matrix: 已恢复上次异常退出前的系统代理设置"),
                 Ok(false) => {}
                 Err(error) => eprintln!("x-matrix: 恢复系统代理设置失败：{error}"),
