@@ -1191,7 +1191,7 @@ public partial class MainWindow : Window
                 Note(error);
                 _settingsDocument = null;
             }
-            _autostart = await TryReadFlagAsync(() => _client!.GetAutostartStatusAsync());
+            _autostart = AutostartService.ReadEnabled();
             _appInfo = await TryReadObjectAsync(() => _client!.GetAppInfoAsync());
             _elevated = await TryReadFlagAsync(() => _client!.GetAppElevatedAsync());
 
@@ -1456,11 +1456,11 @@ public partial class MainWindow : Window
         {
             JsonObject saved = await client.SaveSettingsAsync(document, null);
 
-            // auto_start ends up in the registry, and the core writes that entry
-            // pointing at its own x-matrix.exe. The shell is what the user starts,
-            // so it writes the same value name pointing at itself — after the core
-            // accepted the flag, so registry and stored setting agree. The core's
-            // own write is not an error, just redundant; the shell's write wins.
+            // auto_start ends up in the registry. The core's save writes its own
+            // `X-Matrix` value pointing at x-matrix.exe; the shell writes its own
+            // `X-Matrix Desktop` value pointing at itself, and never touches the
+            // core's. Each build thus owns one value, and a later save by either
+            // cannot clobber the other's entry.
             bool autostartWanted = SettingsDocument.Flag(saved, "auto_start", fallback: false);
             bool autostartWritten = AutostartService.TrySetEnabled(autostartWanted, out string autostartError);
             if (!autostartWritten)
@@ -1501,7 +1501,7 @@ public partial class MainWindow : Window
                 // of the switch is the memory, not a one-off gesture.
                 TrimWorkingSet("保存");
             }
-            _autostart = await TryReadFlagAsync(() => client.GetAutostartStatusAsync());
+            _autostart = AutostartService.ReadEnabled();
             _settingsView.SetAutostartHint(_autostart);
             _mode = SettingsDocument.Str(saved, "mode", "rule");
 
@@ -1558,7 +1558,7 @@ public partial class MainWindow : Window
                 + (autostartWritten
                     ? $@"已写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName}（值 {autostartValue ?? "空"}）"
                     : $@"写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName} 失败（{autostartError}）")
-                + $"，core autostart_status={(_autostart is { } stored ? (stored ? "true" : "false") : "读不到")}。");
+                + $"，壳自启值 {AutostartService.ValueName}={(_autostart is { } stored ? (stored ? "true" : "false") : "读不到")}。");
         }
         catch (CoreException error)
         {
@@ -1603,7 +1603,7 @@ public partial class MainWindow : Window
             {
                 ApplyLiteMode(liteStored);
             }
-            _autostart = await TryReadFlagAsync(() => client.GetAutostartStatusAsync());
+            _autostart = AutostartService.ReadEnabled();
             _settingsView.SetAutostartHint(_autostart);
             _settingsView.ShowSaved("已重新读取 core 的设置。");
         }

@@ -6,24 +6,27 @@ namespace XMatrix.Desktop.Services;
 /// The launch-at-login registration owned by the desktop shell.
 ///
 /// <para>
-/// This is deliberately the *same* location and value name the core uses
-/// (<c>src-tauri/src/autostart.rs</c>: value <c>X-Matrix</c> under
-/// <c>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</c>), so the two never
-/// leave two competing entries behind. The value data is the shell executable
-/// path wrapped in quotes — the format <c>Run</c> expects for a path that may
-/// contain spaces.
+/// The shell registers its own value name, <c>X-Matrix Desktop</c>, under
+/// <c>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</c>. The Tauri build
+/// keeps the plain <c>X-Matrix</c> value; the two names are deliberately
+/// different so neither build can read, overwrite or delete the other's entry
+/// when both are installed during the rewrite. This class only ever touches
+/// <see cref="ValueName"/>.
 /// </para>
 /// <para>
-/// Reading the registry is <b>not</b> the authoritative answer for the UI: the
-/// core's <c>settings/autostart_status</c> route is. The registry read here is
-/// only used to report what the shell itself just wrote, and to detect silent
-/// failures such as a policy-blocked <c>Run</c> key.
+/// The value data is the shell executable path wrapped in quotes — the format
+/// <c>Run</c> expects for a path that may contain spaces.
+/// </para>
+/// <para>
+/// The UI reads <see cref="ReadEnabled"/> (this build's own value), never the
+/// core's <c>settings/autostart_status</c> route: that route reports the
+/// <c>X-Matrix</c> value, which belongs to a different program.
 /// </para>
 /// </summary>
 internal static class AutostartService
 {
-    /// <summary>Value name shared with the core.</summary>
-    internal const string ValueName = "X-Matrix";
+    /// <summary>Value name owned by this shell; the Tauri build owns <c>X-Matrix</c>.</summary>
+    internal const string ValueName = "X-Matrix Desktop";
 
     /// <summary>Per-user Run key; no elevation required.</summary>
     internal const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -100,6 +103,38 @@ internal static class AutostartService
         {
             error = $@"写 HKCU\{RunKeyPath}\{ValueName} 失败：{failure.GetType().Name}: {failure.Message}";
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether this shell's own value is registered: <c>true</c> / <c>false</c>,
+    /// or <c>null</c> when the registry could not be read. This is the switch
+    /// state the settings page shows — it never looks at the core's value.
+    /// </summary>
+    internal static bool? ReadEnabled()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false);
+            if (key is null)
+            {
+                // No Run key at all means nothing is registered — that is a
+                // real "off", not an unreadable state.
+                return false;
+            }
+            return key.GetValue(ValueName) is not null;
+        }
+        catch (Exception failure) when (
+            failure is UnauthorizedAccessException
+                or System.Security.SecurityException
+                or IOException)
+        {
+            return null;
         }
     }
 

@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import ModalDialog from './ModalDialog.vue'
 import { t } from '../i18n'
+import { clipboardFailureText, readClipboardText } from '../services/clipboard'
 import { api, describeError, type ImportOutcome_Serialize, type ImportPreview_Serialize } from '../services/contract'
 import { useNodesStore } from '../stores/nodes'
 
@@ -52,14 +53,15 @@ async function loadFromFile() {
  * Read whatever the user copied last.
  *
  * Providers hand out links in a browser or a chat window, and asking someone
- * to select a 200-character base64 blob by hand is how typos get in. The
- * clipboard API is not available outside a secure context, so a refusal is
- * reported instead of silently doing nothing.
+ * to select a 200-character base64 blob by hand is how typos get in. The read
+ * goes through the Tauri clipboard plugin, not `navigator.clipboard`: WebView2
+ * would answer the browser API with a Chromium "allow / deny" bubble, which is
+ * exactly the "is this a web page?" doubt a desktop program must not raise.
  */
 async function loadFromClipboard() {
   error.value = null
   try {
-    const copied = await navigator.clipboard.readText()
+    const copied = await readClipboardText()
     if (!copied.trim()) {
       error.value = t('import.err.clipboardEmpty')
       return
@@ -67,9 +69,11 @@ async function loadFromClipboard() {
     text.value = copied
     await parse()
   } catch (cause) {
-    // A denied permission and a missing API look the same from here; both mean
-    // "paste it yourself", so one message covers it.
-    error.value = t('import.err.clipboard')
+    // Keep the plugin's own sentence: "empty clipboard" and "the OS refused"
+    // are different problems, and the user can act on the real one. The
+    // localized line stays as the human-facing frame around it.
+    const detail = clipboardFailureText(cause)
+    error.value = detail ? `${t('import.err.clipboard')}：${detail}` : t('import.err.clipboard')
     console.warn('clipboard read failed', cause)
   }
 }

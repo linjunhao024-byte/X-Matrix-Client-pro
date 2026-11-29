@@ -9,6 +9,7 @@
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import { t } from '../i18n'
+import { clipboardFailureText, writeClipboardText } from '../services/clipboard'
 import { api, describeError, type AppInfo, type AppPaths, type UpdateStatus } from '../services/contract'
 
 const info = ref<AppInfo | null>(null)
@@ -125,14 +126,15 @@ async function openRelease(): Promise<void> {
 
 async function copy(value: string): Promise<void> {
   try {
-    await navigator.clipboard.writeText(value)
+    await writeClipboardText(value)
     copied.value = value
     window.setTimeout(() => {
       if (copied.value === value) copied.value = null
     }, 1600)
-  } catch {
-    // Clipboard permission is not worth an error banner: the text is on screen
-    // and selectable, which is the fallback that always works.
+  } catch (cause) {
+    // The text is still on screen and selectable, which is the fallback that
+    // always works — but a refusal still has to say why instead of nothing.
+    error.value = clipboardFailureText(cause) || t('nodes.copyFailed')
   }
 }
 </script>

@@ -135,3 +135,4 @@ SSH="C:/Windows/System32/OpenSSH/ssh.exe"
 - J1（I-01 黑窗 / I-03 版本缓存）§86 已完成并真机复核：`sysproc::hidden()` 收口 6 处 `Command::new`，旧 core 4 次读版本闪 4 次、新 core 0 次；版本缓存 832→43 ms。`docs/ISSUES.md` 里 I-01/I-03 已标「已修并复核」。下一步 J2（I-12 全量按行生成 AutomationId、I-13 勾选框矩形偏高）、J3（I-02 剪贴板换插件、I-09 写 Release 说明）。
 - J2（I-12 每行 id / I-13 勾选框矩形 / I-06 撤回）§87 已完成：节点/订阅/路由/规则集/策略组/配置六页行内 id 全带主键，两行勾选各一次命中、`已删除 2 个节点。`。下一步 J3（I-02 剪贴板换插件、I-09 写 Release 说明）。
 - J2b（I-14 底栏过时文案）§88 已完成：删除/保存走同一个 `SyncNodeStatusAsync`，底部读数回到「内核/系统代理」，真机 `s5 status after delete: 内核：未运行 · 系统代理：已关闭`。下一步 J3（I-02 剪贴板换插件、I-09 写 Release 说明）。
+- **J3 完成（2026-11-30）**：I-02 剪贴板走插件（真机无权限气泡，§89）、I-09 写成 `docs/RELEASE-NOTES.md`、I-10 值名分家（core 侧仍欠守卫，下一步 J4）。

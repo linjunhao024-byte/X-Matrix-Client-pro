@@ -7,6 +7,8 @@
     "core:default",
     "opener:default",
     "notification:default",
-    "core:webview:allow-clear-all-browsing-data"
+    "core:webview:allow-clear-all-browsing-data",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text"
   ]
 }

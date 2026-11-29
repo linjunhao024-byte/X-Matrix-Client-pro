@@ -8,6 +8,7 @@ import NodeEditor from '../components/NodeEditor.vue'
 import QrDialog from '../components/QrDialog.vue'
 import StaleConfig from '../components/StaleConfig.vue'
 import { t } from '../i18n'
+import { clipboardFailureText, writeClipboardText } from '../services/clipboard'
 import {
   api,
   describeError,
@@ -280,15 +281,20 @@ async function moveNode(node: Node_Serialize, delta: number): Promise<void> {
 
 async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text)
+    await writeClipboardText(text)
+    lastCopyFailure = ''
     return true
-  } catch {
+  } catch (cause) {
+    // Keep the plugin's own sentence so the note below can name the reason.
+    lastCopyFailure = clipboardFailureText(cause)
     return false
   }
 }
 
 let copyTimer: ReturnType<typeof setTimeout> | null = null
 let actionTimer: ReturnType<typeof setTimeout> | null = null
+/** The plugin's reason for the last failed clipboard write, if it gave one. */
+let lastCopyFailure = ''
 
 async function copyLinks(ids: string[]) {
   if (ids.length === 0) return
@@ -299,7 +305,9 @@ async function copyLinks(ids: string[]) {
     const text = await store.exportLinks(ids)
     copyNote.value = (await copyText(text))
       ? t('nodes.copied', { count: ids.length })
-      : t('nodes.copyFailed')
+      : lastCopyFailure
+        ? `${t('nodes.copyFailed')}：${lastCopyFailure}`
+        : t('nodes.copyFailed')
     // The confirmation refers to a moment, not to a state: leaving it up makes
     // the page look like it is still reporting something.
     if (copyTimer) clearTimeout(copyTimer)

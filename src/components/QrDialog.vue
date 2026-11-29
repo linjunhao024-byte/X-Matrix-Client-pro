@@ -4,6 +4,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import ModalDialog from './ModalDialog.vue'
 import { t } from '../i18n'
+import { clipboardFailureText, writeClipboardText } from '../services/clipboard'
 
 const props = defineProps<{ open: boolean; link: string; name: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -13,7 +14,8 @@ const svg = ref<string | null>(null)
 /** Why the code could not be drawn; the link itself is still shown below it. */
 const failure = ref<string | null>(null)
 const copied = ref(false)
-const copyFailed = ref(false)
+/** The plugin's own refusal sentence, shown in place of the generic line. */
+const copyError = ref<string | null>(null)
 
 let copyTimer: ReturnType<typeof setTimeout> | null = null
 /**
@@ -27,7 +29,7 @@ watch(
   ([open, link]) => {
     if (!open) return
     copied.value = false
-    copyFailed.value = false
+    copyError.value = null
     const token = ++generation
     svg.value = null
     failure.value = null
@@ -54,9 +56,9 @@ watch(
 )
 
 async function copy() {
-  copyFailed.value = false
+  copyError.value = null
   try {
-    await navigator.clipboard.writeText(props.link)
+    await writeClipboardText(props.link)
     copied.value = true
     if (copyTimer) clearTimeout(copyTimer)
     // The badge reports a moment, not a state: leaving it up would hide the
@@ -66,8 +68,9 @@ async function copy() {
     }, 2000)
   } catch (cause) {
     // WebView2 refuses the clipboard in some profiles; say so instead of
-    // pretending the link is on its way.
-    copyFailed.value = true
+    // pretending the link is on its way. The plugin's message is kept.
+    const detail = clipboardFailureText(cause)
+    copyError.value = detail ? `${t('nodes.copyFailed')}：${detail}` : t('nodes.copyFailed')
     console.warn('clipboard write failed', cause)
   }
 }
@@ -93,7 +96,7 @@ onBeforeUnmount(() => {
 
     <code class="qr-link">{{ link }}</code>
 
-    <p v-if="copyFailed" class="alert">{{ t('nodes.copyFailed') }}</p>
+    <p v-if="copyError" class="alert">{{ copyError }}</p>
 
     <template #footer>
       <button class="btn" type="button" @click="emit('close')">{{ t('common.close') }}</button>

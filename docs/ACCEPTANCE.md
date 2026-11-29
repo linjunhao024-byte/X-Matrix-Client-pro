@@ -3505,3 +3505,55 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 
 - 没验：单节点「保存」那条路径只做了代码审读（与删除共享 `SyncNodeStatusAsync`），没有单独在真机点一遍；导出/二维码成功后底栏写「已导出链接。」「已生成二维码。」属有意保留的操作结果，不在这条修复范围内。
 - 没验：多语言下底栏句式（`内核：/系统代理：`）只有中文实测，英/繁走同一 `Loc.T` 键但没逐字核对。
+---
+
+## §89 J3：剪贴板走插件（I-02）、发布说明（I-09）、自启值只有主人（I-10，部分）
+
+**为什么有这一节**：`docs/ISSUES.md` 里 I-02（导入时弹浏览器式「允许/拒绝」气泡）、I-09（GitHub 上 v0.1.0 的发布正文写着「TUN / PAC / 在线更新内核没做」，而 §64 已真机证明能用的）、I-10（core 与壳抢同一个自启值）三条必须落地。这一节只证三件：**气泡没了**、**说明书写对了**、**自启值分家以后谁也没有被对方改写**。
+
+### 验法
+
+| 步 | 做什么 | 期望 |
+| --- | --- | --- |
+| 1 | 本机门槛 | `npm run check`（typecheck + arch + contract + vitest）、`cargo test --lib`、`dotnet build` 全绿 |
+| 2 | 装 WebView2 运行时（测试机 2026-11-30 被重置后**没有**它，旧 Tauri 版起不来） | `C:\Program Files (x86)\Microsoft\EdgeWebView\Application` 出现 |
+| 3 | 上机跑 Tauri 版：节点页 → 导入 → 从剪贴板 | 文本框里出现剪贴板原文；桌面上**不存在**任何「允许/拒绝」窗口；截图 |
+| 4 | 上机跑壳 + core：设置页把「开机自启」拨到 On 再保存 | `HKCU\…\Run\X-Matrix Desktop` = 壳路径；`X-Matrix` 不被壳改写 |
+| 5 | 再拨回 Off 保存 | 壳自己的值被删；`X-Matrix` 仍不被壳改写 |
+
+脚本：`D:/tmp/shots/t1-clip.sh`（Tauri 剪贴板）、`D:/tmp/shots/t2-autostart.sh`（自启值）、驱动 `t1-clip.ps1` / `t2-e2e.ps1`（UTF-8 **BOM** + CRLF，否则 PS 5.1 按 cp936 读中文直接 `ParserError`）。
+
+### 判据
+
+| # | 判据 | 结果 |
+| --- | --- | --- |
+| 1 | `npm run check` | ✅ 14 文件 / **139 passed**；architecture **72 文件**；contract up to date |
+| 2 | `cargo test --lib` | ✅ **656 passed**（J1 的 654 + autostart 2 条） |
+| 3 | `dotnet build desktop/XMatrix.Desktop -c Release` | ✅ 0 警告 0 错误（本机 SDK 在 `D:\CODE.config\dotnet`，`DOTNET_ROOT` 指定后可用） |
+| 4 | 剪贴板原文进了文本框 | ✅ 141 字符的 vless 链接原样出现在 `edit value:` |
+| 5 | 点「从剪贴板」**不**再弹权限气泡 | ✅ `permission-like windows: none`；当时桌面上的窗口只有 `cmd` / `ego` / `explorer` / `TextInputHost` / `x-matrix` |
+| 6 | 剪贴板读取失败时显示插件原话 | ✅ 代码路径（`clipboardFailureText`）+ 单测；真机未造失败场景 |
+| 7 | `capabilities` 只加最小权限 | ✅ 只有 `clipboard-manager:allow-read-text` / `allow-write-text` |
+| 8 | `docs/RELEASE-NOTES.md` 存在且能力表带章节号 | ✅ 82 行，逐项标 §49–§85 |
+| 9 | 壳写自己的自启值 | ✅ `reg X-Matrix Desktop = "C:\t2\app\XMatrix.Desktop.exe"` |
+| 10 | 壳不动 `X-Matrix` | ❌ **没做到**：拨 On 保存后 `reg X-Matrix = "C:\t2\x-matrix.exe"`（把我预置的哨兵 `C:\t2\sentinel-other-app.exe` 覆盖成了 core 路径）；拨 Off 保存后 `reg X-Matrix = <absent>`（连别人的值一起删了） |
+
+### 设计理由
+
+1. **气泡的根因是 Web API，不是 Tauri**：`navigator.clipboard.readText()` 在 WebView2 里就是一条网页权限请求。改用 `@tauri-apps/plugin-clipboard-manager` 后走的是宿主进程，权限由 `capabilities` 静态声明，没有弹窗这一层。
+2. **写剪贴板的 4 处一起改**：只改读的一处会留下「复制链接还走 navigator」的不一致，用户下次照样看到一个网页式的失败。
+3. **发布说明必须能对回章节号**：能力表每条都标 `§49` 之类，读者可以自己翻 `docs/ACCEPTANCE.md` 核对；说明书里不允许出现「大概支持」。
+4. **自启值必须一个值一个主人**：同一台机器上 Tauri 版和壳都可能装，谁写谁删必须分清；否则关掉壳的自启会把 Tauri 版的开机启动一起删掉（判据 10 就是现场证据）。
+
+### 坑
+
+1. 重置后的测试机**没有 WebView2 运行时**，Tauri 版双击没反应也不报错；`wv2setup.exe`（1,841,888 B）`/silent /install` 装完才有 `EdgeWebView\Application`。这不是产品缺陷，是环境缺件。
+2. 驱动 `.ps1` 必须是 **UTF-8 BOM + CRLF**：无 BOM 时 PS 5.1 按 cp936 读，`"剪贴板|失败|不允许"` 里的中文会把引号吃掉，报 `字符串缺少终止符` / `哈希文本缺少结束的"}`。
+3. 第一次运行只见 `x-matrix.exe` 进程、没有日志——驱动在 `Add-Type` 之前就死了，日志文件根本不会创建；**日志文件本身要放在脚本最前面创建**，否则「没有日志」会被误读成「应用没起来」。
+4. `C:\t1` 在上一轮脚本里被 `if exist … rmdir` 里的 `&` 顺序连带删掉过一次；给测试目录建目录就一句 `mkdir`，不要和 `rmdir` 串在一行。
+5. 托盘/UIA 读不到的控件，别拿进程名当证据：剪贴板这一步的结论来自「文本框的 `ValuePattern` 值」和「桌面窗口列表里没有权限窗口」，而不是「点了按钮返回 True」。
+
+### 一句实话
+
+判据 1–9 过了；**判据 10 没过**——J3 只把「壳自己的值名」分了出去（`X-Matrix Desktop`），core 在保存设置时仍会因为 `auto_start` 字段去写/删 `X-Matrix`，实测把我预置的哨兵值改写成了 core 自己的路径、关闭时又把它删掉。这条已按其真实状态记进 `docs/ISSUES.md` 的 I-10，下一片 J4 修（方向：core 只在值**真的变化**时才动注册表；壳的自启开关不再写 `auto_start` 字段）。另外：`I-09` 只做到「仓库里有一份当前准确的说明」，GitHub 上 v0.1.0 那段历史正文只能等下次发版时替换；壳的 C# 改动本机用 `D:\CODE.config\dotnet` 编译过（0 警告），但真机只验了自启值这一条链路。
+

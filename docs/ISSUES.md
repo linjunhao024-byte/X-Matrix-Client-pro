@@ -33,7 +33,9 @@
   应用其实已经装了原生通道：`tauri-plugin-clipboard-manager`（`src-tauri/Cargo.toml:23`、`src-tauri/src/lib.rs:79` 注册、`package.json:23` 有 JS 包），但 UI 里读剪贴板还在用浏览器 API。
 - **影响**：每次都多一步点击，且「允许/拒绝」会让人怀疑这是个网页壳；拒绝后导入直接失败（虽然代码有回退提示，要手动粘贴）。
 - **修法**：`ImportDialog.vue` 改用 `@tauri-apps/plugin-clipboard-manager` 的 `readText()`；同一原因，`QrDialog.vue:59`、`AboutView.vue:128`、`LogsView.vue:121` 的 `navigator.clipboard.writeText()` 也一并换成插件的 `writeText()`（写通常不弹，但换掉可以统一行为）。若仍希望压掉所有 WebView2 权限气泡，可在窗口构建时加 `with_permission_handler` 显式拒绝（本应用没有需要浏览器权限的功能）。
-- **状态**：`未修`
+- **修法（已做，2026-11-30）**：新增 `src/services/clipboard.ts`（`readClipboardText` / `writeClipboardText` / `clipboardFailureText`，转发 `@tauri-apps/plugin-clipboard-manager`），5 处调用全部换掉：`ImportDialog.vue:64`（读）、`QrDialog.vue:61`、`AboutView.vue:129`、`LogsView.vue:122`、`NodesView.vue:284`（写）；`capabilities/default.json` 只加 `clipboard-manager:allow-read-text` / `allow-write-text`；失败时把插件原话显示出来（`QrDialog` 的布尔 `copyFailed` 改成带原因的 `copyError`）。
+- **复核（`docs/ACCEPTANCE.md` §89 判据 4/5）**：cloudpc-test 上把 141 字符的 vless 链接放进剪贴板，点「导入 → 从剪贴板」，文本框里出现原文；同时枚举桌面窗口，`permission-like windows: none`（只有 `cmd` / `ego` / `explorer` / `TextInputHost` / `x-matrix`）。
+- **状态**：`已修并复核`
 
 ---
 
@@ -105,13 +107,21 @@
 
 **待做（发下一版时）**：把 GitHub 上 v0.1.0 的 Release 正文改掉，或在发版脚本里用新正文覆盖；发布说明是发行物的一部分，不能只改代码。
 
+**已做（2026-11-30）**：仓库里新增 `docs/RELEASE-NOTES.md`（82 行）：能力表逐项带 `docs/ACCEPTANCE.md` 章节号、明确没做清单（应用自更新 / 代码签名 / macOS-Linux / merge 不是 JS / TUN 只 sing-box / PAC 只域名层 / 无 kill switch）、安装三步与 SmartScreen 说明、已知问题抄 `docs/ISSUES.md`。GitHub 上那段历史正文仍待发版时替换。
+
+**状态**：`部分修（说明书写好，Release 正文待发版）`
+
 ## I-10 壳不会自己拉起 core，开机自启只会起一个空壳
 
 - **现象**：只启动 `XMatrix.Desktop.exe`（不预先跑 `x-matrix.exe --serve`）时，首页与各页显示「core 未运行 — 先启动 x-matrix.exe --serve」。开机自启写进 `HKCU\...\Run` 的是壳的路径，所以登录后用户得到一个「连不上 core」的窗口。
 - **原因**：P0/P1 的验收脚本都是先手动起 core 再起壳（`run-p2e.bat` 的 `start "" x-matrix.exe --serve`），壳这边从来没有「core 不在就自己拉一个」的逻辑。
 - **处置**：P3 切片 2 第一件事——壳启动时若 `core.endpoint` 缺失或 pid 不活，就用 `CREATE_NO_WINDOW` 起同目录（或 `engines` 同级）的 `x-matrix.exe --serve`，等到 endpoint 出现再联调；壳退出时若不是「复用了已有 core」就把它关掉。已有 core 在跑就复用，不重复起。
 - **同时要解决**：core 的 `autostart.rs` 与壳的 `AutostartService` 都往同一个 `X-Matrix` 值写自己（`src-tauri/src/services/settings.rs:150` vs `desktop/XMatrix.Desktop/Services/AutostartService.cs:29`），现在靠壳后写压过 core。P4 收口只留一处。
-- **状态**：**已修（2026-11-29，§77）**。壳现在 `Program.cs:48` 在建 UI 之前 `CoreProcess.EnsureRunningAsync`，复用/自己起/退出关停三种情形都有真机证据（`shells/cores` 计数 + `shell.log` + `core.out.log`）。剩下的「core 与壳双写 `X-Matrix` 自启值」仍在，P4 收口只留一处。
+- **状态（起 core 部分）**：**已修（2026-11-29，§77）**。壳现在 `Program.cs:48` 在建 UI 之前 `CoreProcess.EnsureRunningAsync`，复用/自己起/退出关停三种情形都有真机证据（`shells/cores` 计数 + `shell.log` + `core.out.log`）。
+- **自启值部分（2026-11-30 处理到一半）**：壳改用自己的 `X-Matrix Desktop`（`desktop/XMatrix.Desktop/Services/AutostartService.cs:29`，`ReadEnabled()` 只读自己的值；`MainWindow.axaml.cs` 三处状态改用它），core 保持 `X-Matrix`。
+- **复核（§89 判据 10，**没过**）**：cloudpc-test 上预置哨兵 `X-Matrix = C:\t2\sentinel-other-app.exe`；壳把「开机自启」拨 On 再保存后，`X-Matrix Desktop` 正确等于壳路径，但 `X-Matrix` 被 core 改写成 `"C:\t2\x-matrix.exe"`（core 自己）；再拨 Off 保存，`X-Matrix` 被**整个删掉**。也就是说壳的一次保存仍然通过 `auto_start` 字段指挥 core 改/删别人的值。
+- **下一步（J4）**：core 的 `save_settings` 只在 `auto_start` **相对已存值真的变化**时才动注册表；壳的自启开关不再写 `auto_start` 字段（它只写 `X-Matrix Desktop`）。两条都做才算收口。
+- **状态**：`部分修（值名已分家，core 仍会覆盖/删除 X-Matrix；见 §89 判据 10）`
 
 ## I-11 字典里两个不同的导航项在繁体下同名（已修 2026-11-29，§79）
 

@@ -13,6 +13,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { t } from '../i18n'
+import { clipboardFailureText, writeClipboardText } from '../services/clipboard'
 import { api, describeError, type EngineKind } from '../services/contract'
 import { useEngineStore } from '../stores/engine'
 import { initQuiet, useQuiet } from '../stores/lite'
@@ -118,11 +119,13 @@ async function clear(): Promise<void> {
 
 async function copyAll(): Promise<void> {
   try {
-    await navigator.clipboard.writeText(visible.value.join('\n'))
+    await writeClipboardText(visible.value.join('\n'))
     copied.value = true
     window.setTimeout(() => (copied.value = false), 2000)
   } catch (failure) {
-    error.value = describeError(failure)
+    // Show the plugin's own words when it gave any; fall back to the generic
+    // description otherwise. Never silent.
+    error.value = clipboardFailureText(failure) || describeError(failure)
   }
 }
 
