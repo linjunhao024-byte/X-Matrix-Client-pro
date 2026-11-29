@@ -790,6 +790,12 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - **I-09 部分修**：仓库新增 `docs/RELEASE-NOTES.md`（能力表逐项带章节号）；GitHub v0.1.0 正文仍待发版替换。
 - **I-10 部分修**：壳改用 `X-Matrix Desktop` 并只读自己的值；但 core 在保存设置时仍按 `auto_start` 改写/删除 `X-Matrix`——真机实测把预置哨兵 `C:\t2\sentinel-other-app.exe` 换成了 core 自己，关闭时又删掉。下一片 J4 加「只有值变化才动注册表」的守卫，并让壳的开关不再写 `auto_start`。
 - 环境：测试机 2026-11-30 重置后**没有 WebView2 运行时**，Tauri 版起不来；装了 Evergreen 安装器（1,841,888 B，`/silent /install`）之后才验成。本机 `dotnet` 用 `D:\CODE.config\dotnet`（SDK 10.0.404）+ `DOTNET_ROOT` 编译，0 警告 0 错误。
+### §0.47 J5：把 I-04 撤回、I-05 关掉（2026-11-30）
+
+**做了什么**：`README`/`ISSUES` 里两条长期挂着的「Avalonia 缺陷」各自查实：I-04 是驱动时序错误（enabled 按钮 Invoke 有效且页面真的切换，disabled 才抛 `System.Exception`），I-05 已由 `MeasureDipFactor()` + `SettlePlacement()` 三轮校正消掉。驱动规则固化：**调 Invoke 前先读 `IsEnabled`**。
+
+**真机（§91）**：`probe5.ps1` 在 cloudpc-test 上读首页文本 → `nav-routing` Invoke ok → 文本变 `路由 / 分流规则 / 0 条规则` → `nav-nodes` ok → `disabled buttons: 3`，对 disabled 调 Invoke 抛 `System.Exception`。
+
 ### §0.46 J4：自启注册表值分家（I-10 收口，2026-11-30）
 
 **做了什么**：`src-tauri/src/autostart.rs` 新增 `autostart_change(previous, next) -> Option<bool>` 与 `points_at(command, exe)`；`services/settings.rs` 只在 `auto_start` 真的变了才动注册表，且关闭时只有「值里写的是 `x-matrix.exe`」才删；壳的保存不再回传 `auto_start`。新增 6 条单测（`autostart.rs` 的 `turning_autostart_off_leaves_a_foreign_value_alone`、`turning_autostart_off_deletes_our_own_value` 等），Rust **662 passed**。

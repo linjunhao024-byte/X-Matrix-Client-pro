@@ -3615,3 +3615,45 @@ J3 把壳的值名改成 `X-Matrix Desktop`（§89 中标为「部分修」）�
 - 判据 7 只证明「壳的保存不改 `auto_start`」，没有验「在 Tauri 版界面里把自启打开/关掉」那条路（那需要装 MSI 版并点它的设置页）。
 - 判据 8–10 是本机门槛，真机只验了上面 1–7 条。
 - 这一节没有覆盖「用 `runas` 提权后再改自启」的情形：值在 HKCU，提权后仍是同一个用户，理论上一致，未实测。
+
+## §91 撤回 I-04：Avalonia 的按钮其实响应 Invoke（2026-11-30）
+
+### 为什么要这一节
+
+`docs/ISSUES.md` 的 I-04 一直写着「Avalonia 壳里的按钮不响应 UI Automation 的 Invoke」，并把它当成需要自定义 AutomationPeer 才能修的缺陷。这个结论建立在「点不动「启动内核」」的观察上，但从来没有把**异常原文**和**按钮是否可用**对上。这一节用一次最小探针把两件事分开：enabled 的按钮 Invoke 到底会不会真的点下去；抛异常的是不是因为按钮当时是 disabled。
+
+### 验法（cloudpc-test，`D:/tmp/shots/probe5.ps1`）
+
+1. `schtasks /it` 起 `x-matrix.exe --serve` 与 `XMatrix.Desktop.exe`（自包含发布，`C:\t2\app`）。
+2. 用 UIA 读首页文本 → 按 `AutomationId = nav-routing` 取按钮 → 调 `InvokePattern.Invoke()` → 等 900 ms 再读文本。
+3. 再 `nav-nodes` 走到节点页，枚举所有 `ControlType.Button` 里 `IsEnabled = false` 的，挑第一个调 `Invoke`，记录异常。
+
+### 判据（`del/probe5.txt`）
+
+| # | 判据 | 实测 |
+| --- | --- | --- |
+| 1 | 首页文本可读 | `… 首页 / 运行状态总览 / core 运行中 …` ✅ |
+| 2 | `nav-routing` 是 enabled | `nav-routing enabled=True` ✅ |
+| 3 | enabled 按钮 `Invoke` 不抛 | `invoke ok` ✅ |
+| 4 | **界面真的切过去了** | 之后文本变成 `… 路由 / 分流规则 / 0 条规则 / 还没有分流规则 …` ✅ |
+| 5 | `nav-nodes` 同样成功 | `nav-nodes invoke ok` ✅ |
+| 6 | disabled 按钮有几个 | `disabled buttons: 3` ✅ |
+| 7 | 对 disabled 调 `Invoke` 的异常 | `disabled invoke EX Exception: 引发类型为“System.Exception”的异常。` ✅（与 I-04 记录的原文一致） |
+
+### 结论
+
+- **Avalonia 的 Button peer 实现了 `IInvokeProvider`，enabled 时 `Invoke()` 真的会点击**（判据 3–5 是页面切换的硬证据，不是「没抛异常」这种弱证据）。
+- I-04 记录的「Invoke 抛异常」发生在**按钮 disabled**的时候：Avalonia 对不可用控件的 Invoke 抛 `System.Exception`，属于合理行为，不是产品缺陷。
+- 之前的驱动之所以点不动，是因为它在页面刚切过去、按钮还在 `IsEnabled=false`（或首点只把窗口拉到前台）时就调 Invoke，然后把异常当成「Avalonia 不支持 Invoke」。
+- 于是 I-04 **撤回**；驱动侧的规则改成：**调用前先读 `IsEnabled`，false 就等或改鼠标点**（`AllId`/`Hit` 已在用这套兜底）。
+
+### 设计理由
+
+- 读屏与自动化能被支持是产品能力，不该用「反正鼠标能点」糊过去；但也不能把驱动自己的时序错误记成产品缺陷——两者都会让后面的人走错路。
+- 判据写成「页面文本变了」而不是「没抛异常」：不抛异常但什么都没做（`LegacyIAccessible.DoDefaultAction()` 就是这种）才是真问题，这节必须能分辨。
+
+### 一句实话
+
+- 只验了 `nav-routing` / `nav-nodes` 两个导航按钮与一个 disabled 按钮；页面里的行内按钮（`node-start-<id>` 等）没逐个调 Invoke——但它们与导航按钮是同一个 `Button` 类、同一个 peer，风险低。
+- 读屏软件的实际朗读与焦点顺序没有验（需要 NVDA/Narrator，本机与云电脑都没有装）。
+- I-05（小屏右沿）在同一台机器上已由 `MeasureDipFactor()` + `SettlePlacement()` 三轮校正消掉：§87 实测窗口 `5,139 1325×900`、屏 `1336×1228`，右沿 1330 < 1336。
