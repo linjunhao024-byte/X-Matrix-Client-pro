@@ -28,6 +28,45 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+
+        // Static labels: bound once; Loc.Changed repaints them in place. The
+        // long free-text paragraphs that have no catalog entry stay as written
+        // and are listed in the P3D report as "仍写死".
+        LocUi.Bind(AppearanceTitle, "settings.appearance");
+        LocUi.Bind(AppearanceHint, "settings.accentHint");
+        LocUi.Bind(PortsTitle, "settings.ports");
+        LocUi.Bind(SystemProxyTitle, "about.caps.proxy");
+        LocUi.BindContent(SystemProxyCheck, "settings.systemProxy");
+        LocUi.Bind(KernelTitle, "settings.kernel.title");
+        LocUi.BindContent(ReloadButton, "common.refresh");
+        LocUi.BindContent(DefaultsButton, "settings.accentReset");
+        LocUi.BindContent(SaveButton, "common.save");
+
+        // The language box is the shell's own control: picking a value applies
+        // immediately (to shell-ui.json) instead of waiting for 保存.
+        LanguageCombo.SelectionChanged += OnLanguageSelectionChanged;
+        Loc.Changed += ApplyLanguage;
+        SelectTag(LanguageCombo, Loc.Current);
+    }
+
+    private void OnLanguageSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        // FillFrom assigns the box while _loading; that must not write the file.
+        if (_loading)
+        {
+            return;
+        }
+        if (LanguageCombo.SelectedItem is ComboBoxItem { Tag: string language })
+        {
+            Loc.SetLanguage(language);
+        }
+    }
+
+    /// <summary>Re-sync the few strings that are built at runtime, not bound.</summary>
+    private void ApplyLanguage()
+    {
+        // Keep the combo on the live language even if something else changed it.
+        SelectTag(LanguageCombo, Loc.Current);
     }
 
     /// <summary>The complete document to write, built from the form.</summary>
@@ -66,7 +105,7 @@ public partial class SettingsView : UserControl
     public void ShowSaved(string text)
     {
         SaveStatus.Text = text;
-        SaveButton.Content = "保存";
+        SaveButton.Content = Loc.T("common.save");
         SaveButton.IsEnabled = true;
         // A save that succeeded means the earlier "can't save" complaint no longer
         // applies; leaving the red bar up next to "已保存" reads as a contradiction.
@@ -83,7 +122,7 @@ public partial class SettingsView : UserControl
         DefaultsButton.IsEnabled = !busy;
         if (busy)
         {
-            SaveButton.Content = "保存中…";
+            SaveButton.Content = Loc.T("common.saving");
         }
     }
 
@@ -306,7 +345,10 @@ public partial class SettingsView : UserControl
 
             PromptElevationCheck.IsChecked = SettingsDocument.Flag(document, "prompt_elevation", true);
             LiteModeCheck.IsChecked = SettingsDocument.Flag(document, "lite_mode", false);
-            SelectTag(LanguageCombo, SettingsDocument.Str(document, "language", "zh"));
+            // The combo is driven by the shell's live language (shell-ui.json),
+            // not by the core document's own `language` field: otherwise opening
+            // Settings would quietly flip the UI back to the core's default.
+            SelectTag(LanguageCombo, Loc.Current);
         }
         finally
         {
@@ -553,7 +595,7 @@ public partial class SettingsView : UserControl
 
         payload["prompt_elevation"] = PromptElevationCheck.IsChecked == true;
         payload["lite_mode"] = LiteModeCheck.IsChecked == true;
-        payload["language"] = SelectedTag(LanguageCombo);
+        payload["language"] = Loc.Current;
         return true;
     }
 

@@ -21,4 +21,13 @@
     <PackageReference Include="Avalonia.Diagnostics" Version="11.3.23" Condition="'$(Configuration)' == 'Debug'" />
   </ItemGroup>
 
+  <!-- Three generated catalogs (desktop/tools/gen_i18n.py). LogicalName pins
+       the exact resource id Loc.cs reads, so moving the files around in the
+       source tree cannot silently break the lookup. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\i18n\zh.json" LogicalName="XMatrix.Desktop.i18n.zh.json" />
+    <EmbeddedResource Include="Resources\i18n\en.json" LogicalName="XMatrix.Desktop.i18n.en.json" />
+    <EmbeddedResource Include="Resources\i18n\tw.json" LogicalName="XMatrix.Desktop.i18n.tw.json" />
+  </ItemGroup>
+
 </Project>

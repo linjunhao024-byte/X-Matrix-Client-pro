@@ -1,4 +1,5 @@
 using System.Text.Json;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -18,8 +19,8 @@ public sealed record CoreStatus(
     string? Mode)
 {
     public string EngineText => Running
-        ? $"运行中 · {KindLabel}" + (string.IsNullOrEmpty(NodeName) ? "" : $" · {NodeName}")
-        : "未运行";
+        ? $"{Loc.T("common.running")} · {KindLabel}" + (string.IsNullOrEmpty(NodeName) ? "" : $" · {NodeName}")
+        : Loc.T("common.stopped");
 
     public string KindLabel => Kind switch
     {
@@ -30,15 +31,15 @@ public sealed record CoreStatus(
     };
 
     public string ProxyText => Proxy.Active
-        ? string.IsNullOrEmpty(Proxy.Server) ? "开" : $"开 · {Proxy.Server}"
-        : "关";
+        ? string.IsNullOrEmpty(Proxy.Server) ? Loc.T("settings.proxyOn") : $"{Loc.T("settings.proxyOn")} · {Proxy.Server}"
+        : Loc.T("settings.proxyOff");
 
     /// <summary>rule/global/direct → the label tokens.css-based UI uses.</summary>
     public static string ModeLabel(string? mode) => mode switch
     {
-        "rule" => "规则",
-        "global" => "全局",
-        "direct" => "直连",
+        "rule" => Loc.T("settings.mode.rule"),
+        "global" => Loc.T("settings.mode.global"),
+        "direct" => Loc.T("settings.mode.direct"),
         null or "" => "—",
         _ => mode,
     };

@@ -15,8 +15,8 @@
         <!-- =========================================================== 外观 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="外观" Classes="card-title" />
-            <TextBlock Classes="muted" TextWrapping="Wrap"
+            <TextBlock x:Name="AppearanceTitle" Text="外观" Classes="card-title" />
+            <TextBlock x:Name="AppearanceHint" Classes="muted" TextWrapping="Wrap"
                        Text="强调色用在侧栏选中项、主按钮、输入框聚焦边框和标题栏标记上；深色模式下同一个色会换成更亮的版本。这里的选择存在 shell-ui.json，和 core 的 settings.json 无关，改完立刻生效、不用点保存。" />
             <WrapPanel x:Name="AccentChips">
               <Button Classes="accent-chip" Tag="indigo" Margin="0,0,8,8"
@@ -82,7 +82,7 @@
         <!-- ======================================================= 1 端口 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="端口与监听" Classes="card-title" />
+            <TextBlock x:Name="PortsTitle" Text="端口与监听" Classes="card-title" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="混合端口同时提供 HTTP 与 SOCKS；HTTP/SOCKS 填 0 表示和混合端口同一个数。API 端口是壳与本机调用的通道，不能和混合端口重复。" />
             <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,12,Auto">
@@ -115,7 +115,7 @@
         <!-- =================================================== 2 系统代理 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="系统代理" Classes="card-title" />
+            <TextBlock x:Name="SystemProxyTitle" Text="系统代理" Classes="card-title" />
             <CheckBox x:Name="SystemProxyCheck" AutomationProperties.AutomationId="system-proxy"
                       Content="接管 Windows 系统代理（启动时接管，停止或退出时还原）"
                       IsCheckedChanged="OnSystemProxyToggled" />
@@ -168,7 +168,7 @@
         <!-- ================================================== 4 内核与启动 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="内核与启动" Classes="card-title" />
+            <TextBlock x:Name="KernelTitle" Text="内核与启动" Classes="card-title" />
             <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,12,Auto">
               <StackPanel Grid.Column="0" Grid.Row="0">
                 <TextBlock Text="Xray 路径（xray_binary）" Classes="field-label" />
@@ -358,10 +358,11 @@
                        Text="精简模式会停掉窗口隐藏时的 5 秒轮询、日志实时追尾和流量页自动刷新，并收缩一次工作集（前后 MB 写进 shell.log）。代价是窗口隐藏时状态不会自己更新，要等重新打开页面才拉一次。关掉后托盘心跳恢复，日志追尾在下次打开日志页时自动继续。" />
             <StackPanel>
               <TextBlock Text="界面语言（language）" Classes="field-label" />
-              <ComboBox x:Name="LanguageCombo" Classes="input" Width="220" HorizontalAlignment="Left">
+              <ComboBox x:Name="LanguageCombo" Classes="input" Width="220" HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="language-combo">
                 <ComboBoxItem Content="简体中文" Tag="zh" />
-                <ComboBoxItem Content="繁體中文" Tag="zh-tw" />
                 <ComboBoxItem Content="English" Tag="en" />
+                <ComboBoxItem Content="繁體中文" Tag="tw" />
               </ComboBox>
             </StackPanel>
           </StackPanel>

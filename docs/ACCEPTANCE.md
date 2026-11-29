@@ -3058,3 +3058,61 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 **轻量模式的「关掉以后追尾恢复」没有当场证**：按设计是「记住意愿，下次进日志页自动接上」，所以当场看到的只是保存成功与 `shell.log` 的恢复行，不是「30 秒内行数又开始涨」。这条留 P4 收口时补。
 
 **工作集 205 MB → 2 MB 是 `EmptyWorkingSet` 的账面效果**，不等于真实占用减少；实际使用会按需换页回来。
+
+## §79 P3 切片 4：三语（简体 / English / 繁體）真的能切、能记住
+
+**为什么有这一节。** 到 §78 为止，Avalonia 壳只有简体中文，而 Tauri 版早有 873 条三语字典（`scripts/i18n-pairs.json`，每行 `[key, zh, en, tw]`）。重写版如果只留一种语言，"追平"就倒退了一大步。这一片只做**基础设施 + 外壳文案**：字典要能进程序、语言要能切、切完要能记住、壳上最显眼的那一圈字（侧栏、页头、底栏、常用按钮）必须跟着变；页面内部的正文不要求一次改完，但要如实报清单。
+
+### 验法
+
+1. `D:/CODE.config/dotnet/dotnet.exe publish desktop/XMatrix.Desktop -c Release -r win-x64 --self-contained true -o /d/tmp/p3dpub` → 219 个文件。
+2. `D:/tmp/shots/p3d-accept.sh d1 probe`：在 cloudpc-test 起 core + 壳，点侧栏「设置」（按 `AutomationId=nav-settings`），打印 `language-combo` 的类型/矩形，`ExpandCollapsePattern.Expand()` 后枚举 `ListItem` 得到三个选项与坐标。
+3. `./p3d-accept.sh d3 lang-en` → 用 `SelectionItemPattern.Select()` 选 `English`，读侧栏文本与 `shell-ui.json`。
+4. `./p3d-accept.sh d6 lang-tw` → 同上选 `繁體中文`。
+5. `./p3d-accept.sh d7 after` → **杀掉壳重开（不动 appdata）**，只读侧栏与 `shell-ui.json`，证明语言被记住。
+6. `./p3d-accept.sh d8 lang-zh` → 切回简体（这一轮同时重置种子）。
+7. 每一轮结束都读 `HKLM\…\Internet Settings\ProxyEnable`，应为 `0x0`。
+
+### 判据与实测
+
+| # | 判据 | 实测 | 结论 |
+|---|---|---|---|
+| 1 | Release 构建 0 警告 0 错误 | `dotnet build` 输出 `0 个警告 0 个错误`；`publish` 219 文件 | ✅ |
+| 2 | 三份字典进程序（不是躺在源码树里） | 三份 json 各 873 键（`zh` 50,551 B / `en` 51,367 B / `tw` 50,581 B），作为 `EmbeddedResource` 打进 `XMatrix.Desktop.dll`（在 dll 里按字节搜得到），运行时 `Loc` 用 `GetManifestResourceStream` 读 | ✅ |
+| 3 | 切 English：侧栏变英文 | `Home / Nodes / Routing / Proxy groups / Profiles / Rule sets / Subscriptions / Connections / Logs / Settings / About`，主题按钮 `Dark` | ✅ |
+| 4 | 切 English：`shell-ui.json` 写语言 | `{"dark":false,"language":"en"}` | ✅ |
+| 5 | 切 繁體：侧栏变繁体 | `首頁 / 節點 / 路由 / 策略組 / 設定檔 / 規則集 / 訂閱 / 連接 / 日誌 / 設定 / 關於` | ✅ |
+| 6 | 切 繁體：`shell-ui.json` 变 `tw` | `{"dark":false,"language":"tw"}` | ✅ |
+| 7 | 重启后仍是上次的语言 | 杀掉壳重启（不动 appdata），侧栏直接是繁体，`shell-ui.json` 仍 `{"dark":false,"language":"tw"}` | ✅ |
+| 8 | 切回简体正常 | `首页 / 节点 / 路由 / 策略组 / 配置 / 规则集 / 订阅 / 连接 / 日志 / 设置 / 关于` | ✅ |
+| 9 | 常用按钮跟着变 | 繁体下设置页三按钮是 `刷新 / 恢復預設 / 儲存` | ✅ |
+| 10 | `Loc.T` 查不到键时回到键名而不是空串/异常 | 代码路径：`T()` → 当前语言 → `zh` → `return key`（`Services/Loc.cs`）；本机 873 键全量审计 `missing=[]` | ✅（读码） |
+| 11 | 非法语言值不写盘 | `SetLanguage` 对非 `zh/en/tw` 直接 return，不动 `shell-ui.json` | ✅（读码） |
+| 12 | 全程不动系统代理 | 每轮 `ProxyEnable = 0x0` | ✅ |
+
+### 当场发现并修掉的缺陷
+
+**字典里 `nav.profiles` 与 `nav.settings` 的繁体都是「設定」。** 切到繁體后侧栏同时出现两个「設定」（配置档那一项与设置那一项），用户根本分不清点哪个。这不是 Avalonia 版的问题，`scripts/i18n-pairs.json` 里 `tw` 列本身就这么写的，Tauri 版也一样错。修法：`nav.profiles` 的 `tw` 改成「設定檔」（`0x8a2d 0x5b9a 0x6a94`），`python scripts/gen_i18n.py` 重生成 `src/i18n/{zh,en,tw}.ts`、`python desktop/tools/gen_i18n.py` 重生成三份 json；`npm run check` 全绿（136 个前端测试）。修后同一轮实测：`設定檔@77,436` 与 `設定@77,828` 分开了。
+
+### 设计理由
+
+- **字典只有一份**：Avalonia 版不另写一套文案，直接从 `scripts/i18n-pairs.json` 生成，这样两个版本的说法永远不会漂。生成器 `desktop/tools/gen_i18n.py` 可重复运行且字节稳定（`--check` 两次输出一致）。
+- **查不到就回退、再查不到就显示键名**：宁可让界面露出 `home.control.engine` 这种键名（一眼能看出是漏翻），也不许显示空白或崩掉——空白会被当成"功能坏了"，键名会被当成"这里没翻"。
+- **语言进 `shell-ui.json`，不进 core 的 `store.json`**：语言是壳的事，core 不该因为换个语言就重写配置、重启内核。
+- **先做外壳一圈，不做全站**：外壳是用户每时每刻都在看的地方，收益最高；页面正文一次改完会拖很久且容易漏，所以分片做，并在报告里给出「已本地化 / 仍写死」的实际清单。
+
+### 坑
+
+1. **Avalonia 的侧栏按钮没有名字可供 UIA 查**：`Text` 元素有中文名，但切到英文后我按「设置」去找就找不到了（名字变成 `Settings`）。根因是导航按钮没设 `AutomationProperties.AutomationId`。已给 11 个导航按钮补 `nav-home … nav-about`，驱动改成按 AutomationId 点——这也顺手解决了 I-04 的一半（读屏与自动化终于有稳定抓手）。
+2. **`ComboBox` 的选项要 `Expand()` 之后才在 UIA 树里出现**：收起状态下 `ListItem` 数量为 0；`ExpandCollapsePattern.Expand()` 后立刻能枚举到 `简体中文 / English / 繁體中文` 与它们的矩形，再用 `SelectionItemPattern.Select()` 一步选中（比算坐标点可靠）。
+3. **第一次注入鼠标只把窗口拉到前台**：不先点一下窗口，"点侧栏"会被当成激活窗口。驱动里加了 `Arm`（第一次在标题栏点一下并置 `$script:armed`），之后每次单击。
+4. **页面滚到中间时控件矩形是"窗口坐标里的大数"**：probe 那次 `language-combo` 报 `rect=385,4862`——那是内容坐标，不是屏幕坐标；先 `ScrollIntoView` 或按名称点，别拿它当点击目标。
+5. **`shell-ui.json` 在 `%APPDATA%\com.xmatrix.client\`，不在 core 的 store 目录之外**：我一开始在驱动里用 `$env:APPDATA` 拼路径读，输出是空——那是会话 0 与交互会话的环境差异造成的假象，直接从云电脑 `type` 一遍就看到 `{"dark":false,"language":"en"}`。**读文件要读到内容再下结论。**
+
+### 一句实话
+
+**这一片只把"壳上那一圈"翻完了，页面正文绝大多数还是中文**：订阅/配置/路由/规则集/策略组/连接/日志/首页/节点/关于整页仍写死中文，设置页除四张卡标题、外观说明、系统代理勾选与三个按钮外也都是中文；侧栏的分组标题（总览/配置/运行/系统）也还是中文——这些都在 `D:/tmp/shots/P3D-REPORT.md` 的清单里逐页列了条数。
+
+**没有单测工程**：`Loc.T("不存在的键")` 返回键名、非法语言不写盘这两条是读代码确认的，不是跑出来的。
+
+**中文之外的排版宽度没验**：英文/繁体的长词（`Subscriptions`、`Proxy groups`）在窄窗口下有没有挤压、截断，这一片没量。

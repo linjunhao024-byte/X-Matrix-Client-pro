@@ -390,7 +390,7 @@ export const tw: Record<string, string> = {
   "nav.ruleSets": "規則集",
   "nav.settings": "設定",
   "nav.subscriptions": "訂閱",
-  "nav.profiles": "設定",
+  "nav.profiles": "設定檔",
   // nodes
   "nodes.bulkDelete.body": "將刪除 {count} 個節點，引用它們的策略組會一併清理。",
   "nodes.bulkDelete.title": "刪除選中的節點？",

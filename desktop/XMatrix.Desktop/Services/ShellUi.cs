@@ -6,11 +6,12 @@ namespace XMatrix.Desktop.Services;
 
 /// <summary>
 /// The shell's own preferences, kept out of the core's settings.json:
-/// the theme variant and the accent colour. One small JSON file, written
-/// atomically, so a crash mid-write cannot leave a half file that makes the
-/// next start throw.
+/// the theme variant, the accent colour and the interface language. One small
+/// JSON file, written atomically, so a crash mid-write cannot leave a half file
+/// that makes the next start throw. `Language` is one of zh / en / tw; the
+/// shell validates it in <see cref="Loc"/>, this record only carries it.
 /// </summary>
-public sealed record ShellUi(bool Dark, string? Accent = null)
+public sealed record ShellUi(bool Dark, string? Accent = null, string? Language = null)
 {
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -53,7 +54,11 @@ public sealed record ShellUi(bool Dark, string? Accent = null)
                 && accentValue.ValueKind == JsonValueKind.String
                 ? accentValue.GetString()
                 : null;
-            return new ShellUi(dark, AccentTheme.Normalize(accent));
+            string? language = document.RootElement.TryGetProperty("language", out JsonElement languageValue)
+                && languageValue.ValueKind == JsonValueKind.String
+                ? languageValue.GetString()?.Trim()
+                : null;
+            return new ShellUi(dark, AccentTheme.Normalize(accent), string.IsNullOrEmpty(language) ? null : language);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -66,8 +71,11 @@ public sealed record ShellUi(bool Dark, string? Accent = null)
     /// Write the file: a temp file + move, same directory, so a concurrent read
     /// either sees the old file or the new one. A null accent omits the field
     /// entirely — that is what "reset to the default accent" looks like on disk.
+    /// The language is written whenever it is a non-empty string; a null one
+    /// leaves the field out (only possible for a caller that deliberately does
+    /// not want to touch it).
     /// </summary>
-    public static void Save(bool dark, string? accent = null, string? path = null)
+    public static void Save(bool dark, string? accent = null, string? path = null, string? language = null)
     {
         LastError = null;
         path ??= DefaultPath;
@@ -87,6 +95,10 @@ public sealed record ShellUi(bool Dark, string? Accent = null)
             if (accent is not null)
             {
                 payload["accent"] = accent;
+            }
+            if (!string.IsNullOrWhiteSpace(language))
+            {
+                payload["language"] = language.Trim();
             }
             string temp = path + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(payload), Utf8);

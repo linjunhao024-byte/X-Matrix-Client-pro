@@ -58,13 +58,13 @@
 
               <StackPanel Spacing="2">
                 <TextBlock Text="总览" Classes="section" Margin="10,0,0,6" />
-                <Button x:Name="NavHome" Classes="nav" Tag="home" Click="OnNavClick">
+                <Button x:Name="NavHome" AutomationProperties.AutomationId="nav-home" Classes="nav" Tag="home" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M2,7 L8,2 L14,7 M4,7 V14 H12 V7" />
                     <TextBlock Classes="navlabel" Text="首页" />
                   </StackPanel>
                 </Button>
-                <Button x:Name="NavNodes" Classes="nav" Tag="nodes" Click="OnNavClick">
+                <Button x:Name="NavNodes" AutomationProperties.AutomationId="nav-nodes" Classes="nav" Tag="nodes" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon"
                           Data="M3,3 H6 V6 H3 Z M10,3 H13 V6 H10 Z M3,10 H6 V13 H3 Z M10,10 H13 V13 H10 Z" />
@@ -75,32 +75,32 @@
 
               <StackPanel Spacing="2">
                 <TextBlock Text="配置" Classes="section" Margin="10,0,0,6" />
-                <Button x:Name="NavRouting" Classes="nav" Tag="routing" Click="OnNavClick">
+                <Button x:Name="NavRouting" AutomationProperties.AutomationId="nav-routing" Classes="nav" Tag="routing" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M2,8 H14 M10,4 L14,8 L10,12" />
                     <TextBlock Classes="navlabel" Text="路由" />
                   </StackPanel>
                 </Button>
-                <Button x:Name="NavGroups" Classes="nav" Tag="groups" Click="OnNavClick">
+                <Button x:Name="NavGroups" AutomationProperties.AutomationId="nav-groups" Classes="nav" Tag="groups" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon"
                           Data="M8,2 L14,5 L8,8 L2,5 Z M3,8 L8,10.5 L13,8 M3,11 L8,13.5 L13,11" />
                     <TextBlock Classes="navlabel" Text="策略组" />
                   </StackPanel>
                 </Button>
-                <Button x:Name="NavProfiles" Classes="nav" Tag="profiles" Click="OnNavClick">
+                <Button x:Name="NavProfiles" AutomationProperties.AutomationId="nav-profiles" Classes="nav" Tag="profiles" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M4,2 H10 L13,5 V14 H4 Z M10,2 V5 H13" />
                     <TextBlock Classes="navlabel" Text="配置" />
                   </StackPanel>
                 </Button>
-                <Button x:Name="NavRuleSets" Classes="nav" Tag="ruleSets" Click="OnNavClick">
+                <Button x:Name="NavRuleSets" AutomationProperties.AutomationId="nav-rulesets" Classes="nav" Tag="ruleSets" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M3,4 H13 M3,8 H13 M3,12 H10" />
                     <TextBlock Classes="navlabel" Text="规则集" />
                   </StackPanel>
                 </Button>
-                <Button x:Name="NavSubscriptions" Classes="nav" Tag="subscriptions" Click="OnNavClick">
+                <Button x:Name="NavSubscriptions" AutomationProperties.AutomationId="nav-subscriptions" Classes="nav" Tag="subscriptions" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon"
                           Data="M3,12 H13 M3,12 C3,7 8,6 13,6 M3,8 C3,5 6,3 10,3" />
@@ -111,13 +111,13 @@
 
               <StackPanel Spacing="2">
                 <TextBlock Text="运行" Classes="section" Margin="10,0,0,6" />
-                <Button x:Name="NavConnections" Classes="nav" Tag="connections" Click="OnNavClick">
+                <Button x:Name="NavConnections" AutomationProperties.AutomationId="nav-connections" Classes="nav" Tag="connections" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M3,13 L8,8 L13,3 M3,10 V13 H6 M10,3 H13 V6" />
                     <TextBlock Classes="navlabel" Text="连接" />
                   </StackPanel>
                 </Button>
-                <Button x:Name="NavLogs" Classes="nav" Tag="logs" Click="OnNavClick">
+                <Button x:Name="NavLogs" AutomationProperties.AutomationId="nav-logs" Classes="nav" Tag="logs" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M3,3 H13 M3,7 H13 M3,11 H9" />
                     <TextBlock Classes="navlabel" Text="日志" />
@@ -127,7 +127,7 @@
 
               <StackPanel Spacing="2">
                 <TextBlock Text="系统" Classes="section" Margin="10,0,0,6" />
-                <Button x:Name="NavSettings" Classes="nav" Tag="settings" Click="OnNavClick">
+                <Button x:Name="NavSettings" AutomationProperties.AutomationId="nav-settings" Classes="nav" Tag="settings" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M2,5 H14 M2,11 H14 M5,3 V7 M11,9 V13" />
                     <TextBlock Classes="navlabel" Text="设置" />
@@ -139,7 +139,7 @@
           </ScrollViewer>
 
           <StackPanel Grid.Row="1" Spacing="6" Margin="0,10,0,0">
-            <Button x:Name="NavAbout" Classes="nav" Tag="about" Click="OnNavClick">
+            <Button x:Name="NavAbout" AutomationProperties.AutomationId="nav-about" Classes="nav" Tag="about" Click="OnNavClick">
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <Path Classes="navicon"
                       Data="M8,2 L14,8 L8,14 L2,8 Z M8,7 V10" />

@@ -108,3 +108,8 @@
 - **同时要解决**：core 的 `autostart.rs` 与壳的 `AutostartService` 都往同一个 `X-Matrix` 值写自己（`src-tauri/src/services/settings.rs:150` vs `desktop/XMatrix.Desktop/Services/AutostartService.cs:29`），现在靠壳后写压过 core。P4 收口只留一处。
 - **状态**：**已修（2026-11-29，§77）**。壳现在 `Program.cs:48` 在建 UI 之前 `CoreProcess.EnsureRunningAsync`，复用/自己起/退出关停三种情形都有真机证据（`shells/cores` 计数 + `shell.log` + `core.out.log`）。剩下的「core 与壳双写 `X-Matrix` 自启值」仍在，P4 收口只留一处。
 
+## I-11 字典里两个不同的导航项在繁体下同名（已修 2026-11-29，§79）
+
+- 现象：切到繁體中文后侧栏出现两个「設定」（配置档 / 设置），点哪个全靠猜。简体（配置 / 设置）与英文（Profiles / Settings）都正常。
+- 原因：`scripts/i18n-pairs.json` 里 `nav.profiles` 与 `nav.settings` 的 `tw` 列都写成「設定」；Tauri 版同样受影响（同一份字典）。
+- 处置：`nav.profiles.tw` 改「設定檔」；`python scripts/gen_i18n.py` + `python desktop/tools/gen_i18n.py` 重生成；`npm run check` 全绿；真机复查 `設定檔@77,436` / `設定@77,828` 分开。

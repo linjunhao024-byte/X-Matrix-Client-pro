@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -54,6 +55,11 @@ public partial class MainWindow : Window
     // The page currently in PageHost, so lite_mode can tell whether a live page
     // is on screen when the mode ends.
     private string _page = "home";
+
+    // Last status-bar state, kept so a language switch can repaint the bottom
+    // bar without another core round trip.
+    private CoreEndpoint? _endpoint;
+    private string? _coreDownMessage;
 
     // lite_mode: a core setting that switches off shell-side timers. _followDeferred
     // / _autoDeferred say "start this again the next time that page is opened";
@@ -102,6 +108,12 @@ public partial class MainWindow : Window
         _accent = shellUi.Accent;
         ApplyAccent(_accent, persist: false);
         _settingsView.LoadAccent(_accent);
+
+        // Nav labels and the page header are painted from the catalogs (see
+        // Loc). A language switch re-runs exactly those two, not a full page
+        // render: the pages keep their scroll/selection state.
+        LocalizeShell();
+        Loc.Changed += OnLanguageChanged;
         ShowPage("home");
 
         Opened += async (_, _) =>
@@ -843,10 +855,10 @@ public partial class MainWindow : Window
         {
             app.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
         }
-        ThemeLabel.Text = dark ? "浅色模式" : "深色模式";
+        ThemeLabel.Text = dark ? Loc.T("sidebar.light") : Loc.T("sidebar.dark");
         if (persist)
         {
-            ShellUi.Save(dark, _accent);
+            ShellUi.Save(dark, _accent, language: Loc.Current);
             if (ShellUi.LastError is { } error)
             {
                 // A theme that silently resets on the next launch would look
@@ -873,7 +885,7 @@ public partial class MainWindow : Window
         }
         if (persist)
         {
-            ShellUi.Save(_dark, normalized);
+            ShellUi.Save(_dark, normalized, language: Loc.Current);
             if (ShellUi.LastError is { } error)
             {
                 Log($"写强调色失败：{error}");
@@ -945,6 +957,52 @@ public partial class MainWindow : Window
 
     // ---- navigation -------------------------------------------------------
 
+    /// <summary>
+    /// Paint the parts of the shell chrome that live outside the pages: the 11
+    /// sidebar labels and the theme toggle. Called once at startup and again
+    /// after a language switch (through <see cref="OnLanguageChanged"/>).
+    /// </summary>
+    private void LocalizeShell()
+    {
+        foreach (Button button in _navButtons)
+        {
+            if (button.Tag is not string page)
+            {
+                continue;
+            }
+            foreach (TextBlock label in button.GetLogicalDescendants().OfType<TextBlock>())
+            {
+                if (label.Classes.Contains("navlabel"))
+                {
+                    label.Text = Loc.T($"nav.{page}");
+                }
+            }
+        }
+        ThemeLabel.Text = _dark ? Loc.T("sidebar.light") : Loc.T("sidebar.dark");
+    }
+
+    /// <summary>Repaint the language-dependent chrome after Loc.SetLanguage.</summary>
+    private void OnLanguageChanged()
+    {
+        LocalizeShell();
+        ApplyPageHeader(_page);
+        ApplyStatusText();
+    }
+
+    /// <summary>
+    /// The page title/subtitle. The subtitle comes from the catalog, which is a
+    /// little more specific than the old inline strings (e.g. the Settings
+    /// subtitle is the catalog's "端口、模式与系统集成").
+    /// </summary>
+    private void ApplyPageHeader(string page)
+    {
+        string baseKey = $"page.{page}";
+        string title = Loc.T($"{baseKey}.title");
+        string subtitle = Loc.T($"{baseKey}.subtitle");
+        PageTitle.Text = title == $"{baseKey}.title" ? page : title;
+        PageSubtitle.Text = subtitle == $"{baseKey}.subtitle" ? string.Empty : subtitle;
+    }
+
     private void OnNavClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string page })
@@ -960,23 +1018,7 @@ public partial class MainWindow : Window
             PageHost.Content = view;
         }
 
-        (string title, string subtitle) = page switch
-        {
-            "home" => ("首页", "运行状态总览"),
-            "nodes" => ("节点", "节点、策略组与延迟"),
-            "subscriptions" => ("订阅", "机场链接与自动更新"),
-            "profiles" => ("配置", "一套节点与规则叫一个配置"),
-            "routing" => ("路由", "分流规则的顺序与出口"),
-            "ruleSets" => ("规则集", "域名与 IP 列表、Geo 数据"),
-            "groups" => ("策略组", "把几个节点打包成一个出口"),
-            "connections" => ("连接", "实时连接与流量"),
-            "logs" => ("日志", "内核自己写下的每一行"),
-            "settings" => ("设置", "端口、代理、内核与启动"),
-            "about" => ("关于", "版本、路径与能力"),
-            _ => (page, string.Empty),
-        };
-        PageTitle.Text = title;
-        PageSubtitle.Text = subtitle;
+        ApplyPageHeader(page);
 
         foreach (var button in _navButtons)
         {
@@ -1157,18 +1199,51 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Paint the bottom status bar from the last known state. Kept separate from
+    /// RenderConnected so a language switch refreshes the three labels without
+    /// re-rendering every page.
+    /// </summary>
+    private void ApplyStatusText()
+    {
+        if (_status is { } status)
+        {
+            // No 已连接/未连接 key in the catalog; the running/not-running pair is
+            // the closest honest wording and is noted in the P3D report.
+            StatusPillText.Text = "core " + Loc.T("common.running");
+            string text = $"{Loc.T("home.control.engine")}：{status.EngineText} · {Loc.T("about.caps.proxy")}：{status.ProxyText}";
+            if (status.Running && status.MixedPort > 0)
+            {
+                // Bare "混合端口" has no catalog key (settings.mixed is "本地混合端口");
+                // kept literal and declared in the report.
+                text += $" · 混合端口 {status.MixedPort}";
+            }
+            StatusText.Text = text;
+            if (_endpoint is { } endpoint)
+            {
+                EndpointText.Text = $"127.0.0.1:{endpoint.Port} · pid {endpoint.Pid}";
+            }
+            return;
+        }
+
+        StatusPillText.Text = Loc.T("common.stopped");
+        StatusText.Text = _coreDownMessage ?? Loc.T("common.stopped");
+        EndpointText.Text = CoreEndpoint.TryRead() is { } down
+            ? $"127.0.0.1:{down.Port} · pid {down.Pid}"
+            : "core.endpoint 未找到";
+    }
+
     private void RenderConnected(CoreEndpoint endpoint, CoreStatus status)
     {
+        _endpoint = endpoint;
+        _coreDownMessage = null;
         StatusPill.Classes.Set("accent", true);
         StatusPill.Classes.Set("danger", false);
-        StatusPillText.Text = "core 已连接";
 
         StatusDot.Classes.Set("ok", status.Running);
         StatusDot.Classes.Set("error", false);
-        StatusText.Text = $"内核：{status.EngineText} · 系统代理：{status.ProxyText}"
-                          + (status.Running && status.MixedPort > 0 ? $" · 混合端口 {status.MixedPort}" : "");
+        ApplyStatusText();
         _tray?.UpdateStatus(status.Running);
-        EndpointText.Text = $"127.0.0.1:{endpoint.Port} · pid {endpoint.Pid}";
 
         string? mode = status.Running && !string.IsNullOrEmpty(status.Mode) ? status.Mode : _mode;
         _homeView.Render(status, _nodes, mode, $"{CoreEndpoint.DefaultPath}（port {endpoint.Port}）");
@@ -1206,6 +1281,8 @@ public partial class MainWindow : Window
         // may be offered.
         _tray?.UpdateStatus(null);
         _status = null;
+        _endpoint = null;
+        _coreDownMessage = message;
         _mode = null;
         _settingsDocument = null;
         _autostart = null;
@@ -1226,14 +1303,10 @@ public partial class MainWindow : Window
 
         StatusPill.Classes.Set("accent", false);
         StatusPill.Classes.Set("danger", true);
-        StatusPillText.Text = "未连接";
 
         StatusDot.Classes.Set("ok", false);
         StatusDot.Classes.Set("error", true);
-        StatusText.Text = message;
-        EndpointText.Text = CoreEndpoint.TryRead() is { } endpoint
-            ? $"127.0.0.1:{endpoint.Port} · pid {endpoint.Pid}"
-            : "core.endpoint 未找到";
+        ApplyStatusText();
 
         _homeView.Render(null, _nodes, null, null);
         _nodesView.Render(null, _nodes);

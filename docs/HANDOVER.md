@@ -701,3 +701,10 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 
 坑：**Alpha 型颜色必须 `#AARRGGBB`**，`1F` + `5B5BD6` 拼出的串会让 `Color.Parse` 抛 `FormatException`，壳在出窗口前就崩（事件日志 `.NET Runtime` 可见）→ 已补 `#` 并全改 `TryParse`/`ParseOr`。
 
+### §0.35 P3 切片 4：三语基础设施（2026-11-29）
+
+- 字典单一来源 `scripts/i18n-pairs.json`（873 条 `[key,zh,en,tw]`）→ `desktop/tools/gen_i18n.py` 生成 `desktop/XMatrix.Desktop/Resources/i18n/{zh,en,tw}.json`（各 873 键，EmbeddedResource）。
+- 运行时 `Services/Loc.cs`：`Current` / `T(key)`（当前→zh→键名）/ `Changed` / `SetLanguage`（非法值不写盘）；语言存 `shell-ui.json` 的 `language`，**不进 core 的 store**。
+- 已本地化：侧栏 11 项 + 分组标题以外的页头/页脚、底部状态词、设置页四卡标题/外观说明/系统代理/三按钮、`language-combo`。**页面正文未本地化**，清单见 `D:/tmp/shots/P3D-REPORT.md`。
+- 修掉字典缺陷：`nav.profiles.tw` 与 `nav.settings.tw` 同为「設定」→ `nav.profiles.tw = 設定檔`；已重生成 `src/i18n/tw.ts` 与三份 json，`npm run check` 136 绿。
+- 验收：`docs/ACCEPTANCE.md` §79；真机语言切换、`shell-ui.json` 三态、重启保持、切回简体、`ProxyEnable` 不变全部通过。
