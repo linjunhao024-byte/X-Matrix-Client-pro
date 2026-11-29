@@ -1,3 +1,12 @@
+### §0.40 P4 切片 5：真实延迟、带宽与内核信息
+
+- 通道：`/engine/proxy_latency`、`/engine/proxy_speed`（慢通道）、`/engine/node_delay`（慢通道）、`/engine/engine_kinds`、`/engine/engine_binaries`、`/engine/engine_version`、`/engine/engine_config_preview`（入参是 `nodeId`，不是 `node_id`）。
+- 节点卡三个延迟按钮：`连通延迟`（TCP，不经内核）/ `真实延迟`（`/engine/node_delay`，要求当前节点或在启用策略组里，Xray 会被 core 拒绝）/ `离线真实延迟`（`/node/node_delay_offline`，core 起临时内核，慢）；id 按节点生成 `node-tcp-<id>`/`node-real-<id>`/`node-offline-<id>`。
+- 首页「真实连通性」卡：`home-latency`/`home-speed`，结果 `延迟 665 ms` / `带宽 x Mbps`（字节/秒 ÷ 125000），失败照抄 core 原话且不给 0。
+- 设置页内核区：两种内核的真实路径 / 文件在不在 / 版本（`EngineBinary` 没有执行位字段，界面明说所以不写「可执行」）+ `engine-preview` 只读弹窗（`preview-text`），实测 `configs/xray.json` 时间戳未被预览改动。
+- 验收：`docs/ACCEPTANCE.md` §84；脚本 `D:/tmp/shots/p4s5-accept.sh <label> s5`、驱动 `D:/tmp/shots/gen_p4s5.py`。
+- 驱动坑：`/status` 是 GET（其余通道 POST）；`Shot` 落盘不带扩展名；壳不感知「从通道起的内核」，验收要从卡片点「启动」。
+
 ### §0.39 P4 切片 4：节点导出与二维码
 
 - 新增 `desktop/XMatrix.Desktop/Services/QrCode.cs`（1041 行，字节模式 UTF-8 + ECC M + 版本 1–40 + 四条掩码罚分）与 `Views/QrMatrixView.cs`（71 行，纯 `Control` 画模块，四周 4 模块 quiet zone）。

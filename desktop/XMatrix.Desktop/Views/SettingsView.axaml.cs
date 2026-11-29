@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
@@ -120,6 +120,151 @@ public partial class SettingsView : UserControl
         SaveButton.IsEnabled = true;
     }
 
+    // ---- engine discovery (P4-S5) -----------------------------------------
+    //
+    // The paths above are what will be *saved*. This block is what the core
+    // actually sees right now: /engine/engine_binaries resolves xray_binary /
+    // singbox_binary to a real file and stats it, and /engine/engine_version
+    // asks that file its own version. Both answers are the core's; nothing here
+    // invents a "可执行" verdict, because EngineBinary has no such field.
+
+    private readonly List<EngineInfoRow> _engineRows = [];
+
+    private readonly Dictionary<string, EngineInfoRow> _engineRowsByKind =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>「重新读版本」: re-read binaries and versions (the window owns core).</summary>
+    public event EventHandler? EngineRefreshRequested;
+
+    /// <summary>「预览」: the window picks the kind and node and asks the core.</summary>
+    public event EventHandler? EnginePreviewRequested;
+
+    /// <summary>
+    /// Fill the block from <c>/engine/engine_kinds</c> and
+    /// <c>/engine/engine_binaries</c>. Rows are rebuilt only when the shape or a
+    /// path changed, so a version that already arrived survives an ordinary
+    /// refresh (the window refreshes often; re-spawning both kernels just to
+    /// repaint the same two paths would be wasteful).
+    /// </summary>
+    public void SetEngineInfo(IReadOnlyList<string> kinds, IReadOnlyList<EngineBinaryInfo> binaries)
+    {
+        bool sameShape = _engineRows.Count == kinds.Count;
+        for (int index = 0; sameShape && index < kinds.Count; index++)
+        {
+            EngineBinaryInfo? binary = FindBinary(binaries, kinds[index]);
+            sameShape = string.Equals(_engineRows[index].Kind, kinds[index], StringComparison.OrdinalIgnoreCase)
+                        && binary is not null
+                        && _engineRows[index].Path == binary.Path
+                        && _engineRows[index].Present == binary.Present;
+        }
+        if (sameShape)
+        {
+            return;
+        }
+
+        _engineRows.Clear();
+        _engineRowsByKind.Clear();
+        foreach (string kind in kinds)
+        {
+            EngineBinaryInfo? binary = FindBinary(binaries, kind);
+            // A kind with no row from the core still gets a line, so "core 没给
+            // 这一种" is visible instead of a missing section.
+            EngineInfoRow row = binary is null
+                ? new EngineInfoRow(kind, kind, "core 没有给出这一种的路径", false)
+                : new EngineInfoRow(kind, binary.Name, binary.Path, binary.Present);
+            _engineRows.Add(row);
+            _engineRowsByKind[kind] = row;
+        }
+
+        EngineRows.ItemsSource = _engineRows;
+        EngineRefreshButton.IsEnabled = kinds.Count > 0;
+        EngineHint.Text = kinds.Count == 0
+            ? "core 没有列出任何内核类型。"
+            : "core 只报文件在不在（EngineBinary 没有执行位字段），所以这里不写「可执行」；版本来自内核自己的 version 输出，失败时照抄 core 原话。";
+        if (_previewKind is { } kind2 && !_engineRowsByKind.ContainsKey(kind2))
+        {
+            SetPreviewAvailability(_previewNodeId, null);
+        }
+    }
+
+    /// <summary>
+    /// The version answer for one kind: either the kernel's own report or the
+    /// core's refusal sentence, both verbatim. The row notifies, so the label
+    /// changes without rebuilding the list.
+    /// </summary>
+    public void SetEngineVersion(string kind, string text)
+    {
+        if (_engineRowsByKind.TryGetValue(kind, out EngineInfoRow? row))
+        {
+            row.Version = text;
+        }
+    }
+
+    private static EngineBinaryInfo? FindBinary(IReadOnlyList<EngineBinaryInfo> binaries, string kind)
+    {
+        foreach (EngineBinaryInfo binary in binaries)
+        {
+            if (string.Equals(binary.Kind, kind, StringComparison.OrdinalIgnoreCase))
+            {
+                return binary;
+            }
+        }
+        return null;
+    }
+
+    private string? _previewNodeId;
+    private string? _previewKind;
+
+    /// <summary>
+    /// Whether 「预览」 can do anything. It needs a node id and a known engine
+    /// kind; when either is missing the button is disabled **and** the line next
+    /// to it says which one is missing, so a grey button is never a mystery.
+    /// </summary>
+    public void SetPreviewAvailability(string? nodeId, string? kind)
+    {
+        _previewNodeId = nodeId;
+        _previewKind = kind;
+        bool ready = !string.IsNullOrEmpty(nodeId)
+                     && !string.IsNullOrEmpty(kind)
+                     && _engineRowsByKind.ContainsKey(kind!);
+        EnginePreviewButton.IsEnabled = ready;
+        EnginePreviewHint.Text = ready
+            ? $"将预览 {kind} 给这个节点渲染的配置。"
+            : string.IsNullOrEmpty(nodeId)
+                ? "预览需要先有一个节点：在节点页选一个节点（内核没跑时用上次选的那个）。"
+                : string.IsNullOrEmpty(kind)
+                    ? "还不知道该用哪种内核，预览先禁用。"
+                    : "core 没有列出这种内核，预览先禁用。";
+    }
+
+    /// <summary>Open the read-only preview with the document the core rendered.</summary>
+    public void ShowPreview(string kind, string nodeLabel, string text)
+    {
+        PreviewHint.Text = $"内核 {kind} · 节点 {nodeLabel} · core 在内存里渲染，configs 目录不会被写入。";
+        PreviewText.Text = text;
+        PreviewLayer.IsVisible = true;
+        PreviewCloseButton.Focus();
+    }
+
+    /// <summary>The core refused the preview: its sentence, verbatim, and no fake body.</summary>
+    public void ShowPreviewFailure(string message)
+    {
+        PreviewHint.Text = message;
+        PreviewText.Text = string.Empty;
+        PreviewLayer.IsVisible = true;
+        PreviewCloseButton.Focus();
+    }
+
+    public void ClosePreview() => PreviewLayer.IsVisible = false;
+
+    private void OnPreviewClose(object? sender, RoutedEventArgs e) => ClosePreview();
+
+    private void OnEngineRefresh(object? sender, RoutedEventArgs e) =>
+        EngineRefreshRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnEnginePreview(object? sender, RoutedEventArgs e) =>
+        EnginePreviewRequested?.Invoke(this, EventArgs.Empty);
+
     /// <summary>
     /// Fill the form without replacing the base document. 恢复默认 uses this:
     /// the default values must not become the base of the next save, or saving
@@ -185,6 +330,16 @@ public partial class SettingsView : UserControl
         _base = null;
         SaveButton.IsEnabled = false;
         SaveStatus.Text = "core 未连接，读不到设置。";
+        // The engine block is answered by the core too, so it forgets its rows
+        // instead of leaving a stale path and version on screen.
+        _engineRows.Clear();
+        _engineRowsByKind.Clear();
+        EngineRows.ItemsSource = null;
+        EngineRefreshButton.IsEnabled = false;
+        EnginePreviewButton.IsEnabled = false;
+        EngineHint.Text = "core 没连上，没有可读的内核路径与版本。";
+        EnginePreviewHint.Text = "预览要 core 现场渲染，core 没连上时禁用。";
+        ClosePreview();
     }
 
     // ---- proxy mode (saved value, and what the running kernel has) ---------

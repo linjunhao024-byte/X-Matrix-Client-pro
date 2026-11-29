@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -190,6 +191,8 @@ public partial class MainWindow : Window
         _homeView = new HomeView();
         _homeView.StartRequested += async (_, _) => await StartSelectedAsync();
         _homeView.StopRequested += async (_, _) => await StopEngineAsync();
+        _homeView.LatencyProbeRequested += async (_, _) => await ProbeProxyLatencyAsync();
+        _homeView.SpeedProbeRequested += async (_, _) => await ProbeProxySpeedAsync();
 
         _nodesView = new NodesView();
         _nodesView.RefreshRequested += async (_, _) => await RefreshAsync();
@@ -197,6 +200,7 @@ public partial class MainWindow : Window
         _nodesView.StartRequested += async (_, node) => await StartNodeAsync(node);
         _nodesView.LatencyRequested += async (_, node) => await ProbeNodeAsync(node);
         _nodesView.RealDelayRequested += async (_, node) => await ProbeNodeRealAsync(node);
+        _nodesView.OfflineDelayRequested += async (_, node) => await ProbeNodeOfflineAsync(node);
         _nodesView.ClearProbesRequested += async (_, _) => await ClearNodeProbesAsync();
         _nodesView.MoveRequested += async (_, request) => await MoveNodeAsync(request);
         _nodesView.EditRequested += async (_, nodeId) => await OpenNodeEditorAsync(nodeId);
@@ -272,6 +276,10 @@ public partial class MainWindow : Window
         // The accent is the shell's own preference (shell-ui.json), so this path
         // never goes through the core and never waits for a save round trip.
         _settingsView.AccentChanged += (_, accent) => ApplyAccent(accent, persist: true);
+        // P4-S5: engine discovery and the config preview are core round trips, so
+        // they stay in the window like every other channel.
+        _settingsView.EngineRefreshRequested += async (_, _) => await RefreshEngineInfoAsync(force: true);
+        _settingsView.EnginePreviewRequested += (_, _) => _ = PreviewEngineConfigAsync();
 
         _aboutView = new AboutView();
         _aboutView.RefreshRequested += async (_, _) => await RefreshAsync();
@@ -1329,6 +1337,12 @@ public partial class MainWindow : Window
             _aboutView.RenderAppInfo(info);
         }
         _aboutView.RenderElevated(_elevated);
+
+        // P4-S5: the engine block and the preview button follow the core, so they
+        // are refreshed with the rest of the page (kind + binary stats are cheap;
+        // versions are cached in RefreshEngineInfoAsync).
+        ApplyPreviewAvailability();
+        _ = RefreshEngineInfoAsync();
     }
 
     private void ShowCoreDown(string message)
@@ -3570,11 +3584,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The "真实延迟" button: the core starts a throwaway kernel and sends one
-    /// request through the node (POST /node/node_delay_offline), which is a
-    /// different measurement from the TCP handshake above it — and can take tens
-    /// of seconds. While the real kernel runs the core refuses, and that sentence
-    /// is shown as is.
+    /// 「真实延迟」: the *running* kernel measures this node
+    /// (<c>POST /engine/node_delay</c>). A third measurement, not a rerun of the
+    /// two neighbours: it needs the kernel up, the node must be the current one
+    /// or a member of an enabled group, and only sing-box can do it. Each of
+    /// those refusals is the core's own sentence, shown as is with no number —
+    /// this button never turns "测不到" into 0 ms.
     /// </summary>
     private async Task ProbeNodeRealAsync(NodeItem node)
     {
@@ -3591,15 +3606,15 @@ public partial class MainWindow : Window
 
         node.IsProbing = true;
         node.LatencyKind = "real";
-        StatusText.Text = $"正在测「{node.Name}」的真实延迟（要起临时内核，可能十几秒）…";
+        StatusText.Text = $"正在测「{node.Name}」的真实延迟（走正在运行的内核）…";
         try
         {
-            var milliseconds = await client.NodeDelayOfflineAsync(node.Id);
+            var milliseconds = await client.NodeDelayAsync(node.Id);
             node.LatencyMs = milliseconds;
             node.LatencyError = milliseconds is null ? "core 没有返回毫秒数" : null;
             StatusText.Text = milliseconds is null
                 ? $"「{node.Name}」没有测出真实延迟。"
-                : $"「{node.Name}」真实延迟 {milliseconds} ms。";
+                : $"「{node.Name}」真实延迟 {milliseconds} ms（内核实测）。";
         }
         catch (Exception error)
         {
@@ -3611,6 +3626,302 @@ public partial class MainWindow : Window
         finally
         {
             node.IsProbing = false;
+        }
+    }
+
+    /// <summary>
+    /// 「离线真实延迟」: the core starts a throwaway kernel and sends one request
+    /// through this node (<c>POST /node/node_delay_offline</c>), so it works with
+    /// the real kernel off — and can take tens of seconds, which is why the
+    /// badge says 离线 and not 真实.
+    /// </summary>
+    private async Task ProbeNodeOfflineAsync(NodeItem node)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            StatusText.Text = "core 未连接，无法测离线真实延迟。";
+            return;
+        }
+        if (node.IsProbing)
+        {
+            return;
+        }
+
+        node.IsProbing = true;
+        node.LatencyKind = "offline";
+        StatusText.Text = $"正在测「{node.Name}」的离线真实延迟（要起临时内核，可能十几秒）…";
+        try
+        {
+            var milliseconds = await client.NodeDelayOfflineAsync(node.Id);
+            node.LatencyMs = milliseconds;
+            node.LatencyError = milliseconds is null ? "core 没有返回毫秒数" : null;
+            StatusText.Text = milliseconds is null
+                ? $"「{node.Name}」没有测出离线真实延迟。"
+                : $"「{node.Name}」离线真实延迟 {milliseconds} ms。";
+        }
+        catch (Exception error)
+        {
+            Log($"离线真实延迟失败 {node.Name}：{error.GetType().Name}: {error.Message}");
+            node.LatencyMs = null;
+            node.LatencyError = error.Message;
+            StatusText.Text = $"离线真实延迟失败：{error.Message}";
+        }
+        finally
+        {
+            node.IsProbing = false;
+        }
+    }
+
+    // ---- home: real connectivity (P4-S5) ----------------------------------
+
+    /// <summary>
+    /// 「测延迟」on the home page: one request through the running kernel's HTTP
+    /// inbound (<c>POST /engine/proxy_latency</c>). With the kernel off the core
+    /// refuses before dialling; that sentence goes on the result line verbatim,
+    /// so there is never a 0 ms or a leftover number.
+    /// </summary>
+    private async Task ProbeProxyLatencyAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _homeView.ShowProbeResult("core 没连上，没有可测的通道。");
+            return;
+        }
+
+        _homeView.SetProbeBusy(true);
+        _homeView.ShowProbeResult("正在测延迟…");
+        StatusText.Text = "正在测延迟…";
+        try
+        {
+            int? milliseconds = await client.ProxyLatencyAsync();
+            if (milliseconds is int value)
+            {
+                _homeView.ShowProbeResult($"延迟 {value} ms");
+                StatusText.Text = $"真实延迟 {value} ms（经内核 HTTP 入站）。";
+            }
+            else
+            {
+                _homeView.ShowProbeResult("core 返回的延迟不是数字，测不到。");
+                StatusText.Text = "这次没有测出真实延迟。";
+            }
+        }
+        catch (CoreException error)
+        {
+            // 内核没在运行… / 探测超时… — the core's own words.
+            _homeView.ShowProbeResult(error.Message);
+            StatusText.Text = error.Message;
+        }
+        catch (Exception error)
+        {
+            Log($"测延迟失败：{error.GetType().Name}: {error.Message}");
+            _homeView.ShowProbeResult($"测延迟失败：{error.Message}");
+            StatusText.Text = $"测延迟失败：{error.Message}";
+        }
+        finally
+        {
+            _homeView.SetProbeBusy(false);
+        }
+
+        // The probe changes what the status page can say (a dead proxy answers
+        // its own way), so read /status again as the task sheet asks.
+        await RefreshAsync();
+    }
+
+    /// <summary>
+    /// 「测带宽」on the home page: the same inbound but a download
+    /// (<c>POST /engine/proxy_speed</c>), which the core budgets in tens of
+    /// seconds. Bytes/second is what comes back; the line shows Mbps because
+    /// that is the unit the answer is read in (÷ 125000).
+    /// </summary>
+    private async Task ProbeProxySpeedAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _homeView.ShowProbeResult("core 没连上，没有可测的通道。");
+            return;
+        }
+
+        _homeView.SetProbeBusy(true);
+        _homeView.ShowProbeResult("正在测速…");
+        StatusText.Text = "正在测速…";
+        try
+        {
+            double? bytesPerSecond = await client.ProxySpeedAsync();
+            if (bytesPerSecond is double value)
+            {
+                double mbps = value / 125_000d;
+                _homeView.ShowProbeResult($"带宽 {mbps.ToString("0.0", CultureInfo.InvariantCulture)} Mbps");
+                StatusText.Text = $"带宽 {mbps.ToString("0.0", CultureInfo.InvariantCulture)} Mbps（经内核下载测速）。";
+            }
+            else
+            {
+                _homeView.ShowProbeResult("core 返回的速度不是正数，测不到。");
+                StatusText.Text = "这次没有测出带宽。";
+            }
+        }
+        catch (CoreException error)
+        {
+            _homeView.ShowProbeResult(error.Message);
+            StatusText.Text = error.Message;
+        }
+        catch (Exception error)
+        {
+            Log($"测速失败：{error.GetType().Name}: {error.Message}");
+            _homeView.ShowProbeResult($"测速失败：{error.Message}");
+            StatusText.Text = $"测速失败：{error.Message}";
+        }
+        finally
+        {
+            _homeView.SetProbeBusy(false);
+        }
+
+        await RefreshAsync();
+    }
+
+    // ---- settings: engine discovery and preview (P4-S5) ------------------
+
+    private readonly Dictionary<string, string> _engineVersions = new(StringComparer.OrdinalIgnoreCase);
+
+    private bool _engineInfoBusy;
+
+    /// <summary>
+    /// What the core sees for each kernel: /engine/engine_kinds,
+    /// /engine/engine_binaries, then one /engine/engine_version per binary.
+    /// Versions are cached per kind+path because reading one spawns that kernel
+    /// with its `version` argument; 「重新读版本」 clears the cache on purpose.
+    /// A refusal (file missing, exited non-zero) is the core's sentence, verbatim.
+    /// </summary>
+    private async Task RefreshEngineInfoAsync(bool force = false)
+    {
+        var client = _client;
+        if (client is null || _engineInfoBusy)
+        {
+            return;
+        }
+
+        _engineInfoBusy = true;
+        try
+        {
+            IReadOnlyList<string> kinds = await client.GetEngineKindsAsync();
+            IReadOnlyList<EngineBinaryInfo> binaries = await client.GetEngineBinariesAsync();
+            _settingsView.SetEngineInfo(kinds, binaries);
+            if (force)
+            {
+                _engineVersions.Clear();
+            }
+            foreach (EngineBinaryInfo binary in binaries)
+            {
+                string key = $"{binary.Kind}|{binary.Path}";
+                if (_engineVersions.TryGetValue(key, out string? cached))
+                {
+                    _settingsView.SetEngineVersion(binary.Kind, cached);
+                    continue;
+                }
+                try
+                {
+                    string version = await client.GetEngineVersionAsync(binary.Kind);
+                    _engineVersions[key] = version;
+                    _settingsView.SetEngineVersion(binary.Kind, version);
+                }
+                catch (CoreException error)
+                {
+                    // 找不到 xray 内核文件：… / xxx 跑不起来：… — keep it whole.
+                    _engineVersions[key] = error.Message;
+                    _settingsView.SetEngineVersion(binary.Kind, error.Message);
+                }
+            }
+            ApplyPreviewAvailability();
+        }
+        catch (CoreException error)
+        {
+            Log($"读内核信息失败：{error.Message}");
+            _settingsView.SetEngineInfo([], []);
+        }
+        catch (Exception error)
+        {
+            Log($"读内核信息失败：{error.GetType().Name}: {error.Message}");
+            _settingsView.SetEngineInfo([], []);
+        }
+        finally
+        {
+            _engineInfoBusy = false;
+        }
+    }
+
+    /// <summary>The node a preview would render: the running one, else the selection.</summary>
+    private NodeItem? PreviewNode()
+    {
+        if (_status is { NodeId: { Length: > 0 } runningId })
+        {
+            NodeItem? running = _nodes.FirstOrDefault(node => node.Id == runningId);
+            if (running is not null)
+            {
+                return running;
+            }
+        }
+        return _nodesView.SelectedNode ?? _nodes.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Enable the settings preview button only when it can do something: the
+    /// running kernel's kind (or the nodes page's choice) and one node id.
+    /// </summary>
+    private void ApplyPreviewAvailability()
+    {
+        string? kind = _status?.Running == true && !string.IsNullOrEmpty(_status.Kind)
+            ? _status.Kind
+            : _nodesView.EngineKind;
+        _settingsView.SetPreviewAvailability(PreviewNode()?.Id, kind);
+    }
+
+    /// <summary>
+    /// 「预览将要交给内核的配置」: the core renders the document in memory
+    /// (<c>POST /engine/engine_config_preview</c>) and writes nothing, so this
+    /// never touches configs\.
+    /// </summary>
+    private async Task PreviewEngineConfigAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _settingsView.ShowPreviewFailure("core 没连上，预览要 core 现场渲染。");
+            return;
+        }
+
+        NodeItem? node = PreviewNode();
+        string? kind = _status?.Running == true && !string.IsNullOrEmpty(_status.Kind)
+            ? _status.Kind
+            : _nodesView.EngineKind;
+        if (node is null)
+        {
+            _settingsView.ShowPreviewFailure("没有可预览的节点：先在节点页选一个节点。");
+            return;
+        }
+        if (string.IsNullOrEmpty(kind))
+        {
+            _settingsView.ShowPreviewFailure("还不知道该用哪种内核，预览先禁用。");
+            return;
+        }
+
+        try
+        {
+            string text = await client.PreviewEngineConfigAsync(kind!, node.Id);
+            _settingsView.ShowPreview(kind!, node.Name, text);
+            StatusText.Text = $"已渲染 {kind} 给「{node.Name}」的配置预览（未写盘）。";
+        }
+        catch (CoreException error)
+        {
+            _settingsView.ShowPreviewFailure(error.Message);
+            StatusText.Text = $"预览失败：{error.Message}";
+        }
+        catch (Exception error)
+        {
+            Log($"预览失败：{error.GetType().Name}: {error.Message}");
+            _settingsView.ShowPreviewFailure($"预览失败：{error.Message}");
+            StatusText.Text = $"预览失败：{error.Message}";
         }
     }
 

@@ -60,6 +60,13 @@ public sealed record NodeLatency(string Id, int? Ms, string? Error);
 public sealed record NodeProbe(int? DelayMs, long At, string Kind);
 
 /// <summary>
+/// One row of `POST /engine/engine_binaries`. The core's <c>EngineBinary</c> has
+/// exactly four fields — kind, name, path, present — and no "is executable"
+/// flag, so presence is the only thing this answer can honestly say.
+/// </summary>
+public sealed record EngineBinaryInfo(string Kind, string Name, string Path, bool Present);
+
+/// <summary>
 /// Answer of <c>POST /import/import_preview</c>: what the core could parse.
 /// Nothing here has been written yet; the dialog shows these four counts.
 /// </summary>
@@ -353,6 +360,124 @@ public sealed class CoreClient : IDisposable
         await EnsureSuccessAsync(response, cancellationToken);
         var text = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim().Trim('"');
         return int.TryParse(text, out var milliseconds) ? milliseconds : null;
+    }
+
+    /// <summary>
+    /// Real delay through the *running* kernel's HTTP inbound
+    /// (<c>POST /engine/proxy_latency</c>). With the kernel off the core answers
+    /// 500 and its own sentence ("内核没在运行，测不到真实延迟；先启动内核")
+    /// comes back verbatim; that refusal happens before any dialling, so the fast
+    /// pool is enough here.
+    /// </summary>
+    public async Task<int?> ProxyLatencyAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/proxy_latency",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var text = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim().Trim('"');
+        return int.TryParse(text, out var milliseconds) ? milliseconds : null;
+    }
+
+    /// <summary>
+    /// Throughput through the running kernel, in bytes per second
+    /// (<c>POST /engine/proxy_speed</c>). This one downloads for real, which the
+    /// core budgets in tens of seconds, so it rides <see cref="SlowHttp"/>.
+    /// </summary>
+    public async Task<double?> ProxySpeedAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SlowHttp().PostAsync(
+            "engine/proxy_speed",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var text = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim().Trim('"');
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var bytesPerSecond)
+               && bytesPerSecond > 0
+            ? bytesPerSecond
+            : null;
+    }
+
+    /// <summary>
+    /// Real delay of one node measured by the *running* kernel
+    /// (<c>POST /engine/node_delay</c>). The core only measures the current node
+    /// or a member of an enabled group, and only under sing-box; either refusal
+    /// arrives as its own sentence and is shown as is. SlowHttp because the
+    /// kernel really dials out.
+    /// </summary>
+    public async Task<int?> NodeDelayAsync(string nodeId, CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { id = nodeId });
+        using var response = await SlowHttp().PostAsync("engine/node_delay", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var text = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim().Trim('"');
+        return int.TryParse(text, out var milliseconds) ? milliseconds : null;
+    }
+
+    /// <summary>
+    /// The kernels this build can drive (<c>POST /engine/engine_kinds</c>). The
+    /// core answers a bare array of serde spellings: "xray", "sing-box".
+    /// </summary>
+    public async Task<IReadOnlyList<string>> GetEngineKindsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/engine_kinds",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<string>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Where each kernel binary is expected and whether it is there
+    /// (<c>POST /engine/engine_binaries</c>). Cheap: the core only stats paths.
+    /// </summary>
+    public async Task<IReadOnlyList<EngineBinaryInfo>> GetEngineBinariesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/engine_binaries",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<EngineBinaryInfo>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// What <c>xray version</c> / <c>sing-box version</c> printed
+    /// (<c>POST /engine/engine_version</c>). The core spawns the kernel for this,
+    /// so it is called on demand and cached by the window; a missing binary comes
+    /// back as "找不到 xray 内核文件：…" verbatim.
+    /// </summary>
+    public async Task<string> GetEngineVersionAsync(string kind, CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { kind });
+        using var response = await _http.PostAsync("engine/engine_version", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+        return UnwrapTextBody(raw);
+    }
+
+    /// <summary>
+    /// The document that *would* be handed to the kernel, rendered in memory
+    /// (<c>POST /engine/engine_config_preview</c>). Nothing is written to disk.
+    /// The core's <c>PreviewArgs</c> is <c>rename_all = "camelCase"</c>, so the
+    /// second field is <c>nodeId</c>, not the task sheet's <c>node_id</c>.
+    /// </summary>
+    public async Task<string> PreviewEngineConfigAsync(
+        string kind,
+        string nodeId,
+        CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { kind, nodeId });
+        using var response = await _http.PostAsync(
+            "engine/engine_config_preview",
+            body,
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+        return UnwrapTextBody(raw);
     }
 
     private static Dictionary<string, NodeProbe> ParseProbes(string json)

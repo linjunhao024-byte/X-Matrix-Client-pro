@@ -3291,3 +3291,47 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 5. **`ItemsControl` 里的按钮 Invoke 会抛**：`GetCurrentPattern(InvokePattern)` 报「不支持的模式」/「引发类型为 System.Exception 的异常」，驱动必须退回鼠标点击（先点一次标题栏把窗口拉前台，`$script:armed` 之后只点一次）。
 
 **一句实话**：二维码只在本机（`--qr-dump`）与截图层面验过"画出来了且矩阵正确"，**没有用手机真的扫一次**；批量导出只验了 1 条（勾选精度，I-13）；`node-edit`/`node-start` 等其余按钮的重复 id 仍是常量，自动化点不到第 2、3 张卡（I-12 后半段）。
+
+## §84 P4 切片 5：真实延迟、带宽与内核信息（Avalonia 版）
+
+**要证什么**：节点页能分清"这个地址通不通"（TCP）、"经内核真的快不快"（真实延迟）、"不启动内核也能单独量一个节点"（离线真实延迟）；首页能给经内核的真实延迟与带宽；设置页能说出两种内核在哪、什么版本，并能看"将要交给内核的那份配置"，而且**预览不写盘**；以上任何一步失败都必须显示 core 的原话，不许出现 `0 ms` 或空白。
+
+**验法**：`D:/tmp/shots/p4s5-accept.sh a5 s5`——自包含发布 219 文件推到 `C:\p4s5`、种子 3 个节点（两个 Vless+Reality、一个 Shadowsocks+TLS）、`mode=rule`、`system_proxy=false`；`schtasks /it` 在会话 1 起「先 `x-matrix.exe --serve` 再 `XMatrix.Desktop.exe`」；驱动按 AutomationId 点按钮、用 `Core`/`CoreGet` 直查通道、回拉 `p4s5-a5-s5.txt` 与 8 张截图。
+
+**判据（16 条）**
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | `dotnet build -c Release` 0 警告 0 错误；`dotnet publish -r win-x64 --self-contained` 成功 | 0/0，219 文件 ✔ |
+| 2 | 内核没跑时首页两个按钮禁用，结果行就是 core 那句话 | `h1 latency enabled: False speed enabled: False`、`h2 result text: 内核没在运行，测不到真实延迟；先启动内核` ✔ |
+| 3 | 内核没跑时点节点「真实延迟」→ 显示 core 原话、徽章「测不到」 | 截图 `cloudpc-real-delay-stopped.png`：徽章「测不到」、状态栏「真实延迟失败：内核没在运行，测不到真实延迟；先启动内核」 ✔ |
+| 4 | 三张卡各有三个延迟按钮，id 按节点生成且唯一 | `n1 ids tcp/real/offline: 1/1/1`（第一个节点）；另外两张卡用同一绑定生成（代码同一处），**未逐个点验** ⚠ |
+| 5 | 从卡片「启动」后 core 真的在跑 | `k1 running: True pid: 8084 kind: xray node: The-One-Line-in-US` ✔ |
+| 6 | 内核在跑时首页两个按钮启用 | `h3 latency enabled: True speed enabled: True` ✔ |
+| 7 | 首页「测延迟」给出数字（不是 0、不是空白） | `h4 result after latency: 延迟 665 ms`（另一次 773 ms） ✔ |
+| 8 | 首页「测带宽」失败时显示 core 原话，不自造数字 | `h5 result after speed: 测速地址没有返回任何内容（换个地址，或确认隧道是通的）` ✔ |
+| 9 | 内核在跑、Xray 内核下点「真实延迟」→ 显示 core 对 Xray 的拒绝原话 | 截图 `cloudpc-real-delay-xray.png`：状态栏「真实延迟失败：Xray 没有 Clash API，分组延迟只能在 sing-box 内核下测」 ✔ |
+| 10 | 任何一轮都不出现 `0 ms` | `n3/n4 texts saying 0 ms` 的命中元素 `Current.Name` 全为空、把页面所有 Text 元素按 `ms` 过滤为 0 条；截图里只有「测不到」 ✔ |
+| 11 | 设置页列出两种内核的真实路径、是否在、版本 | 截图 `cloudpc-engine-rows.png`：`…\engines\xray.exe` 文件在 / `Xray 26.10.31 …`；`…\engines\sing-box.exe` 文件在 / `sing-box version 1.14.3` ✔ |
+| 12 | 版本失败时照抄 core 原话，不写「未知」 | 实现如此（`SetEngineVersion` 失败分支写 `error.Message`），本机与云电脑没造出失败场景 ⚠ |
+| 13 | 「预览配置」弹窗贴出完整文档，含 `inbounds`/`outbounds` | `g4 preview length: 1642`、`g5 outbounds: True`、`g6 inbounds: True`；截图 `cloudpc-engine-preview.png` ✔ |
+| 14 | 预览不写盘 | `configs\xray.json` 仍是 1,642 字节、时间戳停在 18:39（内核启动那次），预览发生在 18:40:54 之后没有改动它 ✔ |
+| 15 | 窗口仍完整在屏内 | 每张截图 `rect=5,26 1255x1080`，屏 `1266×1192` ✔ |
+| 16 | 收尾无残留 | 无 `xm*` 任务、`HKCU ProxyEnable=0x0`、无 `XMatrix.Desktop`/`x-matrix` 进程 ✔ |
+
+**设计理由**
+
+1. **三种延迟分开叫名字，而不是一个「测速」**。TCP 探测只说明地址通不通（`test_node_latency`，不经过内核）；真实延迟要走运行中的内核（`/engine/node_delay`，受"必须当前节点或在启用策略组里"约束）；离线真实延迟是 core 自己起一个临时内核单测（`/node/node_delay_offline`，慢）。合成一个按钮就必然在某个场景里给出误导的数字——这是 Tauri 版最容易被误读的地方，Avalonia 版不重复。
+2. **带宽除以 125000，写成 Mbps**。core 的 `proxy_speed` 返回字节/秒；直接贴字节数没人看得懂。失败就贴 core 原话（本次是"测速地址没有返回任何内容"），不显示 `0.0 Mbps`。
+3. **内核信息只写 core 真给得出的**。`EngineBinary` 只有 `kind/name/path/present`，没有执行位字段，所以界面**不写「可执行」**，只写"文件在/不存在"，并在下方一行说明这个限制；版本来自内核自己 `version` 输出。
+4. **预览用 core 的渲染函数，不自己拼**。`/engine/engine_config_preview` 调的就是 `render_config`，与真交给内核的文档同一份；弹窗标题与副标题都写明"不会写入磁盘"，实测 `configs\xray.json` 时间戳未变。
+
+**坑**
+
+1. **`/status` 是 GET，其它通道是 POST**：驱动第一次用 POST 打 `/status` 得到 `HTTP 404`，差点判成"内核没起来"。所有 `/<module>/<command>` 都是 POST，只有 P0 那四个（`/health` `/status` `/nodes` `/shutdown`）是 GET。
+2. **壳不会感知"从通道起的内核"**：先用 API `engine_start` 起内核，首页两个按钮仍是禁用（壳的 `/status` 缓存没刷新）。改成从卡片点「启动」走 UI 路径，按钮立刻变成可用（`h3 True/True`）。这条不是缺陷，但驱动必须按用户路径点。
+3. **`Shot` 落盘不带扩展名**：`$bmp.Save($path, ImageFormat.Png)` 不会补 `.png`，拉文件要按无扩展名拉（拉 `.png` 会「找不到文件」）。这是驱动坑，已记在这里，免得下次又踩。
+4. **UIA 的 `AllTextMatching "0 ms"` 会命中一个没有名字的元素**：计数是 1 但 `Current.Name` 为空，把页面所有 Text 元素按 `ms` 过滤是 0 条。判据 10 因此以"截图 + 全量文本"为准，不以那个计数为准。
+5. **`engine_config_preview` 的入参是 `nodeId`（camelCase）**，任务书写 `node_id` 是错的；`engine_kinds` 只返回字符串数组，没有展示名，展示名是桌面端本地映射（`xray` → `Xray`）。
+
+**一句实话**：判据 4 只点了第一张卡的三个按钮（三张卡用同一处绑定生成，没逐个点）；判据 12（版本读取失败的文案）没有真造出失败场景；带宽只验到**失败路径**（种子节点是假地址，隧道不通），没验到成功时的 `x Mbps` 数字；真实延迟在 Xray 下必然被 core 拒绝（设计如此），sing-box 成功路径没验。

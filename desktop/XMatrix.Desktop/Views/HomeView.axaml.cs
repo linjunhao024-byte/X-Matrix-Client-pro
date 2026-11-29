@@ -20,10 +20,82 @@ public partial class HomeView : UserControl
 
     public event EventHandler? StopRequested;
 
+    /// <summary>「测延迟」: one request through the running kernel's HTTP inbound.</summary>
+    public event EventHandler? LatencyProbeRequested;
+
+    /// <summary>「测带宽」: the same path, but a download — the slow one.</summary>
+    public event EventHandler? SpeedProbeRequested;
+
+    private bool _connected;
+    private bool _running;
+    private bool _probeBusy;
+    private string? _probeOverride;
+
+    /// <summary>
+    /// Grey the two probe buttons while one measurement is in flight, and put
+    /// them back afterwards. A speed test can run half a minute, so clicking it
+    /// twice must not queue a second download.
+    /// </summary>
+    public void SetProbeBusy(bool busy)
+    {
+        _probeBusy = busy;
+        ApplyProbeEnabled();
+    }
+
+    private void ApplyProbeEnabled()
+    {
+        bool enabled = _connected && _running && !_probeBusy;
+        HomeLatencyButton.IsEnabled = enabled;
+        HomeSpeedButton.IsEnabled = enabled;
+    }
+
+    /// <summary>
+    /// The result line for the probe card. Passing null drops back to whatever
+    /// the current connection state allows; MainWindow uses that on a new probe
+    /// and then keeps its own sentence (a number, or the core's refusal verbatim)
+    /// across refreshes.
+    /// </summary>
+    public void ShowProbeResult(string? text)
+    {
+        _probeOverride = text;
+        HomeProbeText.Text = text ?? DefaultProbeText();
+    }
+
+    private string DefaultProbeText()
+    {
+        if (!_connected)
+        {
+            return "core 还没连上，没有可测的通道。";
+        }
+
+        // The kernel-off sentence is the core's own, not a paraphrase: the same
+        // string comes back as the 500 from /engine/proxy_latency.
+        return _running
+            ? "内核在跑。延迟是一次往返，带宽是下载测速（可能十几秒）。"
+            : "内核没在运行，测不到真实延迟；先启动内核";
+    }
+
     public void Render(CoreStatus? status, IReadOnlyList<NodeItem> nodes, string? mode, string? endpointDisplay)
     {
         bool connected = status is not null;
         bool running = status?.Running == true;
+        _connected = connected;
+        _running = running;
+
+        // A probe needs a live kernel: with it off the core refuses before it
+        // dials, so the buttons are simply disabled and the line says why.
+        // A number from an earlier run is dropped too: it belongs to a kernel
+        // that is no longer there, and leaving it next to a disabled button
+        // would read as a measurement of the current state.
+        if (!running)
+        {
+            _probeOverride = null;
+        }
+        ApplyProbeEnabled();
+        if (_probeOverride is null)
+        {
+            HomeProbeText.Text = DefaultProbeText();
+        }
 
         NodeItem? current = null;
         if (running)
@@ -78,4 +150,8 @@ public partial class HomeView : UserControl
     private void OnStart(object? sender, RoutedEventArgs e) => StartRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnStop(object? sender, RoutedEventArgs e) => StopRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnProbeLatency(object? sender, RoutedEventArgs e) => LatencyProbeRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnProbeSpeed(object? sender, RoutedEventArgs e) => SpeedProbeRequested?.Invoke(this, EventArgs.Empty);
 }

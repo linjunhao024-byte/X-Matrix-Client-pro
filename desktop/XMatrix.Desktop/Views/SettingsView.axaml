@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.SettingsView">
 
   <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
@@ -223,6 +224,54 @@
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="路径留空表示用内核目录（engines）里的同名程序；填了就用你指定的那个。core 不会检查文件在不在。" />
+
+            <!-- What the core actually sees, next to what will be saved above.
+                 The paths come from /engine/engine_binaries (they already fold in
+                 xray_binary / singbox_binary), the versions are asked from the
+                 binaries themselves, and a refusal is printed as the core wrote
+                 it. A binary that is not there is only known to be not there:
+                 the core's EngineBinary has no execute-bit field, so this panel
+                 never claims "可执行". -->
+            <Border Classes="panel" Padding="12" Margin="0,4,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Text="core 现在看到的两种内核" Classes="field-label" />
+                <ItemsControl x:Name="EngineRows">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:EngineInfoRow">
+                      <StackPanel Spacing="3" Margin="0,0,0,10">
+                        <Grid ColumnDefinitions="110,*,Auto">
+                          <TextBlock Text="{Binding KindLabel}" Classes="field-label" />
+                          <TextBlock Grid.Column="1" Text="{Binding Path}" Classes="mono"
+                                     TextWrapping="Wrap" />
+                          <TextBlock Grid.Column="2" Text="{Binding PresentText}" Classes="muted"
+                                     Margin="10,0,0,0" IsVisible="{Binding Present}" />
+                          <TextBlock Grid.Column="2" Text="{Binding PresentText}" Classes="field-error"
+                                     Margin="10,0,0,0" IsVisible="{Binding !Present}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="110,*">
+                          <TextBlock Text="版本" Classes="muted" FontSize="11" />
+                          <TextBlock Grid.Column="1" Text="{Binding Version}" Classes="mono"
+                                     FontSize="11" TextWrapping="Wrap" />
+                        </Grid>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="EngineHint" Classes="muted" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="engine-hint" />
+                <WrapPanel Orientation="Horizontal">
+                  <Button x:Name="EnginePreviewButton" Classes="btn sm" Content="预览将要交给内核的配置"
+                          IsEnabled="False"
+                          AutomationProperties.AutomationId="engine-preview" Click="OnEnginePreview" />
+                  <Button x:Name="EngineRefreshButton" Classes="btn sm" Content="重新读版本" Margin="8,0,0,0"
+                          IsEnabled="False"
+                          AutomationProperties.AutomationId="engine-refresh" Click="OnEngineRefresh" />
+                </WrapPanel>
+                <TextBlock x:Name="EnginePreviewHint" Classes="muted" TextWrapping="Wrap"
+                           Text="预览要 core 现场渲染，core 连上后才可点。"
+                           AutomationProperties.AutomationId="engine-preview-hint" />
+              </StackPanel>
+            </Border>
             <WrapPanel Orientation="Horizontal">
               <CheckBox x:Name="AutoStartCheck" AutomationProperties.AutomationId="auto-start" Content="开机自启（auto_start）" Margin="0,0,24,0" />
               <CheckBox x:Name="AutoConnectCheck" Content="启动后自动连接（auto_connect）" />
@@ -434,6 +483,27 @@
         <Button x:Name="SaveButton" AutomationProperties.AutomationId="save-settings" Classes="primary" Content="保存" Click="OnSave" />
       </StackPanel>
     </Grid>
+
+  <!-- Read-only config preview. The core renders this in memory
+       (/engine/engine_config_preview) and writes nothing, so the title says so
+       instead of letting the user assume configs\ changed. -->
+  <Grid Grid.RowSpan="4" x:Name="PreviewLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+    <Border Classes="dialog" MaxWidth="780" Margin="16" VerticalAlignment="Center">
+      <StackPanel Spacing="10">
+        <TextBlock Text="将要交给内核的配置，不会写入磁盘" Classes="card-title" TextWrapping="Wrap" />
+        <TextBlock x:Name="PreviewHint" Classes="muted" TextWrapping="Wrap" />
+        <TextBox x:Name="PreviewText" Classes="area" IsReadOnly="True" Height="420"
+                 TextWrapping="NoWrap"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                 AutomationProperties.AutomationId="preview-text" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="PreviewCloseButton" Classes="btn" Content="关闭"
+                  AutomationProperties.AutomationId="preview-close" Click="OnPreviewClose" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
 
   </Grid>
 </UserControl>

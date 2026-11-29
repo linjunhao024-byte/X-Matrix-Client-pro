@@ -46,6 +46,9 @@ public sealed class NodeItem : INotifyPropertyChanged
             {
                 OnPropertyChanged(nameof(LinkAutomationId));
                 OnPropertyChanged(nameof(QrAutomationId));
+                OnPropertyChanged(nameof(TcpAutomationId));
+                OnPropertyChanged(nameof(RealAutomationId));
+                OnPropertyChanged(nameof(OfflineAutomationId));
             }
         }
     }
@@ -166,6 +169,17 @@ public sealed class NodeItem : INotifyPropertyChanged
 
     public string QrAutomationId => $"node-qr-{Id}";
 
+    /// <summary>
+    /// The three latency buttons, one id each. Same reason as the export pair:
+    /// a constant id inside an ItemsControl collapses to a single UIA element,
+    /// so three nodes would look like one button (P3 §83).
+    /// </summary>
+    public string TcpAutomationId => $"node-tcp-{Id}";
+
+    public string RealAutomationId => $"node-real-{Id}";
+
+    public string OfflineAutomationId => $"node-offline-{Id}";
+
     /// <summary>Round-trip latency in milliseconds, null until a probe succeeds.</summary>
     public int? LatencyMs
     {
@@ -192,7 +206,13 @@ public sealed class NodeItem : INotifyPropertyChanged
         }
     }
 
-    /// <summary>"tcp" for the handshake probe, "real" for the throwaway-kernel one.</summary>
+    /// <summary>
+    /// Which probe produced the last number: "tcp" for the handshake,
+    /// "real" for <c>engine/node_delay</c> through the running kernel, "offline"
+    /// for <c>node/node_delay_offline</c>'s throwaway kernel. The badge says one
+    /// of the three so a card can never show a number without saying where it
+    /// came from.
+    /// </summary>
     public string LatencyKind
     {
         get => _latencyKind;
@@ -200,6 +220,9 @@ public sealed class NodeItem : INotifyPropertyChanged
         {
             if (SetField(ref _latencyKind, value))
             {
+                // The prefix in the badge changes with the kind, so the text has
+                // to repaint even when the number itself is the same.
+                OnPropertyChanged(nameof(LatencyText));
                 OnPropertyChanged(nameof(LatencyDetail));
             }
         }
@@ -242,7 +265,15 @@ public sealed class NodeItem : INotifyPropertyChanged
         : LatencyError is not null
             ? "测不到"
             : LatencyMs is int ms
-                ? _latencyKind == "real" ? $"真实 {ms} ms" : $"{ms} ms"
+                ? _latencyKind switch
+                {
+                    "tcp" => $"TCP {ms} ms",
+                    // Both real-delay probes are real delay; the tooltip says
+                    // which kernel produced it (the running one or a throwaway),
+                    // because the core files them under the same ProbeKind::Real.
+                    "real" or "offline" => $"真实 {ms} ms",
+                    _ => $"{ms} ms",
+                }
                 : "未测速";
 
     /// <summary>Vue thresholds: ≤200 good, ≤400 mid, otherwise bad.</summary>
@@ -255,9 +286,13 @@ public sealed class NodeItem : INotifyPropertyChanged
 
     public string LatencyDetail =>
         LatencyError ?? (LatencyMs is int ms
-            ? _latencyKind == "real"
-                ? $"真实延迟 {ms} ms（起临时内核经节点实测）"
-                : $"TCP 握手 {ms} ms（core 实测）"
+            ? _latencyKind switch
+            {
+                "tcp" => $"TCP 握手 {ms} ms（core 直连这个地址，只说明通不通）",
+                "real" => $"真实延迟 {ms} ms（运行中的内核经节点实测）",
+                "offline" => $"离线真实延迟 {ms} ms（core 起临时内核经节点实测）",
+                _ => $"{ms} ms",
+            }
             : "还没有测过");
 
     public void CopyFrom(NodeItem other)

@@ -121,14 +121,18 @@
                       <Button Classes="primary sm" Content="启动" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="node-start"
                               Click="OnStartOne" IsEnabled="{Binding CanStart}" />
-                      <Button Classes="btn sm" Content="测速" Margin="6,0,0,6"
-                              AutomationProperties.AutomationId="node-test-tcp"
-                              ToolTip.Tip="TCP 握手延迟，core 直连测"
+                      <Button Classes="btn sm" Content="连通延迟" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="{Binding TcpAutomationId}"
+                              ToolTip.Tip="TCP 握手延迟：core 直连这个地址，只说明通不通"
                               Click="OnTestOne" IsEnabled="{Binding CanProbe}" />
                       <Button Classes="btn sm" Content="真实延迟" Margin="6,0,0,6"
-                              AutomationProperties.AutomationId="node-delay-real"
-                              ToolTip.Tip="起一个临时内核，经节点发一次请求（约十几秒）"
+                              AutomationProperties.AutomationId="{Binding RealAutomationId}"
+                              ToolTip.Tip="走正在运行的内核测这个节点；内核没跑、节点不是当前节点又不在启用的策略组里、或内核是 Xray 时，照抄 core 的拒绝原话"
                               Click="OnRealDelay" IsEnabled="{Binding CanProbe}" />
+                      <Button Classes="btn sm" Content="离线真实延迟" Margin="6,0,0,6"
+                              AutomationProperties.AutomationId="{Binding OfflineAutomationId}"
+                              ToolTip.Tip="core 起一个临时内核单测这个节点（不用先启动内核），慢，可能十几秒"
+                              Click="OnOfflineDelay" IsEnabled="{Binding CanProbe}" />
                       <Button Classes="btn sm" Content="链接" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding LinkAutomationId}"
                               ToolTip.Tip="导出这个节点的分享链接"

@@ -70,6 +70,12 @@ public partial class NodesView : UserControl
 
     public event EventHandler<NodeItem>? RealDelayRequested;
 
+    /// <summary>
+    /// The throwaway-kernel probe (<c>/node/node_delay_offline</c>): slow, but it
+    /// does not need the real kernel to be running.
+    /// </summary>
+    public event EventHandler<NodeItem>? OfflineDelayRequested;
+
     public event EventHandler<NodeMoveRequest>? MoveRequested;
 
     public event EventHandler<string>? EditRequested;
@@ -864,6 +870,14 @@ public partial class NodesView : UserControl
         if (sender is Button { DataContext: NodeItem node })
         {
             RealDelayRequested?.Invoke(this, node);
+        }
+    }
+
+    private void OnOfflineDelay(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: NodeItem node })
+        {
+            OfflineDelayRequested?.Invoke(this, node);
         }
     }
 
