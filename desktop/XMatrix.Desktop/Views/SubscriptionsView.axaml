@@ -12,14 +12,17 @@
            wraps instead of pushing a button off the edge. -->
       <StackPanel Spacing="8">
         <WrapPanel Orientation="Horizontal">
-          <Button Classes="primary" Content="新建订阅" Margin="0,0,8,8" Click="OnCreateOpen" />
+          <Button Classes="primary" Content="新建订阅" Margin="0,0,8,8"
+                  AutomationProperties.AutomationId="sub-create" Click="OnCreateOpen" />
+          <Button Classes="btn" Content="检查到期" Margin="0,0,8,8"
+                  AutomationProperties.AutomationId="sub-refresh-due" Click="OnRefreshDue" />
           <Button Classes="btn" Content="刷新" Margin="0,0,0,8" Click="OnRefresh" />
         </WrapPanel>
-        <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
+        <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" AutomationProperties.AutomationId="sub-summary" />
       </StackPanel>
 
       <Border x:Name="NoticeBar" Grid.Row="1" Classes="notice" IsVisible="False">
-        <TextBlock x:Name="NoticeText" />
+        <TextBlock x:Name="NoticeText" TextWrapping="Wrap" AutomationProperties.AutomationId="sub-notice" />
       </Border>
 
       <Grid Grid.Row="2">
@@ -51,17 +54,23 @@
                     </StackPanel>
                   </Grid>
 
+                  <!-- Ellipsis keeps the row one line tall; the full URL lives in the tooltip. -->
                   <TextBlock Text="{Binding Url}" Classes="mono"
-                             TextTrimming="CharacterEllipsis" />
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}" />
                   <TextBlock Text="{Binding MetaText}" Classes="muted" TextWrapping="Wrap" />
-                  <TextBlock Text="{Binding ExtraText}" Classes="muted" TextWrapping="Wrap"
-                             IsVisible="{Binding ShowExtra}" />
+                  <TextBlock Text="{Binding ExtraText}" Classes="muted" TextWrapping="Wrap" />
+                  <!-- A disabled source is not just a grey badge: say what it means. -->
+                  <TextBlock Text="{Binding DisabledNoteText}" Classes="muted" TextWrapping="Wrap"
+                             IsVisible="{Binding ShowDisabledBadge}" />
                   <!-- last_error / the failed pull's own sentence, in full. -->
                   <TextBlock Text="{Binding ErrorText}" Classes="field-error"
-                             IsVisible="{Binding HasError}" />
+                             TextWrapping="Wrap" IsVisible="{Binding HasError}" />
 
                   <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
                              Margin="0,2,0,0">
+                    <Button Classes="btn sm" Content="编辑" Margin="0,0,8,0"
+                            AutomationProperties.AutomationId="{Binding EditAutomationId}"
+                            Click="OnEdit" />
                     <Button Classes="btn sm" Content="{Binding UpdateLabel}"
                             IsEnabled="{Binding CanUpdate}" Margin="0,0,8,0"
                             Click="OnUpdate" />
@@ -83,31 +92,74 @@
 
     </Grid>
 
-    <!-- New subscription overlay. MaxHeight is set from code on open (and on
+    <!-- Shared create/edit overlay. MaxHeight is set from code on open (and on
          resize) so the form scrolls instead of losing its buttons on a short
          window. -->
-    <Grid x:Name="CreateLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
-      <Border x:Name="CreateCard" Classes="dialog" MaxWidth="460" Margin="16"
+    <Grid x:Name="EditorLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="EditorCard" Classes="dialog" MaxWidth="460" Margin="16"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock Text="新建订阅" FontSize="16" FontWeight="SemiBold" />
-            <TextBlock Text="只导入节点。创建后会立刻按地址拉取一次；拉不到会保留这条并显示 core 的原话。"
-                       Classes="muted" TextWrapping="Wrap" />
+            <TextBlock x:Name="EditorTitle" Text="新建订阅" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock x:Name="EditorHint" Classes="muted" TextWrapping="Wrap"
+                       Text="只导入节点。创建后会立刻按地址拉取一次；拉不到会保留这条并显示 core 的原话。" />
+
             <StackPanel Spacing="2">
               <TextBlock Text="名称" Classes="field-label" />
-              <TextBox x:Name="CreateName" Classes="input" Watermark="例如：机场 A" />
+              <TextBox x:Name="EditorName" Classes="input" Watermark="例如：机场 A"
+                       AutomationProperties.AutomationId="sub-name" />
             </StackPanel>
+
             <StackPanel Spacing="2">
               <TextBlock Text="订阅地址" Classes="field-label" />
-              <TextBox x:Name="CreateUrl" Classes="input" Watermark="https://…" />
+              <TextBox x:Name="EditorUrl" Classes="input" Watermark="https://…"
+                       AutomationProperties.AutomationId="sub-url" />
             </StackPanel>
-            <TextBlock x:Name="CreateError" Classes="field-error" IsVisible="False" />
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="改名前缀（留空 = 不改名）" Classes="field-label" />
+              <TextBox x:Name="EditorRenamePrefix" Classes="input"
+                       AutomationProperties.AutomationId="sub-rename-prefix" />
+              <TextBlock Text="只在名字前面加一次，不会叠加；停在留空就保持节点原名。"
+                         Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="包含正则（留空 = 不过滤）" Classes="field-label" />
+              <TextBox x:Name="EditorInclude" Classes="input"
+                       AutomationProperties.AutomationId="sub-include" />
+              <TextBlock Text="按 Rust 正则匹配节点名；写错会被 core 拒绝并显示它的原话。"
+                         Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="排除正则（留空 = 不过滤）" Classes="field-label" />
+              <TextBox x:Name="EditorExclude" Classes="input"
+                       AutomationProperties.AutomationId="sub-exclude" />
+              <TextBlock Text="排除优先于包含：同时匹配时这条节点不导入。"
+                         Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="更新间隔（分钟，0 = 只在手动时刷新）" Classes="field-label" />
+              <TextBox x:Name="EditorInterval" Classes="input" Watermark="360"
+                       AutomationProperties.AutomationId="sub-interval" />
+            </StackPanel>
+
+            <CheckBox x:Name="EditorEnabled" Content="启用这条订阅"
+                      AutomationProperties.AutomationId="sub-enabled" />
+            <TextBlock Text="新建时默认启用，与 core 的新订阅默认一致；停用后不再自动刷新，也不进内核。"
+                       Classes="muted" TextWrapping="Wrap" />
+
+            <TextBlock x:Name="EditorError" Classes="field-error" TextWrapping="Wrap"
+                       IsVisible="False" AutomationProperties.AutomationId="sub-error" />
+
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button Classes="ghost" Content="取消" Click="OnCreateCancel" />
-              <Button x:Name="CreateSubmit" Classes="primary" Content="创建并拉取"
-                      Click="OnCreateSubmit" />
+              <Button Classes="ghost" Content="取消" Click="OnEditorCancel"
+                      AutomationProperties.AutomationId="sub-cancel" />
+              <Button x:Name="EditorSubmit" Classes="primary" Content="保存"
+                      Click="OnEditorSubmit" AutomationProperties.AutomationId="sub-save" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>

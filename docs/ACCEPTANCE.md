@@ -3335,3 +3335,39 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 5. **`engine_config_preview` 的入参是 `nodeId`（camelCase）**，任务书写 `node_id` 是错的；`engine_kinds` 只返回字符串数组，没有展示名，展示名是桌面端本地映射（`xray` → `Xray`）。
 
 **一句实话**：判据 4 只点了第一张卡的三个按钮（三张卡用同一处绑定生成，没逐个点）；判据 12（版本读取失败的文案）没有真造出失败场景；带宽只验到**失败路径**（种子节点是假地址，隧道不通），没验到成功时的 `x Mbps` 数字；真实延迟在 Xray 下必然被 core 拒绝（设计如此），sing-box 成功路径没验。
+
+## §85 P4 切片 6：订阅编辑、到期检查与流量行（Avalonia 版）
+
+**要证什么**：订阅能改（名字、地址、改名前缀、包含/排除、启用、间隔），**改一整条不会把别的字段抹掉**；非法正则被拒且不写盘；停用的源不再自动刷新、行上有「已停用」；「检查到期」在没到期时说没有、失败时贴 core 原话；源没报流量时不许编数字。
+
+**验法**：`D:/tmp/shots/p4s6-accept.sh a4 s6`——自包含发布推到 `C:\p4s6`，种子 store 里预置一条订阅（`sub-p4s6` / `S6-ONE` / `http://127.0.0.1:9/sub` / 间隔 360 / 未启用过），`schtasks /it` 起 core + 壳，驱动按 AutomationId 走「列表 → 编辑 → 保存 → 再编辑 → 停用 → 检查到期」，每步回读 `store.json` 的订阅行。
+
+**判据（8 条）**
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | `dotnet build -c Release` 0 警告 0 错误；`dotnet publish -r win-x64 --self-contained` 成功 | 0/0，发布成功 ✔ |
+| 2 | 改名 + 改间隔保存后只有这两个字段变，其余（id/url/prefix/include/exclude/enabled/node_count）一个不丢 | `r2 store: id=sub-p4s6 name=S6-RENAMED interval=60 prefix=[] include=[] exclude=[] enabled=True node_count=0 last_error=` ✔ |
+| 3 | 改名前缀原样存下（含中点与空格） | `prefix=[机场A · ]` ✔ |
+| 4 | 非法正则 `[` → 显示 core 原话，**不写盘** | `e3 error text: [只保留的名字正则写错了：regex parse error: [ ^ error: unclosed character class]`；`r4` 里 `include=[]`、`prefix=[机场A · ]` 仍是上一步的值 ✔ |
+| 5 | 停用开关 → `enabled:false`，行上「已停用」 | `toggled sub-enabled: On -> Off`；`r5 … enabled=False`；行文本「已停用」「停用后不再自动刷新，也不进内核」；摘要「1 条订阅 · 1 条已停用」 ✔ |
+| 6 | 「检查到期」：停用时「没有到期的订阅」；到期且拉取失败时贴 core 原话 | `u1 notice: 没有到期的订阅`；重新启用 + 间隔 1 分钟后再点 → `u2 notice: 「S6-RENAMED」失败：拉取订阅失败：error sending request for url (http://127.0.0.1:9/sub)` ✔ |
+| 7 | 源没报流量 → 「这个源没报流量信息」，不出现 `0 GB` | 行文本 `0 个节点 · 每 1 小时 · 从未更新` + `这个源没报流量信息`，全页无 `0 GB` ✔ |
+| 8 | 窗口仍完整在屏内 | 每张截图 `rect=5,26 1255x1080` ✔ |
+
+**设计理由**
+
+1. **整条替换但先取原对象**。`upsert_subscription` 收的是完整 `Subscription`，缺字段会被写空。所以编辑 `Clone()`（显式拷 `Id`，`CopyFrom` 不拷）→ 只覆盖用户改的六项 → `ToUpsertPayload()` 发全 14 个 snake_case 字段。`node_count`/`updated_at_ms`/`last_error`/流量三个字段因此不会被"编辑一下"抹掉。
+2. **正则不做前端校验**。Rust 的 `regex` 与 .NET 语法不同，前端拦会把合法表达式误判。交给 core 的 `validate()` 拒，界面照抄它的句子并把弹窗留在原地。
+3. **`refresh_due` 的失败不在返回数组里**。core 只把失败写进该行的 `last_error`（`services/subscription.rs` 的 `record_refresh_error`），所以调用后重拉列表，用调用前的快照比对 `last_error`/`updated_at` 归因，避免把旧错误算到这一次头上。
+4. **流量行宁可少写**。`traffic_total` 为 null 时整行只写「这个源没报流量信息」——`expires_at_ms` 单独存在时也不显示，因为"共多少"缺了，单看一个到期日容易误读。
+
+**坑**
+
+1. **`sub-enabled` 是 CheckBox，`InvokePattern` 报「不支持的模式」**：用鼠标点会落到错误位置（第一次实测 `mouse at 564,974` 没生效，`enabled` 仍是 `True`）。必须用 `TogglePattern.Toggle()`（`toggled: On -> Off`）。
+2. **侧栏导航的 AutomationId 是 `nav-subscriptions` 不是 `nav-subs`**：写错就一直在首页，后续全部 `MISSING`，看起来像"功能没做"。
+3. **驱动日志文件名沿用上一片的 `p4s5-<phase>.txt`**：`Say` 的 `$log` 从上一版头里带过来，accept 脚本按新名字拉就「找不到文件」。派生脚本时要把文件名一起改。
+4. **`record_refresh_error` 会同时把 `updated_at_ms` 往前推**（字段注释说的是"上次成功拉取"），所以失败后立刻再点「检查到期」会是「没有到期的订阅」，不是"又失败一次"。这是 core 的既有行为，壳没有掩盖：行上仍是红字 `last_error`。
+5. **创建是两次写**（create 只收 name+url，再整条 upsert 补前缀/正则/间隔/启用），第二次失败时会把刚建的那行删掉并如实报错——不会留下半条记录。
+
+**一句实话**：判据 6 的"拉取成功"没验（种子地址是 `127.0.0.1:9`，必然失败），只验了失败归因与"没有到期"；流量行只验了"没有流量信息"这一支，有 `traffic_total` 时的换算没造数据验；相对时间不会自己走秒（只在重画时算），没验跨分钟跳变。

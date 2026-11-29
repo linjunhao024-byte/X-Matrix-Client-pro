@@ -12,12 +12,20 @@ namespace XMatrix.Desktop.Models;
 /// This is a class, not a record, because a refresh can fail after the list is
 /// already on screen: the row has to repaint with the core's sentence without
 /// rebuilding the whole page.
+///
+/// Every field of the Rust struct is here, including the three string fields
+/// the editor can change (`rename_prefix` / `include` / `exclude`). The upsert
+/// channel replaces the whole row, so sending a partial object would silently
+/// blank those three on the core side.
 /// </summary>
 public sealed class SubscriptionItem : INotifyPropertyChanged
 {
     private string _id = string.Empty;
     private string _name = string.Empty;
     private string _url = string.Empty;
+    private string _renamePrefix = string.Empty;
+    private string _include = string.Empty;
+    private string _exclude = string.Empty;
     private bool _enabled;
     private int _nodeCount;
     private int _updateIntervalMinutes;
@@ -50,6 +58,30 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
     {
         get => _url;
         set => SetField(ref _url, value);
+    }
+
+    /// <summary>Prefix the core prepends once when importing node names; "" = leave names alone.</summary>
+    [JsonPropertyName("rename_prefix")]
+    public string RenamePrefix
+    {
+        get => _renamePrefix;
+        set => SetField(ref _renamePrefix, value);
+    }
+
+    /// <summary>Rust regex: only node names matching it are imported; "" = no filter.</summary>
+    [JsonPropertyName("include")]
+    public string Include
+    {
+        get => _include;
+        set => SetField(ref _include, value);
+    }
+
+    /// <summary>Rust regex: names matching it are dropped; "" = no filter. Wins over include.</summary>
+    [JsonPropertyName("exclude")]
+    public string Exclude
+    {
+        get => _exclude;
+        set => SetField(ref _exclude, value);
     }
 
     [JsonPropertyName("enabled")]
@@ -126,6 +158,9 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
 
     public bool CanUpdate => !IsBusy;
 
+    /// <summary>UIA id for the row's 编辑 button; the task book requires `sub-edit-&lt;id&gt;`.</summary>
+    public string EditAutomationId => $"sub-edit-{Id}";
+
     public string UpdateLabel => IsBusy ? "更新中…" : "更新";
 
     public string NodesText => $"{NodeCount} 个节点";
@@ -135,30 +170,66 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
         ? "仅手动更新"
         : $"每 {HumanInterval(UpdateIntervalMinutes)}";
 
-    public string UpdatedText => UpdatedAtMs is double milliseconds
-        ? $"更新于 {DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds).ToLocalTime():MM-dd HH:mm}"
-        : "从未更新";
+    /// <summary>Relative for the recent past (a stale absolute date would read as "old news").</summary>
+    public string UpdatedText
+    {
+        get
+        {
+            if (UpdatedAtMs is not double milliseconds)
+            {
+                return "从未更新";
+            }
+            DateTimeOffset when = DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds);
+            TimeSpan delta = DateTimeOffset.UtcNow - when;
+            if (delta.TotalSeconds < 60)
+            {
+                return "刚刚更新";
+            }
+            if (delta.TotalMinutes < 60)
+            {
+                return $"{(int)delta.TotalMinutes} 分钟前";
+            }
+            if (delta.TotalHours < 24)
+            {
+                return $"{(int)delta.TotalHours} 小时前";
+            }
+            if (delta.TotalDays < 30)
+            {
+                return $"{(int)delta.TotalDays} 天前";
+            }
+            return when.ToLocalTime().ToString("yyyy-MM-dd");
+        }
+    }
 
     public string MetaText => $"{NodesText} · {IntervalText} · {UpdatedText}";
 
     /// <summary>The core's own failure sentence, shown in full instead of hidden in a tooltip.</summary>
     public string ErrorText => LastError ?? string.Empty;
 
-    public bool ShowExtra => ExtraText.Length > 0;
+    public string DisabledNoteText => "停用后不再自动刷新，也不进内核";
 
-    /// <summary>Quota and expiry, when the provider sent a `subscription-userinfo` header.</summary>
+    /// <summary>
+    /// Quota and expiry, when the provider sent a `subscription-userinfo` header.
+    /// Absent numbers are left out rather than rendered as 0: a provider that
+    /// reported nothing must not look like a provider that reported zero.
+    /// </summary>
     public string ExtraText
     {
         get
         {
-            var parts = new List<string>();
-            if (TrafficUsed is not null || TrafficTotal is not null)
+            // No total means the provider told us nothing about the plan. The
+            // core leaves `traffic_used` set when a header carried upload/download
+            // but no usable total (a total of 0 is "unlimited" there), so a lone
+            // used figure would read as a plan that reported no quota but counts
+            // usage anyway — say the plain truth instead of inventing a "/ 共".
+            if (TrafficTotal is not double total)
             {
-                string used = FormatBytes(TrafficUsed ?? 0);
-                parts.Add(TrafficTotal is double total && total > 0
-                    ? $"流量 {used} / {FormatBytes(total)}"
-                    : $"流量 {used}");
+                return "这个源没报流量信息";
             }
+            var parts = new List<string>
+            {
+                $"已用 {(TrafficUsed is double usedBytes ? FormatQuota(usedBytes) : "未知")} / 共 {FormatQuota(total)}",
+            };
             if (ExpiresAtMs is double expires)
             {
                 parts.Add($"到期 {DateTimeOffset.FromUnixTimeMilliseconds((long)expires).ToLocalTime():yyyy-MM-dd}");
@@ -167,10 +238,21 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Deep copy the list row for the editor, so cancelling changes nothing.</summary>
+    public SubscriptionItem Clone()
+    {
+        var copy = new SubscriptionItem { Id = Id };
+        copy.CopyFrom(this);
+        return copy;
+    }
+
     public void CopyFrom(SubscriptionItem other)
     {
         Name = other.Name;
         Url = other.Url;
+        RenamePrefix = other.RenamePrefix;
+        Include = other.Include;
+        Exclude = other.Exclude;
         Enabled = other.Enabled;
         NodeCount = other.NodeCount;
         UpdateIntervalMinutes = other.UpdateIntervalMinutes;
@@ -180,6 +262,29 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
         TrafficTotal = other.TrafficTotal;
         ExpiresAtMs = other.ExpiresAtMs;
     }
+
+    /// <summary>
+    /// The whole row as `upsert_subscription` wants it: every field, snake_case,
+    /// with `id` passed through untouched. The core replaces the row wholesale,
+    /// so this is the only shape that cannot drop `node_count` / quota / last_error.
+    /// </summary>
+    public Dictionary<string, object?> ToUpsertPayload() => new()
+    {
+        ["id"] = Id,
+        ["name"] = Name,
+        ["url"] = Url,
+        ["rename_prefix"] = RenamePrefix,
+        ["include"] = Include,
+        ["exclude"] = Exclude,
+        ["enabled"] = Enabled,
+        ["update_interval_minutes"] = UpdateIntervalMinutes,
+        ["updated_at_ms"] = UpdatedAtMs,
+        ["node_count"] = NodeCount,
+        ["last_error"] = LastError,
+        ["traffic_used"] = TrafficUsed,
+        ["traffic_total"] = TrafficTotal,
+        ["expires_at_ms"] = ExpiresAtMs,
+    };
 
     private static string HumanInterval(int minutes)
     {
@@ -194,17 +299,24 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
         return $"{minutes} 分钟";
     }
 
-    private static string FormatBytes(double bytes)
+    /// <summary>Quota figures are read by humans in GB/MB; bytes are the wire unit.</summary>
+    private static string FormatQuota(double bytes)
     {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        double value = bytes;
-        int unit = 0;
-        while (value >= 1024 && unit < units.Length - 1)
+        const double megabyte = 1024d * 1024d;
+        const double gigabyte = megabyte * 1024d;
+        if (bytes >= gigabyte)
         {
-            value /= 1024;
-            unit++;
+            return $"{bytes / gigabyte:0.##} GB";
         }
-        return unit == 0 ? $"{value:0} {units[unit]}" : $"{value:0.#} {units[unit]}";
+        if (bytes >= megabyte)
+        {
+            return $"{bytes / megabyte:0.#} MB";
+        }
+        if (bytes >= 1024d)
+        {
+            return $"{bytes / 1024d:0.#} KB";
+        }
+        return $"{bytes:0} B";
     }
 
     private static readonly string[] Computed =
@@ -212,7 +324,8 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
         nameof(HasError), nameof(IsHealthy), nameof(IsNeverUpdated),
         nameof(ShowDisabledBadge), nameof(CanUpdate), nameof(UpdateLabel),
         nameof(NodesText), nameof(IntervalText), nameof(UpdatedText), nameof(MetaText),
-        nameof(ErrorText), nameof(ShowExtra), nameof(ExtraText),
+        nameof(ErrorText), nameof(ExtraText), nameof(EditAutomationId),
+        nameof(DisabledNoteText),
     ];
 
     private bool SetField<T>(ref T field, T value, [CallerMemberName] string? property = null)

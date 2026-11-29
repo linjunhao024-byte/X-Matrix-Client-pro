@@ -762,7 +762,9 @@ public sealed class CoreClient : IDisposable
         string id,
         CancellationToken cancellationToken = default)
     {
-        using var response = await _http.PostAsync(
+        // A pull is a network fetch done by the core, so it gets the slow pool:
+        // the 5 s fast budget would time the UI out long before the core answers.
+        using var response = await SlowHttp().PostAsync(
             "subscription/refresh_subscription",
             JsonBody(new { id }),
             cancellationToken);
@@ -771,6 +773,42 @@ public sealed class CoreClient : IDisposable
             JsonOptions,
             cancellationToken);
         return outcome ?? throw new CoreException("bad_response", "core 没有返回更新结果");
+    }
+
+    /// <summary>
+    /// Whole-row replace by `id`. The core re-validates name / url / regexes and
+    /// rejects the write (store untouched) with its own sentence, which the
+    /// window shows verbatim — this side deliberately does not second-guess the
+    /// Rust regex dialect with .NET's.
+    /// </summary>
+    public async Task<List<SubscriptionItem>> UpsertSubscriptionAsync(
+        SubscriptionItem subscription,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "subscription/upsert_subscription",
+            JsonBody(new { subscription = subscription.ToUpsertPayload() }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<SubscriptionItem>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Refresh every source whose interval has elapsed. Only successes come back
+    /// in the array; a failed source is recorded by the core as `last_error` on
+    /// the row, so callers must re-list to see failures.
+    /// </summary>
+    public async Task<List<RefreshOutcome>> RefreshDueAsync(
+        CancellationToken cancellationToken = default)
+    {
+        // Every due source is fetched by the core in this one call; the slow
+        // pool is the only budget that a handful of sources can fit inside.
+        using var response = await SlowHttp().PostAsync(
+            "subscription/refresh_due",
+            JsonBody(new { }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RefreshOutcome>(response, cancellationToken);
     }
 
     // ── profiles ─────────────────────────────────────────────────────────────

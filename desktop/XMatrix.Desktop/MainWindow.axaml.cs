@@ -215,7 +215,8 @@ public partial class MainWindow : Window
 
         _subscriptionsView = new SubscriptionsView();
         _subscriptionsView.RefreshRequested += async (_, _) => await RefreshAsync();
-        _subscriptionsView.CreateRequested += async (_, args) => await CreateSubscriptionAsync(args.Name, args.Url);
+        _subscriptionsView.RefreshDueRequested += async (_, _) => await RefreshDueSubscriptionsAsync();
+        _subscriptionsView.SaveRequested += async (_, args) => await SaveSubscriptionAsync(args.Draft, args.IsNew);
         _subscriptionsView.UpdateRequested += async (_, item) => await RefreshSubscriptionAsync(item.Id);
         _subscriptionsView.DeleteRequested += async (_, item) => await DeleteSubscriptionAsync(item);
 
@@ -2373,41 +2374,218 @@ public partial class MainWindow : Window
     // ---- subscriptions -----------------------------------------------------
 
     /// <summary>
-    /// Create, then pull once immediately. The list route returns every row, so
-    /// "which one is new" is the id-set difference; the pull's own failure is
-    /// written onto that row because the single-source route does not persist
-    /// last_error (only refresh_due does).
+    /// One save button for both modes.
+    ///
+    /// Edit: the draft is a clone of the list row, so the whole record travels
+    /// back untouched apart from the fields the user changed — `upsert` replaces
+    /// the row wholesale and would otherwise blank `node_count` / quota /
+    /// `last_error` / `rename_prefix`. A validation failure is the core's own
+    /// sentence, shown on `sub-error`; the core rejected the write, so nothing
+    /// is persisted and the list keeps its old row.
+    ///
+    /// Create: `create_subscription` only takes name + url and makes the core's
+    /// defaults. If the dialog also set prefix / regexes / interval / disabled,
+    /// one whole-row upsert built from the *created* row applies them, and a
+    /// failure there deletes the half-made row again so the list never carries a
+    /// subscription whose settings did not take.
     /// </summary>
-    private async Task CreateSubscriptionAsync(string name, string url)
+    private async Task SaveSubscriptionAsync(SubscriptionItem draft, bool isNew)
     {
         var client = _client;
         if (client is null)
         {
-            _subscriptionsView.ShowDialogError("core 未连接，先点刷新。");
+            _subscriptionsView.ShowEditorError("core 未连接，先点刷新列表。");
             return;
         }
+
+        if (!isNew)
+        {
+            bool filtersChanged = !string.Equals(
+                    _subscriptions.FirstOrDefault(row => row.Id == draft.Id)?.RenamePrefix,
+                    draft.RenamePrefix,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    _subscriptions.FirstOrDefault(row => row.Id == draft.Id)?.Include,
+                    draft.Include,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    _subscriptions.FirstOrDefault(row => row.Id == draft.Id)?.Exclude,
+                    draft.Exclude,
+                    StringComparison.Ordinal);
+            try
+            {
+                await client.UpsertSubscriptionAsync(draft);
+            }
+            catch (Exception error)
+            {
+                // Core's `validate()` rejected it (bad name/url/Rust regex) and
+                // did not write the store. Show its sentence, leave the form open.
+                Log($"保存订阅失败 {draft.Name}：{error.GetType().Name}: {error.Message}");
+                _subscriptionsView.ShowEditorError(error.Message);
+                return;
+            }
+            _subscriptionsView.CloseEditor();
+            await RefreshAsync();
+            string saved = $"已保存订阅「{draft.Name}」。";
+            if (filtersChanged)
+            {
+                saved += "改名前缀与包含/排除只在下一次拉取时生效，已有节点不会改名或删除。";
+            }
+            _subscriptionsView.ShowNotice(saved, false);
+            return;
+        }
+
         var known = _subscriptions.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         List<SubscriptionItem> list;
         try
         {
-            list = await client.CreateSubscriptionAsync(name, url);
+            list = await client.CreateSubscriptionAsync(draft.Name, draft.Url);
         }
         catch (Exception error)
         {
             Log($"新建订阅失败：{error.GetType().Name}: {error.Message}");
-            _subscriptionsView.ShowDialogError(error.Message);
+            _subscriptionsView.ShowEditorError(error.Message);
             return;
         }
         SubscriptionItem? created = list.FirstOrDefault(item => !known.Contains(item.Id));
-        _subscriptionsView.CloseDialog();
-        await RefreshAsync();
         if (created is null)
         {
+            _subscriptionsView.CloseEditor();
+            await RefreshAsync();
             _subscriptionsView.ShowNotice("已创建，但 core 返回的列表里找不到新增项；点「更新」手动拉一次。", true);
             return;
         }
-        _subscriptionsView.ShowNotice($"已添加「{name}」；正在按地址拉取…", false);
+
+        bool needsUpsert =
+            !string.Equals(created.RenamePrefix, draft.RenamePrefix, StringComparison.Ordinal)
+            || !string.Equals(created.Include, draft.Include, StringComparison.Ordinal)
+            || !string.Equals(created.Exclude, draft.Exclude, StringComparison.Ordinal)
+            || created.Enabled != draft.Enabled
+            || created.UpdateIntervalMinutes != draft.UpdateIntervalMinutes;
+        if (needsUpsert)
+        {
+            // Start from the row the core just made: its id, node_count,
+            // timestamps and quota are authoritative; only the dialog's fields
+            // are overlaid.
+            var payload = created.Clone();
+            payload.Name = draft.Name;
+            payload.Url = draft.Url;
+            payload.RenamePrefix = draft.RenamePrefix;
+            payload.Include = draft.Include;
+            payload.Exclude = draft.Exclude;
+            payload.UpdateIntervalMinutes = draft.UpdateIntervalMinutes;
+            payload.Enabled = draft.Enabled;
+            try
+            {
+                await client.UpsertSubscriptionAsync(payload);
+            }
+            catch (Exception error)
+            {
+                Log($"新建订阅的设置在 upsert 时失败 {draft.Name}：{error.GetType().Name}: {error.Message}");
+                string message = error.Message;
+                try
+                {
+                    await client.DeleteSubscriptionAsync(created.Id);
+                }
+                catch (Exception undo)
+                {
+                    Log($"回滚新建订阅失败 {created.Id}：{undo.GetType().Name}: {undo.Message}");
+                    message += $"（这条订阅已建出来，但设置没写进去，也删不掉：{undo.Message}）";
+                }
+                _subscriptionsView.ShowEditorError(message);
+                return;
+            }
+        }
+
+        _subscriptionsView.CloseEditor();
+        await RefreshAsync();
+        _subscriptionsView.ShowNotice($"已添加「{draft.Name}」；正在按地址拉取…", false);
         await RefreshSubscriptionAsync(created.Id);
+    }
+
+    /// <summary>
+    /// `POST /subscription/refresh_due`: only sources whose interval elapsed, as
+    /// computed by the same rule as the Rust `Subscription::is_due`. Successes
+    /// come back in the array; failures do not — the core records them as
+    /// `last_error` on the row — so the list is re-read and any due id that the
+    /// array does not cover is reported from its row, comparing against the
+    /// snapshot taken before the call so an old error is not blamed on this run.
+    /// </summary>
+    private async Task RefreshDueSubscriptionsAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _subscriptionsView.ShowNotice("core 未连接，无法检查到期订阅。", true);
+            return;
+        }
+
+        long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var due = _subscriptions
+            .Where(item => item.Enabled
+                && item.UpdateIntervalMinutes > 0
+                && (item.UpdatedAtMs is not double last || nowMs - last >= item.UpdateIntervalMinutes * 60_000L))
+            .ToList();
+        var before = due.ToDictionary(
+            item => item.Id,
+            item => (item.LastError, item.UpdatedAtMs),
+            StringComparer.Ordinal);
+
+        _subscriptionsView.ShowNotice("正在检查到期订阅…", false);
+        List<RefreshOutcome> outcomes;
+        try
+        {
+            outcomes = await client.RefreshDueAsync();
+        }
+        catch (Exception error)
+        {
+            Log($"检查到期订阅失败：{error.GetType().Name}: {error.Message}");
+            _subscriptionsView.ShowNotice($"检查到期失败：{error.Message}", true);
+            return;
+        }
+
+        await RefreshAsync();
+
+        var lines = new List<string>();
+        var covered = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var outcome in outcomes)
+        {
+            if (outcome.Subscription is not { } subscription)
+            {
+                continue;
+            }
+            covered.Add(subscription.Id);
+            lines.Add($"「{subscription.Name}」更新了 {outcome.Imported} 个节点");
+        }
+        bool anyFailure = false;
+        foreach (var id in due.Select(item => item.Id).Where(id => !covered.Contains(id)))
+        {
+            var row = _subscriptions.FirstOrDefault(item => item.Id == id);
+            if (row is null)
+            {
+                continue;
+            }
+            before.TryGetValue(id, out var previous);
+            bool failedNow = !string.IsNullOrEmpty(row.LastError)
+                && (!string.Equals(previous.LastError, row.LastError, StringComparison.Ordinal)
+                    || previous.UpdatedAtMs != row.UpdatedAtMs);
+            if (failedNow)
+            {
+                anyFailure = true;
+                lines.Add($"「{row.Name}」失败：{row.LastError}");
+            }
+            else
+            {
+                lines.Add($"「{row.Name}」这次没有结果：core 没返回它，也没记下错误。");
+            }
+        }
+
+        if (lines.Count == 0)
+        {
+            _subscriptionsView.ShowNotice("没有到期的订阅", false);
+            return;
+        }
+        _subscriptionsView.ShowNotice(string.Join("\n", lines), anyFailure);
     }
 
     private async Task RefreshSubscriptionAsync(string id)

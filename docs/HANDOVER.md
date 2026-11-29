@@ -1,3 +1,13 @@
+### §0.41 P4 切片 6：订阅编辑、到期检查与流量行
+
+- 通道：`/subscription/upsert_subscription`（**整条替换**，14 字段 snake_case）、`/subscription/refresh_due`（`{}`，失败不进返回数组）。
+- `Models/SubscriptionItem.cs` 补齐 `rename_prefix`/`include`/`exclude`；`Clone()` 显式拷 `Id`（`CopyFrom` 不拷），`ToUpsertPayload()` 发全 14 字段，所以编辑不会抹掉 `node_count`/`updated_at`/`last_error`/流量三项。
+- 行上：节点数、相对时间（或「从未更新」）、`last_error` 红字原话、`已停用` 徽章 + 「停用后不再自动刷新，也不进内核」、流量缺 `traffic_total` 时只写「这个源没报流量信息」。
+- `refresh_due`：本地按 `is_due` 规则算到期集合，调用后重拉列表、用调用前快照比对 `last_error`/`updated_at` 归因失败；空数组写「没有到期的订阅」。
+- 非法正则不做前端校验（Rust `regex` 与 .NET 语法不同），照抄 core 的 `只保留的名字正则写错了：…` / `排除的名字正则写错了：…`。
+- 验收：`docs/ACCEPTANCE.md` §85；脚本 `D:/tmp/shots/p4s6-accept.sh <label> s6`、驱动 `D:/tmp/shots/gen_p4s6.py`。
+- 坑：`sub-enabled` 是 CheckBox，`InvokePattern` 不支持，必须 `TogglePattern.Toggle()`；侧栏是 `nav-subscriptions` 不是 `nav-subs`；`record_refresh_error` 会同时推进 `updated_at_ms`（所以失败后立刻再点会说「没有到期的订阅」）。
+
 ### §0.40 P4 切片 5：真实延迟、带宽与内核信息
 
 - 通道：`/engine/proxy_latency`、`/engine/proxy_speed`（慢通道）、`/engine/node_delay`（慢通道）、`/engine/engine_kinds`、`/engine/engine_binaries`、`/engine/engine_version`、`/engine/engine_config_preview`（入参是 `nodeId`，不是 `node_id`）。
