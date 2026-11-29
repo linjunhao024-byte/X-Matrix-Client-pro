@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <!-- xunit.v3 runs on Microsoft.Testing.Platform, which executes the tests
+         inside this executable instead of launching a VSTest testhost. That avoids
+         a sandbox quirk on this machine: the VSTest testhost is denied
+         OpenProcess on the parent dotnet process (Win32Exception 5) and aborts
+         before a single test runs. MTP has no such parent watcher. -->
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XMatrix.Desktop\XMatrix.Desktop.csproj" />
+  </ItemGroup>
+
+</Project>

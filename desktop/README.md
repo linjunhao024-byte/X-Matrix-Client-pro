@@ -16,6 +16,15 @@ dotnet build desktop\XMatrix.Desktop\XMatrix.Desktop.csproj -c Debug
 
 产物：`desktop\XMatrix.Desktop\bin\Debug\net10.0\XMatrix.Desktop.exe`。
 
+## 单测
+
+```powershell
+$env:DOTNET_ROOT = 'D:\CODE.config\dotnet'
+dotnet run --project desktop\XMatrix.Desktop.Tests\XMatrix.Desktop.Tests.csproj -c Release
+```
+
+29 项纯函数测试（组合键解析与 id 映射、主题与强调色的 HSL/对比度、语言目录、二维码分段）。用 **xunit.v3 + Microsoft.Testing.Platform**（`desktop/global.json` 只声明 test runner，不锁 SDK），测试在进程内执行、不另起 VSTest testhost —— 这台机器的沙箱会拒绝 testhost 对父进程的 `OpenProcess`，`dotnet test` 在那条路上会一条都跑不了。末尾打印 `=== TEST EXECUTION SUMMARY ===`。
+
 ## 和 core 一起跑
 
 两个进程必须用**同一个 Windows 用户**跑，因为端点文件在用户 AppData 下。

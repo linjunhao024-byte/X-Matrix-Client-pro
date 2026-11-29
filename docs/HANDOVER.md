@@ -58,6 +58,7 @@
 | IPC 命令 | **98**（`README.md:81`/`ARCHITECTURE.md:277` 已同步） |
 | Rust 单测 | **669 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10、P4 S1 +4、J1 +3、J3 +2、J4 +6） |
 | 前端检查 | `npm run check` 全绿：vue-tsc / architecture（72 文件）/ contract / vitest **139**（14 文件） |
+| 桌面单测 | **29 passed**（`desktop/XMatrix.Desktop.Tests`，xunit.v3 走 MTP：`dotnet run --project desktop\XMatrix.Desktop.Tests\XMatrix.Desktop.Tests.csproj -c Release`） |
 | i18n | **873** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
 | 桌面产物 | 桌面上的旧副本**已不存在**；产物是 `src-tauri/target/release/x-matrix.exe`（11,115,008 B @2026-11-26 15:27，md5 `2b48cd496cca5602f609be5c0d729e25`，含 §62 那处订阅刷新修复），以及安装包 `src-tauri/target/release/bundle/msi/X-Matrix_0.1.0_x64_en-US.msi`（5,156,864 B，md5 `5ded88e8bac04a0d706b446d6fc9916c`）与 `bundle/nsis/X-Matrix_0.1.0_x64-setup.exe`（3,587,292 B）——两个包都是同一次带 bundle 的构建产的，§62 的 E2E 就是用这个 MSI 验的 |
 | 验收文档 | `docs/ACCEPTANCE.md` §0–§66（§7 历史空缺，编号不连续但内容完整；§66 是 Avalonia P0） |
@@ -812,3 +813,11 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 
 **坑**：真机跑的是哪个 core 要对得上改的代码——c1/c2 两轮失败是因为 `C:\t2\x-matrix.exe` 还是 J3 那版（无条件应用自启）；换成 J4 的新 core（10,989,056 B md5 `128c1c567e27cd196023a0185dcffc22`）后一次全绿。`findstr === DONE` 会命中上一轮残留日志，runner 每轮开头必须删日志。
 
+### §0.49 P4 切片 8：壳自己的全局热键（2026-11-30）
+
+- 新增 `desktop/XMatrix.Desktop/Services/Hotkeys.cs`（466 行）：与 `src-tauri/src/hotkeys.rs` 逐字对齐的组合键解析与七条错误文案、id 1–4 映射、`HotkeyService`（`Win32Properties.AddWndProcHookCallback` 拦 `WM_HOTKEY=0x0312`，`RegisterHotKey(hwnd, id, mods|MOD_NOREPEAT, vk)`，`GetLastWin32Error` 判 1409，改一条就全量注销重注册，注册结果写 `shell.log`）。
+- `MainWindow.axaml.cs`：`AttachHotkeys`/`DispatchHotkey`/`RunHotkeyAsync`/`ToggleEngineHotkeyAsync`/`ToggleWindowHotkey`/`CycleModeHotkeyAsync`，四个注册时机（初始化、刷新、保存后、重读后），退出时注销。真机验收时补了两处：`RefreshStatusOnlyAsync()`（热键先取活的 `/status` 再判断，否则会从过期缓存出发，实测出现过「只落盘」）与成功分支的 `Log` 行（静默成功等于不可验）。
+- 设置页每行显示「已注册（组合键）」或 core 的原话；坏一条不影响另外三条（实测 `Nope` 只坏自己）。
+- 新增 `desktop/XMatrix.Desktop.Tests/`（xunit.v3，29 项，`dotnet run --project desktop\XMatrix.Desktop.Tests\XMatrix.Desktop.Tests.csproj -c Release` 跑，MTP 进程内执行）与 `desktop/global.json`（只声明 test runner，不锁 SDK）。
+- 真机 12 条判据全过（§93）：四条注册、消息钩子、启停 0.2–0.7 s、显隐与前置、模式 `rule→global` 且 PID 变、测速 `delay_ms=30`、坏组合键隔离、`/shutdown` 干净、`ProxyEnable=0`。
+- 未验：真键盘（`PostMessage` 绕过键盘驱动与注册匹配）、1409 被占用时的页面提示、两条热键同值时 core 拒绝后壳的显示。

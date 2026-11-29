@@ -3718,3 +3718,48 @@ Avalonia 壳只跟 `x-matrix.exe --serve` 说话，而「启动自动连接、�
 - 判据 1–6 是这一轮真机实测；判据 3 的「5 秒内」实测是同一秒发现（轮询窗口 500 ms）。
 - **没验**：订阅到期自动刷新的真实到期场景（种子无到期订阅，60 s 扫描空转）、`test_on_start` 的启动测速（会真的打测速地址，留 S8 一起验）、`auto_connect` 失败路径（内核缺失/端口被占时只记日志，没有可观测的对外信号）。
 - 两个一次性任务线程是 detached（为了 3 秒内能 `/shutdown`），极端情况下「刚 `auto_connect` 起来就被 `/shutdown`」会留下一个孤儿内核——这是设计取舍，记在这里而不是假装没有。
+
+### §93 壳自己的全局热键（P4 切片 8 / 2026-11-30）
+
+**为什么有这一节。** Tauri 版的四个热键注册在 `src-tauri/src/lib.rs` 里，随主窗口进程活着。重写成 Avalonia 壳之后，core 变成无窗口的 `--serve` 进程，热键必须由壳自己注册、自己接收、自己转成四个动作。这一节要证的是：四个 `Ctrl+Alt+F9…F12` 真的注册上了、`WM_HOTKEY` 真的进了壳的消息循环、四个动作真的各干各的事、坏掉一个组合键不会连累另外三个。
+
+**验法。** 云电脑 `cloud-pc-test`（`100.115.220.67`），`./s8-accept.sh s8d --publish`：自包含发布 219 文件 → 推 core（`10,999,808 B`）与种子（`auto_connect=false`、`system_proxy=false`、`mode=rule`、四条热键 `Ctrl+Alt+F9…F12`）→ 清空 `%APPDATA%\com.xmatrix.client` 后铺 `engines\` 与种子 → `schtasks /it` 在交互会话里起 `x-matrix.exe --serve` 和壳 → 驱动用 `PostMessage(hwnd, 0x0312, id, 0)` 依次触发 id 1..4（真键盘走不到别的进程的 `RegisterHotKey`，这一点与 §60 同）→ 每一步读 `/status`、数 `xray.exe`、读 `HKCU\…\Internet Settings\ProxyEnable`、读壳自己写的 `app\shell.log` → 收尾用 core 的 `/shutdown` 让产品自己还原代理。另跑 `./s8-badhot.sh`：把 `hotkey_mode` 改成 `Nope`，只起壳 10 秒，看注册日志。
+
+**判据（12 行，全部实测）**
+
+| # | 要证的事 | 实测证据 | 结论 |
+|---|---|---|---|
+| 1 | 壳编译干净 | `dotnet build -c Release` 0 警告 0 错误 | ✅ |
+| 2 | 四条热键都注册上 | `shell.log` 四行「已注册 启动/停止内核 → Ctrl+Alt+F9（id=1）」…「测速全部节点 → Ctrl+Alt+F12（id=4）」 | ✅ |
+| 3 | 消息钩子挂在主窗口 | `热键：消息钩子已挂到主窗口 hwnd=0x4F0364`，与驱动 `EnumWindows` 得到的句柄一致 | ✅ |
+| 4 | 热键 1 启动内核 | `k1 after hotkey 1: running=True pid=3016 kind=xray kernels=1` | ✅ |
+| 5 | 热键 1 再按停止 | `k2 after hotkey 1 again: running=False kernels=0` | ✅ |
+| 6 | 热键 2 收起窗口 | `w1 after hotkey 2: visible=False` | ✅ |
+| 7 | 热键 2 再按恢复并前置 | `w2 … visible=True foreground=7865332 hwnd=7865332`（前台句柄就是主窗口） | ✅ |
+| 8 | 热键 3 切模式并重启内核 | `m1 running=True pid=6344 mode=rule` → `m2 store mode=global status mode=global running=True pid=4600 pid changed=True`；`shell.log`「已切到代理模式 全局，内核已按新配置重启（Xray · pid 4600）」 | ✅ |
+| 9 | 热键 4 测全部节点 | `t1 probed=1`，`/node/node_probes` 里 `vless-…-0 delay_ms=30`、`vless-demo-hk-1 delay_ms=null`（不可达就写 null，不编数字） | ✅ |
+| 10 | 坏组合键只坏自己 | `hotkey_mode=Nope` 时：`热键：切换代理模式「Nope」解析失败：看不懂「Nope」这个按键；可以是 A–Z、0–9、F1–F24，或 Space/Enter/Tab/Esc/方向键`，同时 1/2/4 三条「已注册」照旧 | ✅ |
+| 11 | 退出走 core 的 `/shutdown` | `x2 shutdown: {"ok":true}`、`x3 endpoint exists: False`、`x4 cores left: 0` | ✅ |
+| 12 | 全程不碰系统代理 | 每轮 `ProxyEnable REG_DWORD 0x0`（种子 `system_proxy=false`） | ✅ |
+
+**当场发现并修掉的两个缺陷。**
+
+1. **热键从缓存的 `/status` 做决定。** 第一次真机里，驱动用 `/engine/engine_start` 把内核拉起来后立刻按热键 3，壳的 `_status` 还是 0.4 秒前的「未运行」，于是走了「只落盘，下次启动生效」的分支：`store.json` 的 `mode` 已经变 `global`，但内核还在用 `rule` 跑、PID 没变。这不是热键独有的问题——托盘菜单、另一个页面的按钮、core 的自动重启都会让这份缓存过时。修法：`MainWindow.axaml.cs` 新增 `RefreshStatusOnlyAsync()`（只取 `/status` 并写回 `_status`，失败保留旧值而不是清成「未运行」），`ToggleEngineHotkeyAsync()` 与 `CycleModeHotkeyAsync()` 在做判断前都先调它。修后同一轮：`m1 pid=6344 mode=rule` → `m2 pid=4600 mode=global`。
+2. **热键动作成功时没有日志。** 第一次验收时 `shell.log` 里只有「触发」「切换代理模式 rule → global」，然后什么都没有——成功路径只写状态栏、不写日志，从外面看像卡住。修法：成功分支补一行 `Log($"热键：{message}（core 现在 mode=…, pid=…）")`。日志是外部唯一的证据来源，静默成功等于不可验。
+
+**设计理由。**
+
+- **注册在壳、执行也走 HTTP。** 热键必须挂在有窗口句柄的进程上（`RegisterHotKey` 要 hwnd），而业务都在 core 里；两者只通过既有的 `/engine/*`、`/settings/*`、`/node/*` 通道说话，不新增 IPC 面。
+- **失败要按 core 的原话显示。** 组合键解析在 shell 与 core 里有同一份语法与同一批文案（`Services/Hotkeys.cs` 与 `src-tauri/src/hotkeys.rs` 对齐），注册失败用 `GetLastWin32Error` 判定 1409（已被别的程序占用）并把系统错误翻成「这个组合键已经被别的程序占用」；不把「注册失败」写成「已启用」。
+- **全量注销再注册。** 改一条热键就整组重来，避免「旧的还挂着、新的没注册上」这种半状态；注册前先看签名（`RegisterHotkeysFromDocument(force)`），普通刷新不会反复 churn 系统注册表。
+- **非法组合键不阻断其它三条。** 一条解析失败时那条显示原话、其余三条照常注册。用户改错一个字不该把已经好用的三个快捷键一起废掉。
+
+**坑。**
+
+1. **隐藏窗口的 `MainWindowHandle` 是 0。** 驱动一开始用 `Get-Process … MainWindowHandle` 拿句柄，热键 2 收起窗口后再去拿就得到 0，后续两次「热键没反应」全是驱动的错。改成 `EnumWindows` + `GetWindowThreadProcessId` 按 PID 找顶层窗口，并把句柄在开头缓存一次。
+2. **测速结果不在 `/nodes` 里。** `/nodes` 只回 `id/name/protocol/host/port` 五个字段（有测试钉着），延迟在 `/node/node_probes` 的 `delay_ms` 上。驱动第一版拿 `/nodes` 找 `latency_ms`，永远 0 条。
+3. **驱动阶段名要和日志文件名一致。** `run-s8.bat` 里原本写死 `-Phase s8`，而 runner 按 `<label>` 找 `C:\t4\s8-<label>.txt`，第一次跑完拉不到日志，只能上机器 `dir` 才看见 `s8-s8.txt`。改成 heredoc 里插 `$LABEL`。
+4. **`timeout /t` 之后要留够壳的启动时间。** 壳先连 core、再挂热键钩子、再注册四条，实测要 2–3 秒；驱动 `ShellWindow` 最多等 18 秒，够了，但 `bat` 里 core 与壳之间只隔 3 秒时偶发「端点还没写出来」，加到 6 秒之后稳定。
+5. **托盘/隐藏态下的自动化只能靠消息。** 窗口收起来后 UIA 读不到任何东西，驱动只能 `PostMessage`；这也是为什么这一节用 `WM_HOTKEY` 而不去模拟真键盘——真键盘在 RDP 断开的会话里根本送不到目标进程（§60 的结论）。
+
+**一句实话。** 这一节证的是「消息进来了、四个动作按设计执行了」，不是「真手指按下去有反应」：`PostMessage(0x0312, id)` 绕过键盘驱动与 `RegisterHotKey` 的匹配逻辑，只证明壳的消息循环、id 映射与动作实现是对的。真键盘还需要一台能被人按的机器（用户自测项）。另外未验：两条热键改成同一个组合键时 core 的 `validate()` 拒绝后壳的显示、注册被 1409 占用时的页面提示（代码路径已写，没有可复现的占用者）、高 DPI 下热键在窗口隐藏时的行为。

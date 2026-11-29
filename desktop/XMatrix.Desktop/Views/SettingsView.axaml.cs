@@ -42,6 +42,14 @@ public partial class SettingsView : UserControl
     private bool _canRestore;
     private IReadOnlyList<string> _staleItems = [];
 
+    /// <summary>
+    /// The last answer from the shell's own <c>RegisterHotKey</c> round, kept so a
+    /// later <see cref="FillFrom"/> (a refresh re-reads the document) does not
+    /// wipe the「已注册」/failure lines the hotkey card just painted. Null until
+    /// the window has tried to register.
+    /// </summary>
+    private IReadOnlyList<HotkeyRegistration>? _hotkeyResults;
+
     public SettingsView()
     {
         InitializeComponent();
@@ -643,6 +651,110 @@ public partial class SettingsView : UserControl
         hint.IsVisible = empty;
     }
 
+    // ---- P4-S8: what the shell's own RegisterHotKey actually answered ------
+
+    /// <summary>
+    /// Paint one line per hotkey row from the shell's registration round: 「已注册」
+    /// or the verbatim reason it failed, and raise the page-top banner when any
+    /// chord the user asked for did not take. A blank row is intentionally off and
+    /// is not a failure.
+    /// </summary>
+    public void ShowHotkeyRegistration(IReadOnlyList<HotkeyRegistration> results)
+    {
+        _hotkeyResults = results;
+        ApplyHotkeyResults();
+    }
+
+    /// <summary>
+    /// No message hook, or no window handle: every row says why, and the banner
+    /// is up. Never silent — a switch that looks on while nothing is registered is
+    /// the exact bug this slice exists to remove.
+    /// </summary>
+    public void ShowHotkeyUnavailable(string reason)
+    {
+        // Model an "all four refused" round so a later FillFrom (any refresh)
+        // repaints the same thing instead of quietly clearing the complaint.
+        var boxes = HotkeyBoxes();
+        _hotkeyResults = HotkeyActions.All
+            .Select(action => new HotkeyRegistration
+            {
+                Action = action,
+                Raw = (boxes[action].Text ?? string.Empty).Trim(),
+                Status = HotkeyParseStatus.Invalid,
+                Message = reason,
+            })
+            .ToList();
+        ApplyHotkeyResults();
+        HotkeyBannerText.Text = "全局热键不可用：" + reason;
+        HotkeyBanner.IsVisible = true;
+    }
+
+    private Dictionary<HotkeyAction, TextBox> HotkeyBoxes() => new()
+    {
+        [HotkeyAction.Toggle] = HotkeyToggleBox,
+        [HotkeyAction.Window] = HotkeyWindowBox,
+        [HotkeyAction.Mode] = HotkeyModeBox,
+        [HotkeyAction.TestAll] = HotkeyTestAllBox,
+    };
+
+    private void ApplyHotkeyResults()
+    {
+        if (_hotkeyResults is null)
+        {
+            return;
+        }
+
+        var rows = new Dictionary<HotkeyAction, TextBlock>
+        {
+            [HotkeyAction.Toggle] = HotkeyToggleHint,
+            [HotkeyAction.Window] = HotkeyWindowHint,
+            [HotkeyAction.Mode] = HotkeyModeHint,
+            [HotkeyAction.TestAll] = HotkeyTestAllHint,
+        };
+
+        int failed = 0;
+        string? first = null;
+        foreach (HotkeyRegistration result in _hotkeyResults)
+        {
+            if (!rows.TryGetValue(result.Action, out TextBlock? hint))
+            {
+                continue;
+            }
+
+            switch (result.Status)
+            {
+                case HotkeyParseStatus.Disabled:
+                    SetHotkeyHint(hint, string.Empty);
+                    break;
+                case HotkeyParseStatus.Ok:
+                    hint.Text = result.Message;
+                    hint.Classes.Set("muted", true);
+                    hint.Classes.Set("field-error", false);
+                    hint.IsVisible = true;
+                    break;
+                default:
+                    hint.Text = result.Message;
+                    hint.Classes.Set("muted", false);
+                    hint.Classes.Set("field-error", true);
+                    hint.IsVisible = true;
+                    failed++;
+                    first ??= $"{result.Action.DisplayName()}：{result.Message}";
+                    break;
+            }
+        }
+
+        if (failed > 0)
+        {
+            HotkeyBannerText.Text = $"有 {failed} 条全局热键没注册上。{first}";
+            HotkeyBanner.IsVisible = true;
+        }
+        else
+        {
+            HotkeyBannerText.Text = string.Empty;
+            HotkeyBanner.IsVisible = false;
+        }
+    }
+
     private void FillFrom(JsonObject document)
     {
         _loading = true;
@@ -706,9 +818,18 @@ public partial class SettingsView : UserControl
             // TextChanged already ran per box, but a same-value assignment raises no
             // event, so refresh all four explicitly: a rejected row must not keep
             // its old red sentence after a successful save re-reads the document.
-            foreach ((TextBox box, TextBlock hint) in HotkeyRows())
+            // P4-S8: prefer the last registration answer (「已注册」/failure) over
+            // the empty default, so a refresh does not erase what the OS said.
+            if (_hotkeyResults is not null)
             {
-                SetHotkeyHint(hint, box.Text);
+                ApplyHotkeyResults();
+            }
+            else
+            {
+                foreach ((TextBox box, TextBlock hint) in HotkeyRows())
+                {
+                    SetHotkeyHint(hint, box.Text);
+                }
             }
 
             PromptElevationCheck.IsChecked = SettingsDocument.Flag(document, "prompt_elevation", true);

@@ -97,6 +97,16 @@ public partial class MainWindow : Window
     // hidden, and lets a restarted core be picked up without showing the window.
     private DispatcherTimer? _trayHeartbeat;
     private bool _trayHeartbeatBusy;
+
+    /// <summary>
+    /// P4-S8: the shell's own global hotkeys. One instance per window; it owns the
+    /// message hook and the four <c>RegisterHotKey</c> registrations.
+    /// </summary>
+    private HotkeyService? _hotkeys;
+
+    /// <summary>The four raw chord strings last registered, so a refresh that did
+    /// not change the document does not unregister and re-register every tick.</summary>
+    private string? _hotkeySignature;
     private DateTime _lastCoreRecoveryUtc;
 
     public MainWindow()
@@ -555,6 +565,264 @@ public partial class MainWindow : Window
 
         tray.UpdateStatus(_status?.Running);
         StartTrayHeartbeat();
+        // P4-S8: attach the hotkey hook now, before the window is shown. Showing
+        // is what creates the HWND in the common path, but TryGetPlatformHandle
+        // materialises it here too, so a start_minimized launch (which never
+        // calls Show) still owns registered chords. The settings document is only
+        // read later by RefreshAsync; RenderConnected re-runs the registration
+        // once it is available.
+        AttachHotkeys();
+    }
+
+    // ---- P4-S8: global hotkeys -------------------------------------------
+
+    /// <summary>
+    /// Wire the shell's own hotkeys: one Win32 message hook on the main window,
+    /// then register whatever the settings document currently holds. Called from
+    /// <see cref="InitializeShell"/> (both a shown and a hidden launch) and again
+    /// from <see cref="RenderConnected"/> after the document is read.
+    /// </summary>
+    private void AttachHotkeys()
+    {
+        if (_hotkeys is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            IntPtr handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (handle == IntPtr.Zero)
+            {
+                const string reason = "拿不到主窗口句柄，无法注册全局热键";
+                Log($"热键：{reason}。");
+                _settingsView.ShowHotkeyUnavailable("未注册（拿不到主窗口句柄）");
+                return;
+            }
+
+            _hotkeys = new HotkeyService(this, handle, DispatchHotkey);
+            Log($"热键：消息钩子已挂到主窗口 hwnd=0x{handle.ToInt64():X}。");
+            RegisterHotkeysFromDocument(force: true);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _settingsView.ShowHotkeyUnavailable($"未注册（初始化失败：{error.Message}）");
+        }
+    }
+
+    /// <summary>
+    /// WndProc runs on the UI thread already; the dispatch is posted so a chord
+    /// handler that awaits core calls never runs inside the message pump.
+    /// </summary>
+    private void DispatchHotkey(HotkeyAction action)
+    {
+        Log($"热键：触发 {action.DisplayName()}（id={(int)action}）。");
+        Dispatcher.UIThread.Post(() => _ = RunHotkeyAsync(action));
+    }
+
+    private async Task RunHotkeyAsync(HotkeyAction action)
+    {
+        try
+        {
+            switch (action)
+            {
+                case HotkeyAction.Toggle:
+                    await ToggleEngineHotkeyAsync();
+                    break;
+                case HotkeyAction.Window:
+                    ToggleWindowHotkey();
+                    break;
+                case HotkeyAction.Mode:
+                    await CycleModeHotkeyAsync();
+                    break;
+                case HotkeyAction.TestAll:
+                    await ProbeAllAsync();
+                    break;
+            }
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            Log($"热键：{action.DisplayName()} 执行失败：{error.GetType().Name}: {error.Message}");
+            StatusText.Text = $"快捷键执行失败：{error.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Toggle: running → stop; stopped → start the same node priority the settings
+    /// page uses (a running kernel cannot exist here, so: node page selection,
+    /// then <c>last_node_id</c>), with the node page's engine kind.
+    /// </summary>
+    private async Task ToggleEngineHotkeyAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            StatusText.Text = "core 未连接，先点刷新。";
+            return;
+        }
+
+        // The cached status lags whenever the kernel was started or stopped by
+        // something other than this window (tray menu, another page's button, a
+        // core restart). A hotkey that decides from a stale copy either starts a
+        // second kernel or silently "only saves", so ask the core first.
+        await RefreshStatusOnlyAsync();
+        bool running = _status?.Running == true;
+        Log($"热键：启停内核（当前 running={running}）。");
+        if (running)
+        {
+            await StopEngineAsync();
+            return;
+        }
+
+        string? nodeId = _nodesView.SelectedNode?.Id;
+        if (string.IsNullOrEmpty(nodeId) && _settingsDocument is { } document)
+        {
+            string stored = SettingsDocument.Str(document, "last_node_id", string.Empty);
+            nodeId = stored.Length > 0 ? stored : null;
+        }
+        // Last resort: the same first-node fallback the home page's 启动 button
+        // uses, so a fresh profile with no explicit selection can still start.
+        nodeId ??= _nodes.FirstOrDefault()?.Id;
+        if (string.IsNullOrEmpty(nodeId))
+        {
+            StatusText.Text = "没有可用的节点：先在节点页选一个，再按快捷键启停。";
+            return;
+        }
+
+        string kind = _nodesView.EngineKind;
+        string id = nodeId!;
+        await RunBusyAsync(
+            $"快捷键启动内核（{(kind == "sing-box" ? "sing-box" : "Xray")}）…",
+            () => client.StartAsync(id, kind));
+    }
+
+    /// <summary>Window: hide when it is up; restore (show + activate + un-minimise) when not.</summary>
+    private void ToggleWindowHotkey()
+    {
+        bool up = IsVisible && WindowState != WindowState.Minimized;
+        Log($"热键：显示/隐藏窗口（IsVisible={IsVisible}, state={WindowState}）。");
+        if (up)
+        {
+            Hide();
+            return;
+        }
+        RestoreFromTray();
+    }
+
+    /// <summary>
+    /// Mode: walk rule → global → direct → rule. Save first (whole document, new
+    /// mode) so the change is persisted even with the kernel off; then ask the
+    /// core to restart the running kernel so it picks the new mode up.
+    /// </summary>
+    private async Task CycleModeHotkeyAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            StatusText.Text = "core 未连接，先点刷新。";
+            return;
+        }
+        if (_settingsDocument is not { } current)
+        {
+            StatusText.Text = "还没读到设置，先点刷新再切模式。";
+            return;
+        }
+
+        // Same reason as the toggle hotkey: decide from the core's live status, not
+        // from the copy this window last painted.
+        await RefreshStatusOnlyAsync();
+        string mode = _status is { Running: true, Mode: { Length: > 0 } liveMode } ? liveMode : _mode ?? "rule";
+        string next = mode switch
+        {
+            "rule" => "global",
+            "global" => "direct",
+            "direct" => "rule",
+            _ => "rule",
+        };
+        Log($"热键：切换代理模式 {mode} → {next}。");
+
+        try
+        {
+            JsonObject payload = (JsonObject)current.DeepClone();
+            payload["mode"] = next;
+            JsonObject saved = await client.SaveSettingsAsync(payload, null);
+            _settingsDocument = saved;
+            _mode = SettingsDocument.Str(saved, "mode", next);
+            _settingsView.LoadDocument(saved);
+            _settingsView.SetModeRun(_status?.Running == true ? _status.Mode : null, _status?.Running ?? false);
+
+            string message;
+            if (_status is { Running: true, NodeId: { Length: > 0 } nodeId })
+            {
+                string kind = _status.Kind is { Length: > 0 } runningKind ? runningKind : _nodesView.EngineKind;
+                CoreStatus applied = await client.EngineApplyAsync(nodeId, kind);
+                _status = applied;
+                message = $"已切到代理模式 {CoreStatus.ModeLabel(next)}，内核已按新配置重启（{applied.KindLabel} · pid {applied.Pid}）。";
+            }
+            else
+            {
+                message = $"已切到代理模式 {CoreStatus.ModeLabel(next)}（内核没在跑，只落盘，下次启动生效）。";
+            }
+
+            await RefreshAsync();
+            StatusText.Text = message;
+            // The acceptance driver reads shell.log; a silent success would look
+            // like a hang from the outside (S8, §93).
+            Log($"热键：{message}（core 现在 mode={_status?.Mode ?? "?"}, pid={_status?.Pid ?? 0}）");
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            Log($"热键：切换代理模式失败：{error.GetType().Name}: {error.Message}");
+            StatusText.Text = $"切换模式失败：{error.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Register the four chords from the current document. Re-registering is a
+    /// full unregister-then-register (the task requires it); the signature guard
+    /// keeps a per-tick refresh from churning the OS registrations.
+    /// </summary>
+    private void RegisterHotkeysFromDocument(bool force)
+    {
+        if (_hotkeys is null || _settingsDocument is not { } document)
+        {
+            return;
+        }
+        RegisterHotkeysFrom(document, force);
+    }
+
+    /// <summary>
+    /// The real work: read the four chord strings out of <paramref name="document"/>
+    /// and hand them to the service. Also used on a rejected save, so the hints and
+    /// shell.log describe what the user just typed even when the core refuses the
+    /// whole document before it is stored.
+    /// </summary>
+    private void RegisterHotkeysFrom(JsonObject document, bool force)
+    {
+        if (_hotkeys is null)
+        {
+            return;
+        }
+
+        var bindings = new Dictionary<HotkeyAction, string>
+        {
+            [HotkeyAction.Toggle] = SettingsDocument.Str(document, "hotkey_toggle", SettingsDocument.DefaultHotkeyToggle),
+            [HotkeyAction.Window] = SettingsDocument.Str(document, "hotkey_window", SettingsDocument.DefaultHotkeyWindow),
+            [HotkeyAction.Mode] = SettingsDocument.Str(document, "hotkey_mode", SettingsDocument.DefaultHotkeyMode),
+            [HotkeyAction.TestAll] = SettingsDocument.Str(document, "hotkey_test_all", SettingsDocument.DefaultHotkeyTestAll),
+        };
+        string signature = string.Join("\n", HotkeyActions.All.Select(action => bindings[action].Trim()));
+        if (!force && signature == _hotkeySignature)
+        {
+            return;
+        }
+
+        IReadOnlyList<HotkeyRegistration> results = _hotkeys.RegisterAll(bindings);
+        _hotkeySignature = signature;
+        _settingsView.ShowHotkeyRegistration(results);
     }
 
     /// <summary>
@@ -762,6 +1030,11 @@ public partial class MainWindow : Window
         StopTrayHeartbeat();
         _tray?.Dispose();
         _tray = null;
+
+        // P4-S8: release every RegisterHotKey before the window (and its handle)
+        // goes away, and unhook WndProc. Best effort — Dispose logs failures.
+        _hotkeys?.Dispose();
+        _hotkeys = null;
 
         _allowClose = true;
         Close();
@@ -1093,6 +1366,20 @@ public partial class MainWindow : Window
 
     // ---- core calls -------------------------------------------------------
 
+    /// <summary>
+    /// Refresh the stored status without repainting anything. Hotkeys fire from
+    /// the window's message queue and must not decide from the copy this window
+    /// last painted: whatever started or stopped the kernel (tray menu, a page
+    /// button, a restart) can be newer than that copy. A failure keeps the old
+    /// value instead of clearing it, because "unknown" is not "stopped".
+    /// </summary>
+    private async Task RefreshStatusOnlyAsync()
+    {
+        if (_client is not { } client) { return; }
+        try { _status = await client.GetStatusAsync(); }
+        catch (Exception error) { Note(error); }
+    }
+
     private async Task RefreshAsync()
     {
         _client?.Dispose();
@@ -1345,6 +1632,11 @@ public partial class MainWindow : Window
         // versions are cached in RefreshEngineInfoAsync).
         ApplyPreviewAvailability();
         _ = RefreshEngineInfoAsync();
+
+        // P4-S8: the document is now in hand — (re)register the four global
+        // hotkeys from it. The signature guard skips the OS calls when nothing
+        // changed, so a per-tick refresh does not churn registrations.
+        RegisterHotkeysFromDocument(force: false);
     }
 
     private void ShowCoreDown(string message)
@@ -1560,6 +1852,10 @@ public partial class MainWindow : Window
                     ? $@"已写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName}（值 {autostartValue ?? "空"}）"
                     : $@"写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName} 失败（{autostartError}）")
                 + $"，core 的 auto_start={SettingsDocument.Flag(saved, "auto_start", false)}（Tauri 版自启 X-Matrix 值，壳不改）。");
+            // P4-S8: the user just edited chords — re-register from the saved
+            // document (forced, since the string compare may not see a swap of
+            // two identical-looking values); hints show 已注册 or the real reason.
+            RegisterHotkeysFromDocument(force: true);
         }
         catch (CoreException error)
         {
@@ -1569,6 +1865,12 @@ public partial class MainWindow : Window
             // to guess which of the four is wrong. It is never reworded.
             _settingsView.ShowHotkeyIssue(error.Message);
             _settingsView.ShowNotice(error.Message, true);
+            // P4-S8: core refused the document (usually a bad chord or a duplicate),
+            // so it was never stored. Still register from what the user submitted:
+            // the bad one is refused with its own sentence, the good ones register,
+            // and both hints and shell.log reflect exactly what was typed.
+            Log($"热键：保存设置被 core 拒绝，按提交的内容重注册：{error.Message}");
+            RegisterHotkeysFrom(document, force: true);
         }
         catch (Exception error)
         {
@@ -1607,6 +1909,8 @@ public partial class MainWindow : Window
             _autostart = AutostartService.ReadEnabled();
             _settingsView.SetAutostartHint(_autostart);
             _settingsView.ShowSaved("已重新读取 core 的设置。");
+            // P4-S8: the reloaded document may carry different chords; re-apply.
+            RegisterHotkeysFromDocument(force: true);
         }
         catch (CoreException error)
         {

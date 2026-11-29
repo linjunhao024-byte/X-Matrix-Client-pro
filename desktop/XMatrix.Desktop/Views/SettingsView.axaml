@@ -5,8 +5,17 @@
 
   <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
 
-    <TextBlock Grid.Row="0" Classes="muted" TextWrapping="Wrap"
-               Text="这里的字段就是 core 设置文件里的全部内容：改完点「保存」整份回写，保存成功后 core 会再读一遍，下面显示的就是它真正存下来的值。端口 0（HTTP/SOCKS）表示跟随混合端口。" />
+    <StackPanel Grid.Row="0" Spacing="8">
+      <!-- P4-S8: a global hotkey that did not register must be visible at the
+           top of the page, not only in shell.log. Shown only when a chord the
+           user asked for failed to parse or the OS refused it. -->
+      <Border x:Name="HotkeyBanner" Classes="notice error" IsVisible="False"
+              AutomationProperties.AutomationId="hotkey-banner">
+        <TextBlock x:Name="HotkeyBannerText" TextWrapping="Wrap" />
+      </Border>
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="这里的字段就是 core 设置文件里的全部内容：改完点「保存」整份回写，保存成功后 core 会再读一遍，下面显示的就是它真正存下来的值。端口 0（HTTP/SOCKS）表示跟随混合端口。" />
+    </StackPanel>
 
     <ScrollViewer Grid.Row="1"
                   VerticalScrollBarVisibility="Auto"
