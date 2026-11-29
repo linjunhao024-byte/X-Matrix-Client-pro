@@ -56,7 +56,7 @@
 | 上一版未提交清单（留档） | `src-tauri/src/domain/settings.rs`、`src-tauri/src/engine/{mod,render,runtime,xray}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§39 分片）；再上一版：`src-tauri/src/engine/{mod,runtime}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§37 统一提示）；再上一版：`src-tauri/src/commands/settings.rs`、`src-tauri/src/commands/sysproxy.rs`、`src/stores/sysproxy.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`、`docs/ACCEPTANCE.md`（§36 系统代理即时生效） |
 | 本文档 | 随 `docs: a handover map of what is done, what is half done, and what is next` 提交入库；之后每次收尾都跟着更新 |
 | IPC 命令 | **98**（`README.md:81`/`ARCHITECTURE.md:277` 已同步） |
-| Rust 单测 | **662 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10、P4 S1 +4、J1 +3、J3 +2、J4 +6） |
+| Rust 单测 | **669 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10、P4 S1 +4、J1 +3、J3 +2、J4 +6） |
 | 前端检查 | `npm run check` 全绿：vue-tsc / architecture（72 文件）/ contract / vitest **139**（14 文件） |
 | i18n | **873** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
 | 桌面产物 | 桌面上的旧副本**已不存在**；产物是 `src-tauri/target/release/x-matrix.exe`（11,115,008 B @2026-11-26 15:27，md5 `2b48cd496cca5602f609be5c0d729e25`，含 §62 那处订阅刷新修复），以及安装包 `src-tauri/target/release/bundle/msi/X-Matrix_0.1.0_x64_en-US.msi`（5,156,864 B，md5 `5ded88e8bac04a0d706b446d6fc9916c`）与 `bundle/nsis/X-Matrix_0.1.0_x64-setup.exe`（3,587,292 B）——两个包都是同一次带 bundle 的构建产的，§62 的 E2E 就是用这个 MSI 验的 |
@@ -790,6 +790,14 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - **I-09 部分修**：仓库新增 `docs/RELEASE-NOTES.md`（能力表逐项带章节号）；GitHub v0.1.0 正文仍待发版替换。
 - **I-10 部分修**：壳改用 `X-Matrix Desktop` 并只读自己的值；但 core 在保存设置时仍按 `auto_start` 改写/删除 `X-Matrix`——真机实测把预置哨兵 `C:\t2\sentinel-other-app.exe` 换成了 core 自己，关闭时又删掉。下一片 J4 加「只有值变化才动注册表」的守卫，并让壳的开关不再写 `auto_start`。
 - 环境：测试机 2026-11-30 重置后**没有 WebView2 运行时**，Tauri 版起不来；装了 Evergreen 安装器（1,841,888 B，`/silent /install`）之后才验成。本机 `dotnet` 用 `D:\CODE.config\dotnet`（SDK 10.0.404）+ `DOTNET_ROOT` 编译，0 警告 0 错误。
+### §0.48 S7：后台行为搬进 core（2026-11-30）
+
+**做了什么**：新增 `src-tauri/src/core/background.rs`（435 行），`core::serve()` 里启动五件事（代理残留回收、`auto_connect`、`test_on_start`、内核退出监测、订阅/规则集到期扫描）+ 两个纯函数 `plan_auto_connect`/`plan_test_on_start`；`serve()` 改成 `start → server::serve → request_shutdown() → join()`，并修掉 bind/accept 失败时 `join()` 永挂的 bug。Rust **669 passed**（+7）。
+
+**真机（§92）**：种子 `auto_connect=true`，`--serve` 起 core、不点任何按钮 → `/status` 直接 `running:true pid:8824 kind:xray`；`Stop-Process` 杀掉 `xray.exe` → 同一秒 `running:false`、`last_exit_code:-1`；`/shutdown` → `{"ok":true}`、端点文件消失、无残留进程；全程 `ProxyEnable=0`。构建 `x-matrix.exe` 10,999,808 B md5 `f16a4a21dcd6643b814d7e391fd95a47`。
+
+**坑**：`/status` 是 GET（其余通道 POST）；`if exist X del X & mkdir Y` 里 `mkdir` 属于 if 体，目录建不出来会静默毁掉整轮。
+
 ### §0.47 J5：把 I-04 撤回、I-05 关掉（2026-11-30）
 
 **做了什么**：`README`/`ISSUES` 里两条长期挂着的「Avalonia 缺陷」各自查实：I-04 是驱动时序错误（enabled 按钮 Invoke 有效且页面真的切换，disabled 才抛 `System.Exception`），I-05 已由 `MeasureDipFactor()` + `SettlePlacement()` 三轮校正消掉。驱动规则固化：**调 Invoke 前先读 `IsEnabled`**。

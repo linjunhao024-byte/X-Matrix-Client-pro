@@ -3657,3 +3657,64 @@ J3 把壳的值名改成 `X-Matrix Desktop`（§89 中标为「部分修」）�
 - 只验了 `nav-routing` / `nav-nodes` 两个导航按钮与一个 disabled 按钮；页面里的行内按钮（`node-start-<id>` 等）没逐个调 Invoke——但它们与导航按钮是同一个 `Button` 类、同一个 peer，风险低。
 - 读屏软件的实际朗读与焦点顺序没有验（需要 NVDA/Narrator，本机与云电脑都没有装）。
 - I-05（小屏右沿）在同一台机器上已由 `MeasureDipFactor()` + `SettlePlacement()` 三轮校正消掉：§87 实测窗口 `5,139 1325×900`、屏 `1336×1228`，右沿 1330 < 1336。
+
+## §92 P4 切片 7：把「只在 Tauri 的 run() 里活着」的六件事搬进 core（2026-11-30）
+
+### 为什么要这一节
+
+Avalonia 壳只跟 `x-matrix.exe --serve` 说话，而「启动自动连接、内核崩了要更新状态、订阅到期自动刷新、启动测速、退出/崩溃后回收系统代理」这些行为此前全部写在 Tauri 的 `run()` 里——`core::serve()` 里**零 `thread::spawn`**。所以换壳之后：种子写着 `auto_connect: true`，打开应用内核也不起；手动 kill 掉内核，界面还挂着「正在运行」；订阅永远等不到自动刷新；上一次硬退出留下的代理快照没人交还。
+
+这一片把这六件事搬进 core 的 `--serve` 路径，并保证与 Tauri 版**不会双跑**。
+
+### 改了什么
+
+- 新 `src-tauri/src/core/background.rs`（435 行）：
+  - 启动即 `ProxyGuard::recover([mixed, http, socks])`（同步执行，`let read = …` 规避 `E0716`）；
+  - `auto_connect`：1200 ms 分片睡眠后 `prepare_start` → `start_engine` → `remember_session`，三道 skip 只记日志；
+  - 启动测速（`test_on_start`，一次性）；
+  - 内核退出监测：每 1000 ms `status()` + `take_unexpected_exit()`，退出后 `release_if_active`，只写 stderr；
+  - 订阅到期扫描：每 60 s 取 `due_subscription_ids` 逐个 `refresh_one_blocking`，失败 `record_refresh_error`；同一 tick 顺带刷新到期规则集（与 Tauri 一致）；
+  - 纯函数 `plan_auto_connect` / `plan_test_on_start`（可单测）。
+- `src-tauri/src/core/mod.rs`：`pub mod background;`；`serve()` 改成 `start → server::serve → request_shutdown() → background.join()`；**顺手修掉一个生命周期 bug**：bind/accept 失败路径原本没有人置 shutdown，`join()` 会永久阻塞，现在失败分支无条件 `request_shutdown()`。
+- 不双跑的论证写进模块头注释：`main.rs` 在 `run()` 之前按 `--serve` 分流，一个进程只可能是 Tauri 或 core 之一；后台只由 `core::serve` 启动。
+
+### 验法（cloudpc-test，`D:/tmp/shots/s7-accept.sh a3`）
+
+1. 全新 `%APPDATA%\com.xmatrix.client`，种子里 `auto_connect=true`、`last_engine=xray`、`system_proxy=false`，并把两个内核放回 `engines\`。
+2. `schtasks /it` 起 `x-matrix.exe --serve`，**不点任何按钮**，驱动只轮询 `/status`。
+3. 内核起来后 `Stop-Process` 杀掉 `xray.exe`，继续轮询 `/status`。
+4. `POST /shutdown`，再看端点文件与残留进程。
+
+### 判据（`del/s7-a3.txt`）
+
+| # | 判据 | 实测 |
+| --- | --- | --- |
+| 1 | 种子 `auto_connect=true` 时**没人点按钮**内核也会起 | 驱动第一次读 `/status` 就已经 `running:true`、`pid:8824`、`node_id: vless-18ea2e7eabfffa7c-0` ✅ |
+| 2 | 起的是种子里的那个节点与内核 | `kind: xray`、`node_name: The-One-Line-in-US` ✅ |
+| 3 | 杀掉内核 5 秒内 `/status` 变未运行 | `c4 exit noticed: true`（同一秒），`running:false`、`pid:0` ✅ |
+| 4 | 退出码被记下来，不是空的 | `last_exit_code: -1`（被 `Stop-Process` 强杀）✅ |
+| 5 | 全程没碰系统代理（种子 `system_proxy=false`） | `proxy ProxyEnable=0`、`/status.proxy.enabled=false` ✅ |
+| 6 | `/shutdown` 干净退出 | `{"ok":true}`、`endpoint after: False`、`cores left: 0` ✅ |
+| 7 | `cargo test --lib` | **669 passed**（基线 662，+7 条纯函数测试）✅ |
+| 8 | `cargo build --release` | `x-matrix.exe` 10,999,808 B，md5 `f16a4a21dcd6643b814d7e391fd95a47` ✅ |
+| 9 | `npm run check` | 139 vitest / 14 文件、arch 72 文件、contract up to date ✅ |
+
+### 设计理由
+
+- **后台只能在 core 里活。** 壳可以被关掉（最小化到托盘、`/shutdown` 语义），而「内核崩了要更新状态」「订阅到期要刷新」需要有人醒着；`--serve` 的 core 就是那个常驻进程。
+- **分流点唯一。** `main.rs` 在进 GUI 之前判 `--serve`，所以「Tauri 版内联跑一遍 + core 后台再跑一遍」这种双跑在结构上不可能——比加运行期开关更可靠。
+- **失败只记日志、不 panic。** 后台线程 panic 是静默的，用户会得到一个看起来活着但什么都不做的 core；所有动作 `.ok()` 后写 stderr，launcher 会把它折进 `logs/core.out.log`。
+- **分片睡眠。** 60 s 的扫描用 500 ms 片睡观察 shutdown，`/shutdown` 不必等一整轮；一次性任务（自动连接、启动测速）detached，启动前查 shutdown，随进程退出。
+
+### 坑
+
+1. **`/status` 是 GET，其余通道是 POST。** 驱动第一版用 POST 打 `/status`，拿到 `{"error":{"code":"not_found","message":"未知路由：POST /status"}}`，于是「自动连接成功」被读成「超时」——真机上内核其实早起来了（`c3 kernels: xray#7748`）。通道方法不能靠猜，看 `core/endpoints.rs` 的 `Route` 表。
+2. **`if exist X del X & mkdir Y` 里的 `mkdir` 属于 if 体。** 目录不存在时 `mkdir` 永远不执行，之后 `scp` 静默失败、驱动文件不存在、日志没有——整整一轮白跑（§66 记过一次，这次又踩到）。建目录必须单独一条命令。
+3. driver 日志用 `-Encoding UTF8` 写、`type` 读出来是 cp936 乱码；结论看 ASCII 数字字段（`running=true`、`last_exit_code: -1`），别拿中文 notice 当判据。
+4. `Stop-Process -Force` 的退出码是 `-1`，不是 SCM 那种 1060；判据只要求「有退出码」，不猜具体值。
+
+### 一句实话
+
+- 判据 1–6 是这一轮真机实测；判据 3 的「5 秒内」实测是同一秒发现（轮询窗口 500 ms）。
+- **没验**：订阅到期自动刷新的真实到期场景（种子无到期订阅，60 s 扫描空转）、`test_on_start` 的启动测速（会真的打测速地址，留 S8 一起验）、`auto_connect` 失败路径（内核缺失/端口被占时只记日志，没有可观测的对外信号）。
+- 两个一次性任务线程是 detached（为了 3 秒内能 `/shutdown`），极端情况下「刚 `auto_connect` 起来就被 `/shutdown`」会留下一个孤儿内核——这是设计取舍，记在这里而不是假装没有。

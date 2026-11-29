@@ -8,16 +8,19 @@
 //! long-lived things ([`AppState`], [`EngineRuntime`], [`ProxyGuard`]) and the
 //! window is a client of the routes in [`endpoints`].
 //!
-//! What this module deliberately does *not* do: call `ProxyGuard::recover()`.
-//! Recovery writes the system proxy registry, and a core that can be started
-//! from a terminal (or a test) must not touch that on the developer machine.
-//! Recovery stays in `lib.rs`, where a real window launch means a real user.
+//! Background work (proxy recovery, auto-connect, the exit watcher, the
+//! subscription sweep, the startup latency round) lives in [`background`] and is
+//! started only from [`serve`]. `main.rs` forks on `--serve` before `run()`, so a
+//! process is either the Tauri window (which starts the identical work in
+//! `lib.rs`) or this core, never both — that is what keeps the two from running
+//! the same loop twice.
 //!
 //! The endpoint file (`%APPDATA%\com.xmatrix.client\core.endpoint`) is how the
 //! UI finds a running core: `{"port":47100,"token":"…","pid":1234}`. It is
 //! written with a temporary file and a rename so a reader never sees half a
 //! document.
 
+pub mod background;
 pub mod endpoints;
 pub mod http;
 pub mod server;
@@ -105,7 +108,20 @@ pub fn serve(args: &[String]) -> AppResult<()> {
 
     let traffic = Arc::new(TrafficLog::new(base.join("traffic.jsonl")));
     let context = Arc::new(CoreContext::new(state, runtime, proxy, traffic));
-    server::serve(&context, port, &base.join("core.endpoint"))
+
+    // The windowless client never presses "start" or polls the kernel badge, so
+    // the core has to do the startup work the Tauri `run()` does inline. Start
+    // it before serving, then wait for the periodic loops after `/shutdown` so
+    // no thread outlives the endpoint file.
+    let background = background::start(&context);
+    let result = server::serve(&context, port, &base.join("core.endpoint"));
+    // `serve` sets the flag itself on `POST /shutdown`, but it can also return
+    // early on a bind/accept failure without ever seeing one. Set it here so the
+    // loop threads always have a reason to stop and `join` cannot hang.
+    context.request_shutdown();
+    let joined = background.join();
+    eprintln!("x-matrix core: 已停止 {joined} 个后台循环");
+    result
 }
 
 /// Read `--port n`; absent means 0, which is the documented way to ask the OS

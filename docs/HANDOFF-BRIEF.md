@@ -138,3 +138,4 @@ SSH="C:/Windows/System32/OpenSSH/ssh.exe"
 - J2b（I-14 底栏过时文案）§88 已完成：删除/保存走同一个 `SyncNodeStatusAsync`，底部读数回到「内核/系统代理」，真机 `s5 status after delete: 内核：未运行 · 系统代理：已关闭`。下一步 J3（I-02 剪贴板换插件、I-09 写 Release 说明）。
 - **J3 完成（2026-11-30）**：I-02 剪贴板走插件（真机无权限气泡，§89）、I-09 写成 `docs/RELEASE-NOTES.md`、I-10 值名分家（core 侧仍欠守卫，下一步 J4）。
 - **J5 ✅ 2026-11-30**：I-04 撤回（Invoke 只在 disabled 时抛）、I-05 已修（§91）。
+- **S7 ✅ 2026-11-30**：core 后台行为搬进 `--serve`（§92）——自动连接/内核退出监测/订阅到期/启动测速/代理回收；真机 auto_connect 与退出码都已验。下一片 S8 = 全局热键 + 启动测速实测。
