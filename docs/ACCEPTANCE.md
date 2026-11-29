@@ -3454,3 +3454,54 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 - 没验：订阅「启用/停用」这条新动作在真机上的**回滚分支**（core 拒绝时界面是否回到原状态）——本轮只验了按钮 id 与存在性；其余页面的行内动作只验了「id 存在且带主键」，没有逐个点。
 - 没验：`group-select-<groupId>-<memberId>` 的双键在同一个组里成员重名时的稳定性（成员 id 是节点 id，理论上唯一）。
 - 已知遗留：状态栏在删除完成后仍显示「正在删除 2 个节点…」而 notice 已经写「已删除 2 个节点。」（截图 `del/j2-a8-j2-nodes.png` 可见），登记为 **I-14**。
+
+## §88 状态栏：删除/保存做完后必须回到真相（I-14）
+
+**为什么有这一节**
+
+§87 的真机截图里，批量删除已经提示「已删除 2 个节点。」，底部状态栏却还停在「正在删除 2 个节点…」。这不是观感小事：底栏是这台机器「内核在不在跑、系统代理开没开」的唯一常驻读数，被一条过时的进行时占着，读数就等于没有。登记 I-14 后按它修，顺手把同一条路径上的「保存节点」也一并覆盖（两处都走 `SyncNodeStatusAsync`）。
+
+**验法**
+
+1. 本机 `dotnet build desktop/XMatrix.Desktop/XMatrix.Desktop.csproj -c Release` → 0 警告 0 错误（10.57 s）。
+2. `dotnet publish desktop/XMatrix.Desktop -c Release -r win-x64 --self-contained true` → 219 个文件，推到 `C:\j2`（整机交付的同一份）。
+3. 种子里 3 个节点（`The-One-Line-in-US` / `香港-HK-02` / `J2-THIRD`）、`system_proxy=false`、`mode=rule`；`schtasks /it` 在交互桌面起 `x-matrix.exe --serve` + `XMatrix.Desktop.exe`。
+4. 驱动 `D:/tmp/shots/j2-e2e.ps1`（`gen_j2.py` 生成，`newline="\r\n"` + BOM），phase `j2`：
+   - 节点页勾选前两行（`SetSelect` 点一次读状态、不对再点）→ 工具栏「删除勾选（2）」→ 确认「删除」；
+   - 等 600 ms，读**底部那一行**的文本（按 `内核：` 前缀在整棵树里取 Text——`StatusText` 上的 `AutomationProperties.AutomationId="status-line"` 在这版 Avalonia 里枚举不到，见坑 1）；
+   - 再逐页 `IdsStarting` 数行内 id、截图、`/shutdown`、查 `HKCU\…\Internet Settings\ProxyEnable`。
+
+**判据（2026-11-30 04:01，`j2-accept.sh i15 j2`）**
+
+| # | 判据 | 实测 | 结论 |
+|---|---|---|---|
+| 1 | 构建 0 警告 0 错误 | `0 个警告 / 0 个错误`，10.57 s | ✅ |
+| 2 | 发布自包含 219 文件 | publish 成功，`C:\j2` 收到 219 个文件 | ✅ |
+| 3 | 两行勾选各一次命中 | `c1 states: node-select-…-0=On \| node-select-…-hk-1=On \| node-select-…-third-0=Off`、`c2 checked: 2` | ✅ |
+| 4 | 工具栏跟随勾选数 | `删除勾选（2）` | ✅ |
+| 5 | 删除结果如实 | `c4 notice: 已删除 2 个节点。` | ✅ |
+| 6 | **删除后底栏回到真相** | `s5 status after delete: 内核：未运行 · 系统代理：已关闭`（不再是「正在删除 2 个节点…」） | ✅ |
+| 7 | 六页行内 id 仍全带主键 | 订阅 7、路由 5、规则集 5、策略组 5、配置 4，均带 `-<id>` | ✅（§87 回归） |
+| 8 | 收尾不碰系统代理 | `HKCU ProxyEnable REG_DWORD 0x0` | ✅ |
+
+**改了什么（两行）**
+
+- `desktop/XMatrix.Desktop/MainWindow.axaml.cs` 的 `SyncNodeStatusAsync()`：读完 `/status`、重画节点之后补一句 `ApplyStatusText()`。理由写进代码注释：调用方先把「正在保存…/正在删除…」写进 `StatusText`，若只更新 `_status` 不重画底栏，就会留下过时的进行时。
+- `desktop/XMatrix.Desktop/MainWindow.axaml`：`StatusText` 加 `AutomationProperties.AutomationId="status-line"`（给自动化留入口，本版枚举不到，见坑 1）。
+
+**设计理由**
+
+1. **底栏只讲真相，进程内文案只讲「正在」**：一次操作结束后底栏要么回到「内核/系统代理」的读数，要么由失败文案接管；不让「正在…」活着离开操作。
+2. **修在共享函数上，而不是逐个调用点**：`DeleteNodesAsync` 与 `SaveNodeAsync` 都走 `SyncNodeStatusAsync`，在那里收口比在每个 `finally` 里各写一遍更难漏。
+3. **失败文案保留在底栏**：与其它动作一致（`导出失败。`/`保存失败。`），因为失败往往同时写在表单里，底栏再留一条不算冗余。
+
+**坑**
+
+1. **`TextBlock` 的 AutomationId 在 UIA 里枚举不到**：加了 `status-line` 后驱动 `AllId 'status-line'` 仍 `MISSING`；同样是 Text 的节点标题却能读到。改用「按文本前缀 `内核：` 在整棵树里找 Text」才拿到值。以后给纯 Text 加自动化入口要**实测能否枚举**，不能假设属性存在即可见。
+2. **同名 Text 会串页**：`内核：` 这个前缀在节点页只有底栏一处；但如果以后在别处复用同一句式，按文本找就会误命中——所以这次只在「刚删完、停在节点页」这一个瞬间读，没有做成通用 helper 的默认路径。
+3. **先刷新再说话这条顺序是被 §86 教过的**：`RunBusyAsync` 的「先 `RefreshAsync()` 再写错误」就是同一类修正；这次反过来是「刷新之后要把文案也刷回去」，同一份教训的两个方向。
+
+**一句实话**
+
+- 没验：单节点「保存」那条路径只做了代码审读（与删除共享 `SyncNodeStatusAsync`），没有单独在真机点一遍；导出/二维码成功后底栏写「已导出链接。」「已生成二维码。」属有意保留的操作结果，不在这条修复范围内。
+- 没验：多语言下底栏句式（`内核：/系统代理：`）只有中文实测，英/繁走同一 `Loc.T` 键但没逐字核对。

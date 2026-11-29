@@ -3402,6 +3402,10 @@ public partial class MainWindow : Window
         {
             _status = await client.GetStatusAsync();
             _nodesView.Render(_status, _nodes);
+            // 写完节点后底部那一行要回到「内核 / 系统代理」的真相：调用方先把
+            // "正在保存…/正在删除…" 写进 StatusText，若只更新 _status 而不重画，
+            // 就会留下一条已经过时的进行时文案（I-14，§88 真机复现）。
+            ApplyStatusText();
         }
         catch (Exception error)
         {

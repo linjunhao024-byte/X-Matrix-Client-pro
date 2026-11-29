@@ -178,7 +178,7 @@
                 Padding="26,10">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <Ellipse x:Name="StatusDot" Classes="dot" />
-            <TextBlock x:Name="StatusText" Grid.Column="1" Margin="10,0,0,0"
+            <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="status-line" Grid.Column="1" Margin="10,0,0,0"
                        Text="正在查找 core…" FontSize="12"
                        Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
             <TextBlock x:Name="EndpointText" Grid.Column="2" Classes="mono"

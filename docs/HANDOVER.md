@@ -708,6 +708,15 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 
 **计数**：IPC 98、Rust **654**、vitest 136、i18n 873（J2 只改 `desktop/**`，数字不动）。
 
+## §0.44 J2b：状态栏在操作结束后回到真相（2026-11-30）
+
+**做了什么**：`SyncNodeStatusAsync()` 末尾补 `ApplyStatusText()`。删除节点（批量/单条）与保存节点都走这个函数，一处收口同时修好；`StatusText` 加了 `AutomationProperties.AutomationId="status-line"` 作自动化入口（**这版 Avalonia 枚举不到**，驱动改用文本前缀 `内核：` 读，见 §88 坑 1）。
+
+**真机**（§88，`cloudpc-test` `100.115.220.67`）：勾两行 → `删除勾选（2）` → `已删除 2 个节点。` → 底栏 `内核：未运行 · 系统代理：已关闭`（不再是「正在删除 2 个节点…」）；六页行内 id 回归全过；收尾 `HKCU ProxyEnable=0x0`。
+
+**计数**：IPC 98、Rust **654**、vitest 136、i18n 873（只改 `desktop/**`）。
+
+
 
 
 ## §0.29 P2 切片 3（路由 / 规则集 / 合并覆盖）

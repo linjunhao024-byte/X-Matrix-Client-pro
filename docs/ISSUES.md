@@ -138,10 +138,12 @@
 - **复核（§87）**：真机 UIA 报 `node-select-*` 矩形 `25×40`（125% 缩放），三张卡各点一次即 `On`（`setselect … try1 -> On` ×2 + `checked: 2` + `已删除 2 个节点。`）。
 - **状态**：`已修并复核`
 
-## I-14 批量删除完成后，状态栏仍停在「正在删除 N 个节点…」（未修 2026-11-30，§87）
+## I-14 ~~批量删除完成后，状态栏仍停在「正在删除 N 个节点…」~~（已修并复核 2026-11-30，§88）
 
 - **现象**：节点页勾两行 → 「删除勾选（2）」→ 确认后，列表与提示都对（「已删除 2 个节点。」、只剩 1 张卡），但底部状态栏仍写着「正在删除 2 个节点…」。
 - **判据**：截图 `del/j2-a8-j2-nodes.png`（`docs/ACCEPTANCE.md` §87 判据 8）。
 - **影响**：只影响观感与「刚才到底做完了没」的判断，数据是对的。
-- **待查**：`MainWindow.axaml.cs` 的忙碌文案是否在 `RefreshAsync()` 之后被重新写回（与 P0 里「错误行被刷新抹掉」正好相反的一条），还是只在成功分支清了 notice 没清 status。
-- **状态**：未修。
+- **原因（已查实）**：`DeleteNodesAsync` 把「正在删除 N 个节点…」写进 `StatusText`，成功分支只调 `SyncNodeStatusAsync()`——那个函数读 `/status` 并重画节点，**不重画底栏**，于是进行时文案留在屏幕上。`SaveNodeAsync`（`正在保存「…」…`）走同一条路，同一个病。
+- **修法**：`SyncNodeStatusAsync()` 末尾补 `ApplyStatusText()`（一处收口，删除与保存同时修好）；`StatusText` 加 `AutomationProperties.AutomationId="status-line"` 作自动化入口（本版 Avalonia 枚举不到，见 §88 坑 1）。
+- **复核（§88）**：真机 `j2-accept.sh i15 j2`，勾两行 → `删除勾选（2）` → `已删除 2 个节点。` → `s5 status after delete: 内核：未运行 · 系统代理：已关闭`；收尾 `HKCU ProxyEnable=0x0`。
+- **状态**：`已修并复核`
