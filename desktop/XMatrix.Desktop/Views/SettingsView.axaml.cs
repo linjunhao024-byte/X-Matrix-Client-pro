@@ -76,6 +76,20 @@ public partial class SettingsView : UserControl
         LocUi.BindContent(StaleApplyButton, "settings.staleListApply");
         LocUi.BindContent(RestoreProxyButton, "settings.restoreProxy");
 
+        // P4-S9: the kernel-update and kernel-service cards. Static labels are
+        // bound here; the sentences built from a core answer are composed in
+        // code and painted in place (Loc.Changed repaints the bound ones).
+        LocUi.Bind(KernelUpdateTitle, "settings.kernel.updateTitle");
+        LocUi.Bind(KernelUpdateHint, "settings.kernel.updateHint");
+        LocUi.BindContent(KernelXrayCheck, "settings.kernel.check");
+        LocUi.BindContent(KernelSingboxCheck, "settings.kernel.check");
+        LocUi.BindContent(KernelXrayInstall, "settings.kernel.installUpstream");
+        LocUi.BindContent(KernelSingboxInstall, "settings.kernel.installUpstream");
+        LocUi.Bind(ServiceTitle, "settings.service.titleAdmin");
+        LocUi.Bind(ServiceHint, "settings.service.hint");
+        LocUi.BindContent(ServiceInstallButton, "settings.service.installAndStart");
+        LocUi.BindContent(ServiceUninstallButton, "settings.service.uninstall");
+
         // The language box is the shell's own control: picking a value applies
         // immediately (to shell-ui.json) instead of waiting for 保存.
         LanguageCombo.SelectionChanged += OnLanguageSelectionChanged;
@@ -358,6 +372,11 @@ public partial class SettingsView : UserControl
         EngineHint.Text = "core 没连上，没有可读的内核路径与版本。";
         EnginePreviewHint.Text = "预览要 core 现场渲染，core 没连上时禁用。";
         ClosePreview();
+
+        // P4-S9: both new cards are answered by the core too, so they forget
+        // their last answers instead of showing a stale tag or service state.
+        RenderKernelDisconnected();
+        RenderServiceDisconnected();
     }
 
     // ---- proxy mode (saved value, and what the running kernel has) ---------
@@ -1241,5 +1260,290 @@ public partial class SettingsView : UserControl
         string? normalized = AccentTheme.Normalize(accent);
         LoadAccent(normalized);
         AccentChanged?.Invoke(this, normalized);
+    }
+
+    // ---- P4-S9: kernel update ---------------------------------------------
+    //
+    // Two rows (xray / sing-box), each with 「检查更新」and 「更新到上游版本」.
+    // Everything the core says — the upstream tag, the byte count, the refusal
+    // for a custom path, the sha256 verdict — is shown as it came. The window
+    // owns the core round trip and the busy gate; this view only paints.
+
+    /// <summary>「检查更新」was clicked for one kernel; the window asks the core.</summary>
+    public event EventHandler<string>? KernelCheckRequested;
+
+    /// <summary>「更新到上游版本」was clicked for one kernel.</summary>
+    public event EventHandler<string>? KernelInstallRequested;
+
+    private readonly Dictionary<string, KernelRelease> _kernelReleases =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private (TextBlock Current, TextBlock Upstream, Button Check, Button Install, TextBlock Progress)
+        KernelRow(string kind) => string.Equals(kind, "sing-box", StringComparison.OrdinalIgnoreCase)
+            ? (KernelSingboxCurrent, KernelSingboxUpstream, KernelSingboxCheck, KernelSingboxInstall, KernelSingboxProgress)
+            : (KernelXrayCurrent, KernelXrayUpstream, KernelXrayCheck, KernelXrayInstall, KernelXrayProgress);
+
+    private void OnKernelCheck(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string kind })
+        {
+            KernelCheckRequested?.Invoke(this, kind);
+        }
+    }
+
+    private void OnKernelInstall(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string kind })
+        {
+            KernelInstallRequested?.Invoke(this, kind);
+        }
+    }
+
+    /// <summary>Disable one kernel row while the core looks upstream.</summary>
+    public void BeginKernelCheck(string kind)
+    {
+        var (_, _, check, install, progress) = KernelRow(kind);
+        check.IsEnabled = false;
+        install.IsEnabled = false;
+        progress.Text = Loc.T("settings.kernel.checking");
+        progress.IsVisible = true;
+    }
+
+    /// <summary>Disable one kernel row while the core downloads and swaps.</summary>
+    public void BeginKernelInstall(string kind)
+    {
+        var (_, _, check, install, progress) = KernelRow(kind);
+        check.IsEnabled = false;
+        install.IsEnabled = false;
+        progress.Text = Loc.T("settings.kernel.installingReplace");
+        progress.IsVisible = true;
+    }
+
+    /// <summary>Re-enable a row after a check/install (success or failure).</summary>
+    public void EndKernelBusy(string kind)
+    {
+        var (_, _, check, install, progress) = KernelRow(kind);
+        check.IsEnabled = true;
+        // 「更新到上游版本」 only makes sense once we know there is an upstream
+        // to update to; before the first successful check there is not.
+        install.IsEnabled = _kernelReleases.ContainsKey(kind);
+        progress.IsVisible = false;
+        progress.Text = string.Empty;
+    }
+
+    /// <summary>
+    /// Paint a check answer: local version (or 未安装), the upstream tag with the
+    /// archive's byte count, and — on its own line — the core's note verbatim
+    /// (e.g. 「订阅设置为走代理，但内核没有运行，这一次是直连拉的」).
+    /// </summary>
+    public void SetKernelRelease(KernelRelease release)
+    {
+        _kernelReleases[release.Kind] = release;
+        var (current, upstream, _, _, _) = KernelRow(release.Kind);
+
+        current.Text = Loc.T("settings.kernel.currentRow").Replace(
+            "{current}",
+            string.IsNullOrWhiteSpace(release.Current) ? Loc.T("settings.kernel.notInstalled") : release.Current!);
+        upstream.Text = Loc.T("settings.kernel.upstreamRow")
+            .Replace("{tag}", release.Tag)
+            .Replace("{bytes}", KernelFormat.ByteCount(release.Bytes));
+
+        string summary = Loc.T("settings.kernel.checkResult")
+            .Replace("{tag}", release.Tag)
+            .Replace("{bytes}", KernelFormat.ByteCount(release.Bytes));
+        if (!string.IsNullOrWhiteSpace(release.Current))
+        {
+            int? comparison = KernelFormat.CompareVersions(release.Version, release.Current);
+            if (comparison is > 0)
+            {
+                summary += "，" + Loc.T("settings.kernel.updateAvailable");
+            }
+            else if (comparison == 0)
+            {
+                summary += "，" + Loc.T("settings.kernel.isLatest");
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(release.Note))
+        {
+            // Verbatim, on its own line: the note explains the route the core
+            // actually used and must not be reworded here.
+            summary += "\n" + release.Note;
+        }
+
+        KernelUpdateNotice.Text = summary;
+        KernelUpdateNotice.Classes.Set("muted", true);
+        KernelUpdateNotice.Classes.Set("field-error", false);
+        KernelUpdateNotice.IsVisible = true;
+    }
+
+    /// <summary>
+    /// Paint an install outcome. The sentence says whether the sha256 was
+    /// verified and whether there was an old file kept as <c>.old</c>; a
+    /// <c>verified=false</c> result says 「上游没给摘要，未核对」 and never
+    /// 「已核对」.
+    /// </summary>
+    public void SetKernelUpdate(KernelUpdate update)
+    {
+        var (current, _, _, _, progress) = KernelRow(update.Kind);
+        current.Text = Loc.T("settings.kernel.currentRow").Replace("{current}", update.Version);
+        progress.IsVisible = false;
+        progress.Text = string.Empty;
+
+        var parts = new List<string>
+        {
+            Loc.T("settings.kernel.updated").Replace("{version}", update.Version),
+            Loc.T(update.Verified ? "settings.kernel.checksumOk" : "settings.kernel.checksumLocal")
+                .Replace("{hash}", KernelFormat.ShortHash(update.Sha256)),
+            Loc.T(update.Replaced ? "settings.kernel.oldKept" : "settings.kernel.noOld"),
+            Loc.T(update.Restarted ? "settings.kernel.restarted" : "settings.kernel.notRestarted"),
+        };
+        if (!string.IsNullOrWhiteSpace(update.Note))
+        {
+            parts.Add(update.Note!);
+        }
+
+        KernelUpdateNotice.Text = string.Join(" · ", parts);
+        KernelUpdateNotice.Classes.Set("muted", true);
+        KernelUpdateNotice.Classes.Set("field-error", false);
+        KernelUpdateNotice.IsVisible = true;
+    }
+
+    /// <summary>
+    /// A check/install was refused: print the core's sentence verbatim, in the
+    /// card, and leave the row usable.
+    /// </summary>
+    public void ShowKernelFailure(string kind, string message)
+    {
+        var (_, _, _, _, progress) = KernelRow(kind);
+        progress.IsVisible = false;
+        progress.Text = string.Empty;
+        KernelUpdateNotice.Text = message;
+        KernelUpdateNotice.Classes.Set("muted", false);
+        KernelUpdateNotice.Classes.Set("field-error", true);
+        KernelUpdateNotice.IsVisible = true;
+    }
+
+    /// <summary>
+    /// Seed the 「本机」line from the version the engine block already read, so the
+    /// row is not blank before the first check. Never overwrites a real check
+    /// answer for that kind.
+    /// </summary>
+    public void SetKernelLocal(string kind, string? text)
+    {
+        if (_kernelReleases.ContainsKey(kind))
+        {
+            return;
+        }
+        var (current, _, _, _, _) = KernelRow(kind);
+        current.Text = Loc.T("settings.kernel.currentRow").Replace(
+            "{current}",
+            string.IsNullOrWhiteSpace(text) ? Loc.T("settings.kernel.notInstalled") : text!);
+    }
+
+    /// <summary>Core not reachable: forget the answers and say why the rows are blank.</summary>
+    public void RenderKernelDisconnected()
+    {
+        _kernelReleases.Clear();
+        foreach (string kind in new[] { "xray", "sing-box" })
+        {
+            var (current, upstream, check, install, progress) = KernelRow(kind);
+            current.Text = Loc.T("settings.kernel.currentRow").Replace("{current}", "—");
+            upstream.Text = Loc.T("settings.kernel.upstreamRow").Replace("{tag}", "—").Replace("{bytes}", "—");
+            check.IsEnabled = false;
+            install.IsEnabled = false;
+            progress.IsVisible = false;
+            progress.Text = string.Empty;
+        }
+        KernelUpdateNotice.Text = "core 未连接，检查更新要由 core 去上游查。";
+        KernelUpdateNotice.Classes.Set("muted", true);
+        KernelUpdateNotice.Classes.Set("field-error", false);
+        KernelUpdateNotice.IsVisible = true;
+    }
+
+    // ---- P4-S9: kernel service --------------------------------------------
+
+    /// <summary>「安装并启动服务」was clicked; the window asks the core.</summary>
+    public event EventHandler? ServiceInstallRequested;
+
+    /// <summary>「卸载服务」was clicked.</summary>
+    public event EventHandler? ServiceUninstallRequested;
+
+    private void OnServiceInstall(object? sender, RoutedEventArgs e)
+        => ServiceInstallRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnServiceUninstall(object? sender, RoutedEventArgs e)
+        => ServiceUninstallRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>
+    /// Paint the service state from the core's answer — never inferred from the
+    /// click. <see cref="ServiceState.Detail"/> is the core's sentence verbatim.
+    /// </summary>
+    public void SetServiceState(ServiceState state)
+    {
+        ServiceInstalledText.Text = Loc.T(state.Installed
+            ? "settings.service.stateOn"
+            : "settings.service.stateOff");
+        ServiceRunningText.Text = Loc.T(state.Running
+            ? "settings.service.runningOn"
+            : "settings.service.runningOff");
+        ServiceDetail.Text = state.Detail;
+
+        if (!string.IsNullOrWhiteSpace(state.EnginesDir))
+        {
+            ServiceEngines.Text = Loc.T("settings.service.enginesDir").Replace("{dir}", state.EnginesDir!);
+            ServiceEngines.IsVisible = true;
+        }
+        else
+        {
+            ServiceEngines.Text = string.Empty;
+            ServiceEngines.IsVisible = false;
+        }
+
+        ServiceInstallButton.IsEnabled = true;
+        ServiceUninstallButton.IsEnabled = true;
+        ServiceNotice.IsVisible = false;
+        ServiceNotice.Text = string.Empty;
+    }
+
+    /// <summary>Disable the two buttons while the SCM round trip is in flight.</summary>
+    public void SetServiceBusy(bool busy, string? pending = null)
+    {
+        ServiceInstallButton.IsEnabled = !busy;
+        ServiceUninstallButton.IsEnabled = !busy;
+        if (pending is not null)
+        {
+            ServiceNotice.Text = pending;
+            ServiceNotice.Classes.Set("muted", true);
+            ServiceNotice.Classes.Set("field-error", false);
+            ServiceNotice.IsVisible = true;
+        }
+    }
+
+    /// <summary>
+    /// The core refused install/uninstall (e.g. not an administrator): its
+    /// sentence verbatim, and both buttons usable again. No fake success.
+    /// </summary>
+    public void ShowServiceFailure(string message)
+    {
+        ServiceInstallButton.IsEnabled = true;
+        ServiceUninstallButton.IsEnabled = true;
+        ServiceNotice.Text = message;
+        ServiceNotice.Classes.Set("muted", false);
+        ServiceNotice.Classes.Set("field-error", true);
+        ServiceNotice.IsVisible = true;
+    }
+
+    /// <summary>Core not reachable: neither button can do anything honest.</summary>
+    public void RenderServiceDisconnected()
+    {
+        ServiceInstalledText.Text = Loc.T("settings.service.stateOff");
+        ServiceRunningText.Text = Loc.T("settings.service.runningOff");
+        ServiceDetail.Text = "core 未连接，读不到服务状态。";
+        ServiceEngines.Text = string.Empty;
+        ServiceEngines.IsVisible = false;
+        ServiceInstallButton.IsEnabled = false;
+        ServiceUninstallButton.IsEnabled = false;
+        ServiceNotice.IsVisible = false;
+        ServiceNotice.Text = string.Empty;
     }
 }

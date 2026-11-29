@@ -459,6 +459,85 @@ public sealed class CoreClient : IDisposable
         return UnwrapTextBody(raw);
     }
 
+    // ---- kernel update + kernel service (P4-S9) ---------------------------
+    //
+    // Both install calls are long: the kernel update is a 17–33 MB download
+    // that can take minutes on a slow link (the core's own budget is 120s), and
+    // installing the service waits for the SCM to report RUNNING. They use the
+    // 200-second pool so the ordinary 5-second budget cannot cut them short.
+    // kernel_check fetches the release metadata (the core caps it at 30s), so it
+    // uses the same slow pool — a dead network fails in seconds, not in 5.
+
+    /// <summary>
+    /// What upstream publishes for one kernel and what this machine has
+    /// (<c>POST /kernel/kernel_check</c>, body <c>{"kind":"xray"|"sing-box"}</c>).
+    /// Read-only: the core touches neither file nor store.
+    /// </summary>
+    public async Task<KernelRelease> KernelCheckAsync(string kind, CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { kind });
+        using var response = await SlowHttp().PostAsync("kernel/kernel_check", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<KernelRelease>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Download the newest official kernel and put it where the runtime spawns
+    /// it (<c>POST /kernel/kernel_install</c>). SlowHttp for the same reason as
+    /// above. A custom binary path is refused by the core before any network
+    /// traffic, and that sentence arrives here as a <see cref="CoreException"/>.
+    /// </summary>
+    public async Task<KernelUpdate> KernelInstallAsync(string kind, CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { kind });
+        using var response = await SlowHttp().PostAsync("kernel/kernel_install", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<KernelUpdate>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// The installed/running state of the kernel service
+    /// (<c>POST /service/service_state</c>). Read-only: it asks the SCM and the
+    /// registry, it does not write store.json or start anything.
+    /// </summary>
+    public async Task<ServiceState> GetServiceStateAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "service/service_state",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<ServiceState>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Install and start the kernel service (<c>POST /service/service_install</c>).
+    /// Non-admin comes back as the core's own sentence; SlowHttp because the
+    /// call waits for the SCM to report RUNNING (the core probes up to 3s).
+    /// </summary>
+    public async Task<ServiceState> InstallServiceAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SlowHttp().PostAsync(
+            "service/service_install",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<ServiceState>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Stop and remove the kernel service (<c>POST /service/service_uninstall</c>).
+    /// </summary>
+    public async Task<ServiceState> UninstallServiceAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SlowHttp().PostAsync(
+            "service/service_uninstall",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<ServiceState>(response, cancellationToken);
+    }
+
     /// <summary>
     /// The document that *would* be handed to the kernel, rendered in memory
     /// (<c>POST /engine/engine_config_preview</c>). Nothing is written to disk.

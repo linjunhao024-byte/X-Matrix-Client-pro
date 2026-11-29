@@ -3763,3 +3763,57 @@ Avalonia 壳只跟 `x-matrix.exe --serve` 说话，而「启动自动连接、�
 5. **托盘/隐藏态下的自动化只能靠消息。** 窗口收起来后 UIA 读不到任何东西，驱动只能 `PostMessage`；这也是为什么这一节用 `WM_HOTKEY` 而不去模拟真键盘——真键盘在 RDP 断开的会话里根本送不到目标进程（§60 的结论）。
 
 **一句实话。** 这一节证的是「消息进来了、四个动作按设计执行了」，不是「真手指按下去有反应」：`PostMessage(0x0312, id)` 绕过键盘驱动与 `RegisterHotKey` 的匹配逻辑，只证明壳的消息循环、id 映射与动作实现是对的。真键盘还需要一台能被人按的机器（用户自测项）。另外未验：两条热键改成同一个组合键时 core 的 `validate()` 拒绝后壳的显示、注册被 1409 占用时的页面提示（代码路径已写，没有可复现的占用者）、高 DPI 下热键在窗口隐藏时的行为。
+
+## §94 P4 切片 9：内核更新与服务模式（2026-11-30）
+
+### 为什么有这一节
+
+`docs/REWRITE-P4S9-TASK.md` 把两条一直被壳绕开的通道接上：`/kernel/kernel_check`、`/kernel/kernel_install`，以及 `/service/service_state|install|uninstall`。这两件事在 Tauri 版是设置页的两个按钮，在 Avalonia 版直到这一片才有。判据 7 条，真机 6 条过、1 条只过了一半（见「一句实话」）。
+
+### 验法
+
+1. `dotnet build desktop/XMatrix.Desktop -c Release` 与 `dotnet publish -r win-x64 --self-contained`。
+2. `dotnet run --project desktop/XMatrix.Desktop.Tests/XMatrix.Desktop.Tests.csproj -c Release`（xunit.v3 走 MTP）。
+3. `D:/tmp/shots/s9-accept.sh s9a --publish`：推 core 到 `C:\t5`、写种子（`xray_binary = C:\t5\custom-xray.exe`）、`schtasks /it` 起 `x-matrix.exe --serve` + 壳 + 驱动 `s9-e2e.ps1`；驱动点「检查更新」「更新」「安装服务」「卸载服务」，沿途读 `kernel-xray-current/upstream`、`kernel-update-notice`、`service-detail`、`sc query XMatrixKernel`、`store.json` 的 mtime 与 `engines/xray.exe` 的字节数/mtime，最后 `/shutdown`。
+
+### 判据表
+
+| # | 判据 | 实测 | 结论 |
+|---|---|---|---|
+| 1 | `dotnet build` 0 警告 0 错误 | `0 个警告 / 0 个错误`（7.52 s） | ✅ |
+| 2 | publish 成功 | 219 文件；`XMatrix.Desktop.exe` 162,816 B | ✅ |
+| 3 | 桌面单测全绿 | `Total: 47, Errors: 0, Failed: 0` | ✅（新增 18 项：`KernelFormatTests`） |
+| 4 | 两张新卡片可见 | 截图 `del/s9-s9a-s0-settings.png`；检查/更新按钮矩形 `1048,3091 86x35` / `1144,3091 130x35` 均在窗口内 | ✅ |
+| 5 | 检查更新读到真实上游 | `上游：v26.11.9（16,697,596 字节）`、notice「已查到上游 v26.11.9（16,697,596 字节）」；同日 core 直查 `{"tag":"v26.11.9","bytes":16697596.0,"url":"https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-windows-64.zip"}` | ✅ |
+| 6 | 自定义路径时拒绝且不下载 | notice 原文「xray 用的是自定义内核路径（C:\\t5\\custom-xray.exe）；这个按钮只更新内核目录里的官方文件，先用「恢复默认」再更新」；`engines\xray.exe` 前后都是 `34555392@03:21:06` | ✅ |
+| 7 | 服务安装后状态与 SCM 一致 | `service_state` → `{"installed":true,"running":true,"detail":"已安装，正在运行，PID 4292","engines_dir":"…\\com.xmatrix.client\\engines"}`；`sc query XMatrixKernel` → `STATE: 4 RUNNING`、`WIN32_EXIT_CODE 0` | ✅ |
+| 8 | 卸载后 SCM 里没有 | `service_state` → `{"installed":false,"detail":"没有安装"}`；`sc query` → `OpenService 失败 1060`（指定的服务未安装） | ✅ |
+| 9 | 两条只读路径不写 store | `store.json` mtime 前后都是 `07:25:12.390` | ✅ |
+| 10 | 窗口完整在屏、按钮点得到 | `w1 rect: 5,139 1325x900`、`screen 1336x1228`；四次点击都生效 | ✅ |
+| 11 | 本机单测里的纯函数（版本比较/字节格式） | `KernelFormatTests` 18 项，含 `(go1.24)` 干扰串 | ✅ |
+| 12 | 真下载 17 MB 内核 | 未跑（云电脑到 GitHub 约 5.5 KB/s，50 分钟） | ⏸ |
+| 13 | 非管理员点安装被拒 | 未跑（云电脑 `EnableLUA=0`，构造不出非管理员） | ⏸ |
+
+### 当场看到的两处现象（不是缺陷，但要知道）
+
+1. xray 行启动时显示「本机：未检查」——因为种子把 `xray_binary` 指向了一个不存在的自定义文件，core 无从探测；sing-box 行同时显示 `本机：sing-box version 1.14.3`。这恰好说明「本机版本」不是硬编码的。
+2. 卸载成功后 `service-notice` 被清空并 `IsVisible=false`（`SettingsView.axaml.cs:1546`），所以驱动按 AutomationId 读不到它；状态由 `service-detail` 的「没有安装」承担。想让它同时显示一句「已卸载服务」，得改壳的收尾逻辑——那是审美问题，不是正确性问题。
+
+### 设计理由
+
+1. **拒绝发生在联网之前**。`src-tauri/src/services/kernel.rs:303-309` 先比对 `settings.xray_binary`，非空就直接 `InvalidInput`，一个字都不下载——判据 6 的「文件没变」是这套顺序的直接结果。
+2. **`verified=false` 不许美化**。core 只在真拿到上游 `.dgst` 并比对成功时置 `true`；壳把它显示成「上游未提供校验值，未核对」，而不是「已校验」。
+3. **服务状态只认 SCM**。装/卸之后壳都用 core 返回的 `ServiceState` 重画，不自行推断；`detail` 与 `engines_dir` 都是 core 读 `HKLM` 与服务管理器得来的。
+4. **两张卡都用固定两行而不是 `ItemsControl`**。`ItemsControl` 会把同名 `AutomationId` 折叠成一个（I-12 的教训），硬编码 xray/sing-box 两行才能保证驱动与读屏都能逐个点到。
+
+### 坑
+
+1. `sc query` 的中文输出在 ssh 会话里是乱码，只有 `1060` 与 `STATE : 4` 这类 ASCII 可靠。
+2. 驱动读 `service-notice` 得 `<MISSING>` 不是因为元素不存在，而是 `IsVisible=false` 的元素不进 UIA 树。
+3. `schtasks /create` 的 action 里带 `%PHASE%` 这类变量没有意义（cmd 不会替换），必须在 scp 前写成字面值；这次是 `-Phase s9a`。
+4. `dotnet publish` 输出目录若是上一次留下的，会混进旧的 `XMatrix.Desktop.exe`；`s9-accept.sh --publish` 先 `rm -rf /d/tmp/p2dpub`。
+5. 云电脑重置后没有 .NET 运行时，所以只能 `--self-contained` 发布；框架依赖版双击无反应（已在 §89 记过）。
+
+### 一句实话
+
+内核更新这条链**没有在真机上下载过 17 MB 的真实包**（云电脑到 GitHub 大约 5.5 KB/s，跑完要 50 分钟），所以「下载 → 校验 → 替换 → 旧文件留成 `.old` → 重启内核」这一段只有 §53 在 Tauri 版用镜像源验过，Avalonia 壳这一侧验到的是「查到上游 / 自定义路径被拒 / 文件未被改动」。非管理员被拒也验不了（云电脑 `EnableLUA=0`，任何进程都是管理员）。服务安装与卸载是本轮真跑过的，SCM 状态、`engines_dir`、卸载后 1060 都对得上。

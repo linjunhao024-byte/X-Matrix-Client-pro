@@ -292,6 +292,13 @@ public partial class MainWindow : Window
         // they stay in the window like every other channel.
         _settingsView.EngineRefreshRequested += async (_, _) => await RefreshEngineInfoAsync(force: true);
         _settingsView.EnginePreviewRequested += (_, _) => _ = PreviewEngineConfigAsync();
+        // P4-S9: kernel update + kernel service are core round trips (the update
+        // downloads a 17–33 MB archive, the service waits for the SCM), so they
+        // stay in the window like every other channel and go through the busy gate.
+        _settingsView.KernelCheckRequested += async (_, kind) => await KernelCheckAsync(kind);
+        _settingsView.KernelInstallRequested += async (_, kind) => await KernelInstallAsync(kind);
+        _settingsView.ServiceInstallRequested += async (_, _) => await InstallKernelServiceAsync();
+        _settingsView.ServiceUninstallRequested += async (_, _) => await UninstallKernelServiceAsync();
 
         _aboutView = new AboutView();
         _aboutView.RefreshRequested += async (_, _) => await RefreshAsync();
@@ -1632,6 +1639,13 @@ public partial class MainWindow : Window
         // versions are cached in RefreshEngineInfoAsync).
         ApplyPreviewAvailability();
         _ = RefreshEngineInfoAsync();
+        // P4-S9: the service state is cheap and read-only; refresh it on a slow
+        // cadence so the card is filled when the page opens without querying the
+        // SCM on every 2-second tick.
+        if (DateTime.UtcNow - _serviceStateAt > TimeSpan.FromSeconds(10))
+        {
+            _ = RefreshServiceStateAsync();
+        }
 
         // P4-S8: the document is now in hand — (re)register the four global
         // hotkeys from it. The signature guard skips the OS calls when nothing
@@ -4342,6 +4356,7 @@ public partial class MainWindow : Window
                 if (_engineVersions.TryGetValue(key, out string? cached))
                 {
                     _settingsView.SetEngineVersion(binary.Kind, cached);
+                    _settingsView.SetKernelLocal(binary.Kind, cached);
                     continue;
                 }
                 try
@@ -4349,6 +4364,7 @@ public partial class MainWindow : Window
                     string version = await client.GetEngineVersionAsync(binary.Kind);
                     _engineVersions[key] = version;
                     _settingsView.SetEngineVersion(binary.Kind, version);
+                    _settingsView.SetKernelLocal(binary.Kind, version);
                 }
                 catch (CoreException error)
                 {
@@ -4373,6 +4389,214 @@ public partial class MainWindow : Window
         {
             _engineInfoBusy = false;
         }
+    }
+
+    // ---- settings: kernel update + kernel service (P4-S9) -----------------
+
+    private bool _serviceStateBusy;
+    private DateTime _serviceStateAt = DateTime.MinValue;
+
+    /// <summary>
+    /// Ask the core what upstream publishes for one kernel. Read-only: the core
+    /// fetches the release metadata and stats the local binary, it never writes
+    /// store.json or a file. SlowHttp, because on a dead link this waits for the
+    /// core's own 30-second metadata budget.
+    /// </summary>
+    private async Task KernelCheckAsync(string kind)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _settingsView.ShowKernelFailure(kind, "core 未连接，检查更新要由 core 去上游查。");
+            return;
+        }
+
+        await RunBusyAsync($"正在检查 {kind} 上游…", async () =>
+        {
+            _settingsView.BeginKernelCheck(kind);
+            try
+            {
+                KernelRelease release = await client.KernelCheckAsync(kind);
+                _settingsView.SetKernelRelease(release);
+                StatusText.Text = $"已查到 {kind} 上游 {release.Tag}（{KernelFormat.ByteCount(release.Bytes)} 字节）。";
+            }
+            catch (CoreException error)
+            {
+                _settingsView.ShowKernelFailure(kind, error.Message);
+                StatusText.Text = error.Message;
+            }
+            catch (Exception error)
+            {
+                Log($"检查内核更新失败：{error.GetType().Name}: {error.Message}");
+                _settingsView.ShowKernelFailure(kind, $"检查更新失败：{error.Message}");
+                StatusText.Text = $"检查更新失败：{error.Message}";
+            }
+            finally
+            {
+                _settingsView.EndKernelBusy(kind);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Download and swap one kernel. The core refuses a custom binary path before
+    /// touching the network; that sentence is shown verbatim and no file moves.
+    /// The call can run for minutes, so the busy gate keeps other page actions
+    /// from starting underneath it.
+    /// </summary>
+    private async Task KernelInstallAsync(string kind)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _settingsView.ShowKernelFailure(kind, "core 未连接，下载内核要由 core 完成。");
+            return;
+        }
+
+        await RunBusyAsync($"正在下载并替换 {kind} 内核…", async () =>
+        {
+            _settingsView.BeginKernelInstall(kind);
+            try
+            {
+                KernelUpdate update = await client.KernelInstallAsync(kind);
+                _settingsView.SetKernelUpdate(update);
+                StatusText.Text = $"内核已更新到 {update.Version}。";
+                // The binary changed, so the version the engine block cached is
+                // stale: re-read it so the two cards agree.
+                _engineVersions.Clear();
+                await RefreshEngineInfoAsync(force: true);
+            }
+            catch (CoreException error)
+            {
+                _settingsView.ShowKernelFailure(kind, error.Message);
+                StatusText.Text = error.Message;
+            }
+            catch (Exception error)
+            {
+                Log($"更新内核失败：{error.GetType().Name}: {error.Message}");
+                _settingsView.ShowKernelFailure(kind, $"更新内核失败：{error.Message}");
+                StatusText.Text = $"更新内核失败：{error.Message}";
+            }
+            finally
+            {
+                _settingsView.EndKernelBusy(kind);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Read the service state. Read-only, cheap; throttled by the caller so it
+    /// does not ask the SCM on every status tick. A failure is shown as the
+    /// core's sentence, not hidden.
+    /// </summary>
+    private async Task RefreshServiceStateAsync()
+    {
+        var client = _client;
+        if (client is null || _serviceStateBusy)
+        {
+            return;
+        }
+
+        _serviceStateBusy = true;
+        _serviceStateAt = DateTime.UtcNow;
+        try
+        {
+            ServiceState state = await client.GetServiceStateAsync();
+            _settingsView.SetServiceState(state);
+        }
+        catch (CoreException error)
+        {
+            _settingsView.ShowServiceFailure(error.Message);
+        }
+        catch (Exception error)
+        {
+            Log($"读服务状态失败：{error.GetType().Name}: {error.Message}");
+            _settingsView.ShowServiceFailure($"读服务状态失败：{error.Message}");
+        }
+        finally
+        {
+            _serviceStateBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Install and start the kernel service. Needs an administrator token; when
+    /// not elevated the core refuses with its own sentence, which is shown as is.
+    /// The card is repainted from the returned state, never inferred.
+    /// </summary>
+    private async Task InstallKernelServiceAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _settingsView.ShowServiceFailure("core 未连接，安装服务要由 core 去做。");
+            return;
+        }
+
+        await RunBusyAsync("正在安装内核服务（需要管理员权限）…", async () =>
+        {
+            _settingsView.SetServiceBusy(true, Loc.T("settings.service.installing"));
+            try
+            {
+                ServiceState state = await client.InstallServiceAsync();
+                _settingsView.SetServiceState(state);
+                _serviceStateAt = DateTime.UtcNow;
+                StatusText.Text = state.Detail;
+            }
+            catch (CoreException error)
+            {
+                _settingsView.ShowServiceFailure(error.Message);
+                StatusText.Text = error.Message;
+            }
+            catch (Exception error)
+            {
+                Log($"安装服务失败：{error.GetType().Name}: {error.Message}");
+                _settingsView.ShowServiceFailure($"安装服务失败：{error.Message}");
+                StatusText.Text = $"安装服务失败：{error.Message}";
+            }
+            finally
+            {
+                _settingsView.SetServiceBusy(false);
+            }
+        });
+    }
+
+    /// <summary>Stop and remove the kernel service; repainted from the answer.</summary>
+    private async Task UninstallKernelServiceAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _settingsView.ShowServiceFailure("core 未连接，卸载服务要由 core 去做。");
+            return;
+        }
+
+        await RunBusyAsync("正在卸载内核服务…", async () =>
+        {
+            _settingsView.SetServiceBusy(true, Loc.T("settings.service.removing"));
+            try
+            {
+                ServiceState state = await client.UninstallServiceAsync();
+                _settingsView.SetServiceState(state);
+                _serviceStateAt = DateTime.UtcNow;
+                StatusText.Text = state.Detail;
+            }
+            catch (CoreException error)
+            {
+                _settingsView.ShowServiceFailure(error.Message);
+                StatusText.Text = error.Message;
+            }
+            catch (Exception error)
+            {
+                Log($"卸载服务失败：{error.GetType().Name}: {error.Message}");
+                _settingsView.ShowServiceFailure($"卸载服务失败：{error.Message}");
+                StatusText.Text = $"卸载服务失败：{error.Message}";
+            }
+            finally
+            {
+                _settingsView.SetServiceBusy(false);
+            }
+        });
     }
 
     /// <summary>The node a preview would render: the running one, else the selection.</summary>

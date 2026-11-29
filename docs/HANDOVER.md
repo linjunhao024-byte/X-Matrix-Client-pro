@@ -58,8 +58,8 @@
 | IPC 命令 | **98**（`README.md:81`/`ARCHITECTURE.md:277` 已同步） |
 | Rust 单测 | **669 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10、P4 S1 +4、J1 +3、J3 +2、J4 +6） |
 | 前端检查 | `npm run check` 全绿：vue-tsc / architecture（72 文件）/ contract / vitest **139**（14 文件） |
-| 桌面单测 | **29 passed**（`desktop/XMatrix.Desktop.Tests`，xunit.v3 走 MTP：`dotnet run --project desktop\XMatrix.Desktop.Tests\XMatrix.Desktop.Tests.csproj -c Release`） |
-| i18n | **873** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
+| 桌面单测 | **47 passed**（`desktop/XMatrix.Desktop.Tests`，xunit.v3 走 MTP：`dotnet run --project desktop\XMatrix.Desktop.Tests\XMatrix.Desktop.Tests.csproj -c Release`） |
+| i18n | **896** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
 | 桌面产物 | 桌面上的旧副本**已不存在**；产物是 `src-tauri/target/release/x-matrix.exe`（11,115,008 B @2026-11-26 15:27，md5 `2b48cd496cca5602f609be5c0d729e25`，含 §62 那处订阅刷新修复），以及安装包 `src-tauri/target/release/bundle/msi/X-Matrix_0.1.0_x64_en-US.msi`（5,156,864 B，md5 `5ded88e8bac04a0d706b446d6fc9916c`）与 `bundle/nsis/X-Matrix_0.1.0_x64-setup.exe`（3,587,292 B）——两个包都是同一次带 bundle 的构建产的，§62 的 E2E 就是用这个 MSI 验的 |
 | 验收文档 | `docs/ACCEPTANCE.md` §0–§66（§7 历史空缺，编号不连续但内容完整；§66 是 Avalonia P0） |
 | 云电脑 | 干净：`ProxyEnable=0x0`、无 X-Matrix/sing-box/xray 进程、无 `xm*` 计划任务 |
@@ -821,3 +821,13 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - 新增 `desktop/XMatrix.Desktop.Tests/`（xunit.v3，29 项，`dotnet run --project desktop\XMatrix.Desktop.Tests\XMatrix.Desktop.Tests.csproj -c Release` 跑，MTP 进程内执行）与 `desktop/global.json`（只声明 test runner，不锁 SDK）。
 - 真机 12 条判据全过（§93）：四条注册、消息钩子、启停 0.2–0.7 s、显隐与前置、模式 `rule→global` 且 PID 变、测速 `delay_ms=30`、坏组合键隔离、`/shutdown` 干净、`ProxyEnable=0`。
 - 未验：真键盘（`PostMessage` 绕过键盘驱动与注册匹配）、1409 被占用时的页面提示、两条热键同值时 core 拒绝后壳的显示。
+
+### §0.50 P4 切片 9：内核更新与服务模式（2026-11-30）
+
+- 新增 `desktop/XMatrix.Desktop/Models/KernelModels.cs`（95 行，字段对齐 core 的 `KernelRelease`/`KernelUpdate`/`ServiceState`）、`Services/KernelFormat.cs`（147 行纯函数：字节数/体积/版本比较/sha 截断）、`XMatrix.Desktop.Tests/KernelFormatTests.cs`（18 项）。
+- `Views/SettingsView.axaml` +101 行：在「内核与启动」之后插入「4b 内核更新」「4c 内核服务（管理员）」两张卡；xray / sing-box **两行硬编码**（`ItemsControl` 会把同名 `AutomationId` 折叠成一个，I-12 的教训），13 个 `kernel-*`/`service-*` id 各一处。
+- `Views/SettingsView.axaml.cs` +305、`MainWindow.axaml.cs` +224、`Services/CoreClient.cs` +79：5 条通道（`kernel_check`/`kernel_install`/`service_state`/`service_install`/`service_uninstall`），慢的两条走 200 s 的 `SlowHttp`，装/卸包在 `RunBusyAsync` 里不冻结界面。
+- i18n 873 → **896** 键（+23，`settings.kernel.*`/`settings.service.*`），两份生成脚本都跑过。
+- 真机（`s9-accept.sh s9a --publish`，§94）12 条判据里 10 ✅、2 ⏸：查上游 `v26.11.9（16,697,596 字节）`；自定义 `xray_binary` 点更新得到 core 原话且 `engines\xray.exe` 前后同为 `34555392@03:21:06`；装服务 → `STATE: 4 RUNNING`、`PID 4292`、`engines_dir` 有值；卸载 → `OpenService 失败 1060`；`store.json` mtime 未变；窗口 `1325×900` 在 `1336×1228` 屏内。
+- 未验：真下载 17 MB（云电脑到 GitHub ≈5.5 KB/s）、非管理员被拒（云电脑 `EnableLUA=0`）、服务安装失败分支。
+- 桌面单测 29 → **47**。

@@ -3726,6 +3726,60 @@
     "服務在運行：核心由 SYSTEM 啟動"
   ],
   [
+    "settings.service.titleAdmin",
+    "内核服务（管理员）",
+    "Kernel service (admin)",
+    "內核服務（系統管理員）"
+  ],
+  [
+    "settings.service.installAndStart",
+    "安装并启动服务",
+    "Install and start service",
+    "安裝並啟動服務"
+  ],
+  [
+    "settings.service.stateOn",
+    "已安装",
+    "Installed",
+    "已安裝"
+  ],
+  [
+    "settings.service.stateOff",
+    "未安装",
+    "Not installed",
+    "未安裝"
+  ],
+  [
+    "settings.service.runningOn",
+    "运行中",
+    "Running",
+    "運行中"
+  ],
+  [
+    "settings.service.runningOff",
+    "已停止",
+    "Stopped",
+    "已停止"
+  ],
+  [
+    "settings.service.enginesDir",
+    "内核目录：{dir}",
+    "Engines folder: {dir}",
+    "內核目錄：{dir}"
+  ],
+  [
+    "settings.service.installing",
+    "正在安装服务…",
+    "Installing the service…",
+    "正在安裝服務…"
+  ],
+  [
+    "settings.service.removing",
+    "正在卸载服务…",
+    "Removing the service…",
+    "正在卸載服務…"
+  ],
+  [
     "settings.clearCache",
     "清理界面缓存",
     "Clear UI cache",
@@ -4414,6 +4468,90 @@
     "sha256 {hash} · 上游未提供校验值，未核对",
     "sha256 {hash} · no upstream digest, not verified",
     "sha256 {hash} · 上游未提供校驗值，未核對"
+  ],
+  [
+    "settings.kernel.updateTitle",
+    "内核更新",
+    "Kernel updates",
+    "內核更新"
+  ],
+  [
+    "settings.kernel.updateHint",
+    "检查更新只读上游发布页，不下载、不改文件；更新会把新内核下载到内核目录并替换其中的官方文件（旧文件保留为 .old）。用的是自定义内核路径时，这个按钮会拒绝并说明原因。",
+    "Checking only reads the upstream release page — nothing is downloaded or changed. Updating downloads the new kernel into the engines folder and replaces the official file there (the old one is kept as .old). With a custom binary path the button refuses and says why.",
+    "檢查更新只讀上游發佈頁，不下載、不改檔案；更新會把新內核下載到內核目錄並替換其中的官方檔案（舊檔案保留為 .old）。用的是自訂內核路徑時，這個按鈕會拒絕並說明原因。"
+  ],
+  [
+    "settings.kernel.currentRow",
+    "本机：{current}",
+    "Local: {current}",
+    "本機：{current}"
+  ],
+  [
+    "settings.kernel.upstreamRow",
+    "上游：{tag}（{bytes} 字节）",
+    "Upstream: {tag} ({bytes} bytes)",
+    "上游：{tag}（{bytes} 位元組）"
+  ],
+  [
+    "settings.kernel.notInstalled",
+    "未安装",
+    "Not installed",
+    "未安裝"
+  ],
+  [
+    "settings.kernel.installUpstream",
+    "更新到上游版本",
+    "Update to upstream",
+    "更新到上游版本"
+  ],
+  [
+    "settings.kernel.checking",
+    "正在检查上游…",
+    "Checking upstream…",
+    "正在檢查上游…"
+  ],
+  [
+    "settings.kernel.installingReplace",
+    "正在下载并替换…",
+    "Downloading and replacing…",
+    "正在下載並替換…"
+  ],
+  [
+    "settings.kernel.checkResult",
+    "已查到上游 {tag}（{bytes} 字节）",
+    "Upstream {tag} ({bytes} bytes)",
+    "已查到上游 {tag}（{bytes} 位元組）"
+  ],
+  [
+    "settings.kernel.updateAvailable",
+    "可以更新",
+    "an update is available",
+    "可以更新"
+  ],
+  [
+    "settings.kernel.oldKept",
+    "旧内核已保留为 .old",
+    "old kernel kept as .old",
+    "舊內核已保留為 .old"
+  ],
+  [
+    "settings.kernel.noOld",
+    "原本没有旧内核文件",
+    "there was no old file",
+    "原本沒有舊內核檔案"
+  ],
+  [
+    "settings.kernel.restarted",
+    "内核已用同一个节点重启",
+    "kernel restarted on the same node",
+    "內核已用同一個節點重啟"
+  ],
+  [
+    "settings.kernel.notRestarted",
+    "内核没有在运行，无需重启",
+    "the kernel was not running",
+    "內核沒有在運行，無需重啟"
   ],
   [
     "sidebar.collapse",

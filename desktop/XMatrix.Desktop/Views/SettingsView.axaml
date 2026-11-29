@@ -308,6 +308,107 @@
           </StackPanel>
         </Border>
 
+        <!-- ================================================= 4b 内核更新 -->
+        <!-- One row per kernel: what this machine has, what upstream publishes,
+             and the two buttons that ask the core. The bytes shown are the
+             archive size the core reported; a result never claims "verified"
+             unless an upstream sha256 was fetched and matched. -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock x:Name="KernelUpdateTitle" Text="内核更新" Classes="card-title" />
+            <TextBlock x:Name="KernelUpdateHint" Classes="muted" TextWrapping="Wrap"
+                       Text="检查更新只读上游发布页，不下载、不改文件；更新会把新内核下载到内核目录并替换其中的官方文件（旧文件保留为 .old）。用的是自定义内核路径时，这个按钮会拒绝并说明原因。" />
+
+            <Grid ColumnDefinitions="90,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="Xray" Classes="field-label"
+                         VerticalAlignment="Center" />
+              <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <TextBlock x:Name="KernelXrayCurrent" Classes="mono" TextWrapping="Wrap"
+                           Text="本机：未检查"
+                           AutomationProperties.AutomationId="kernel-xray-current" />
+                <TextBlock x:Name="KernelXrayUpstream" Classes="mono" TextWrapping="Wrap"
+                           Text="上游：未检查"
+                           AutomationProperties.AutomationId="kernel-xray-upstream" />
+              </StackPanel>
+              <WrapPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="KernelXrayCheck" Classes="btn sm" Content="检查更新" Tag="xray"
+                        AutomationProperties.AutomationId="kernel-xray-check"
+                        Click="OnKernelCheck" />
+                <Button x:Name="KernelXrayInstall" Classes="btn sm" Content="更新到上游版本"
+                        Margin="8,0,0,0" Tag="xray" IsEnabled="False"
+                        AutomationProperties.AutomationId="kernel-xray-install"
+                        Click="OnKernelInstall" />
+              </WrapPanel>
+              <TextBlock x:Name="KernelXrayProgress" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                         Classes="muted" TextWrapping="Wrap" IsVisible="False" />
+            </Grid>
+
+            <Grid ColumnDefinitions="90,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="sing-box" Classes="field-label"
+                         VerticalAlignment="Center" />
+              <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <TextBlock x:Name="KernelSingboxCurrent" Classes="mono" TextWrapping="Wrap"
+                           Text="本机：未检查"
+                           AutomationProperties.AutomationId="kernel-singbox-current" />
+                <TextBlock x:Name="KernelSingboxUpstream" Classes="mono" TextWrapping="Wrap"
+                           Text="上游：未检查"
+                           AutomationProperties.AutomationId="kernel-singbox-upstream" />
+              </StackPanel>
+              <WrapPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="KernelSingboxCheck" Classes="btn sm" Content="检查更新" Tag="sing-box"
+                        AutomationProperties.AutomationId="kernel-singbox-check"
+                        Click="OnKernelCheck" />
+                <Button x:Name="KernelSingboxInstall" Classes="btn sm" Content="更新到上游版本"
+                        Margin="8,0,0,0" Tag="sing-box" IsEnabled="False"
+                        AutomationProperties.AutomationId="kernel-singbox-install"
+                        Click="OnKernelInstall" />
+              </WrapPanel>
+              <TextBlock x:Name="KernelSingboxProgress" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                         Classes="muted" TextWrapping="Wrap" IsVisible="False" />
+            </Grid>
+
+            <TextBlock x:Name="KernelUpdateNotice" Classes="muted" TextWrapping="Wrap"
+                       IsVisible="False"
+                       AutomationProperties.AutomationId="kernel-update-notice" />
+          </StackPanel>
+        </Border>
+
+        <!-- =========================================== 4c 内核服务（管理员） -->
+        <!-- The service owns the kernel so it can run as SYSTEM (TUN needs it).
+             Installing/uninstalling needs an administrator token; the buttons
+             stay clickable when not elevated and the core's refusal is shown
+             verbatim — a grey button would hide the reason. -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock x:Name="ServiceTitle" Text="内核服务（管理员）" Classes="card-title" />
+            <TextBlock x:Name="ServiceHint" Classes="muted" TextWrapping="Wrap"
+                       Text="服务在运行时，内核以 SYSTEM 身份启动，界面不再直接拉起内核；关掉服务就回到原来的行为。安装与卸载需要管理员权限。" />
+            <WrapPanel Orientation="Horizontal">
+              <Border Classes="badge" Margin="0,0,8,0">
+                <TextBlock x:Name="ServiceInstalledText" Text="未安装" />
+              </Border>
+              <Border Classes="badge">
+                <TextBlock x:Name="ServiceRunningText" Text="已停止" />
+              </Border>
+            </WrapPanel>
+            <TextBlock x:Name="ServiceDetail" Classes="mono" TextWrapping="Wrap"
+                       Text="core 未连接，读不到服务状态。"
+                       AutomationProperties.AutomationId="service-detail" />
+            <TextBlock x:Name="ServiceEngines" Classes="mono" TextWrapping="Wrap" IsVisible="False" />
+            <WrapPanel Orientation="Horizontal">
+              <Button x:Name="ServiceInstallButton" Classes="btn sm" Content="安装并启动服务"
+                      AutomationProperties.AutomationId="service-install"
+                      Click="OnServiceInstall" />
+              <Button x:Name="ServiceUninstallButton" Classes="btn sm" Content="卸载服务"
+                      Margin="8,0,0,0"
+                      AutomationProperties.AutomationId="service-uninstall"
+                      Click="OnServiceUninstall" />
+            </WrapPanel>
+            <TextBlock x:Name="ServiceNotice" Classes="muted" TextWrapping="Wrap" IsVisible="False"
+                       AutomationProperties.AutomationId="service-notice" />
+          </StackPanel>
+        </Border>
+
         <!-- ===================================================== 5 测速 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
