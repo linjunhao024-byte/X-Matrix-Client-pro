@@ -45,7 +45,7 @@ https_proxy=http://127.0.0.1:10808 git push origin main
 | P0 通道 + 骨架 | ✅ 已做、已验 | §66；`src-tauri/src/core/`、`desktop/XMatrix.Desktop` |
 | P1 98 条 IPC → HTTP 路由 | ✅ 完成（85 路由 + 13 明确不做，`checked == 98`）| 逐条打通的脚本 `D:/tmp/shots/p1-accept.sh`；Rust 647 测试全绿；下一步 P2（11 个视图迁 Avalonia）|
 | P2 11 个视图迁 Avalonia | 🟡 切片 1–5 完成（壳/首页/节点/订阅/配置/路由/规则集/策略组/连接/日志/设置/关于 —— 11 页全部有真页面，占位字典已清空）| 真机脚本 `D:/tmp/shots/p2{,b,c,d,e}-accept.sh`；**截图脚本第一行必须 `SetProcessDPIAware()`**，否则会伪造「右沿被裁」（I-07 撤回的教训）；下一步 P3 系统面（托盘/单实例/提权/热键/轻量模式）|
-| P3 托盘/单实例/提权/主题/i18n | ⬜ | 规模见 `docs/REWRITE-PLAN.md` |
+| P3 托盘/单实例/提权/主题/i18n | 🟡 切片 1 完成（托盘 + 单实例 + close_to_tray / start_minimized / auto_start，§76）| 真机脚本 `D:/tmp/shots/p3-accept.sh <label> <phase> <seed>`（phase = tray/exit/min/auto）；**托盘图标只能靠全屏截图验，UIA 搜不到**；下一步切片 2：壳自己拉起 core（I-10）+ 热键四项 + 提权提示 |
 | P4 按 §49–§66 重跑真机验收 | ⬜ | 全过之后才删 Vue 前端 |
 
 未提交的 Vue 版遗留问题（`docs/ISSUES.md`）：I-01 启动闪黑窗（两处缺 `CREATE_NO_WINDOW`：`src-tauri/src/engine/runtime.rs:1012`、`src-tauri/src/commands/kernel.rs:134`）、I-02 剪贴板权限气泡（`src/components/ImportDialog.vue:62` 换成已装的 `@tauri-apps/plugin-clipboard-manager`）、I-03 回首页再闪两次。这三条要么在 Vue 版修掉、要么随 P2 一起消失——**开工前先问用户走哪条**。

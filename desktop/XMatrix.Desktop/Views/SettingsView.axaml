@@ -123,7 +123,7 @@
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="路径留空表示用内核目录（engines）里的同名程序；填了就用你指定的那个。core 不会检查文件在不在。" />
             <WrapPanel Orientation="Horizontal">
-              <CheckBox x:Name="AutoStartCheck" Content="开机自启（auto_start）" Margin="0,0,24,0" />
+              <CheckBox x:Name="AutoStartCheck" AutomationProperties.AutomationId="auto-start" Content="开机自启（auto_start）" Margin="0,0,24,0" />
               <CheckBox x:Name="AutoConnectCheck" Content="启动后自动连接（auto_connect）" />
             </WrapPanel>
             <WrapPanel Orientation="Horizontal">

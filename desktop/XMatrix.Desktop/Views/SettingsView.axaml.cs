@@ -92,7 +92,7 @@ public partial class SettingsView : UserControl
         AutostartHint.Text = enabled switch
         {
             true => "开机自启当前已登记到系统（core 读的是真实注册表项，不是设置文件里的那个开关）。",
-            false => "开机自启当前没有登记在系统里。勾上「开机自启」并保存后，core 会写注册表。",
+            false => @"开机自启当前没有登记在系统里。勾上「开机自启」并保存后，壳会写 HKCU\Software\Microsoft\Windows\CurrentVersion\Run\X-Matrix（值是壳自己的 exe 全路径）。",
             null => "读不到开机自启的当前状态（core 没应答 autostart_status）。",
         };
     }

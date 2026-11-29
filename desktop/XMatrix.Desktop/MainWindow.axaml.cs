@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -53,6 +54,20 @@ public partial class MainWindow : Window
     private bool? _autostart;
     private AppInfo? _appInfo;
     private bool? _elevated;
+
+    // ---- shell lifetime (tray icon, single instance, close handling) -------
+    private TrayService? _tray;
+
+    // Set only by the two sanctioned exit paths (tray "退出", close_to_tray=false).
+    // Anything else reaching OnClosing is a hide-to-tray request instead.
+    private bool _allowClose;
+    private bool _exiting;
+
+    // Tray-only liveness: keeps the two engine entries honest while the window is
+    // hidden, and lets a restarted core be picked up without showing the window.
+    private DispatcherTimer? _trayHeartbeat;
+    private bool _trayHeartbeatBusy;
+    private DateTime _lastCoreRecoveryUtc;
 
     public MainWindow()
     {
@@ -426,7 +441,7 @@ public partial class MainWindow : Window
     /// a swallowed exception there reads as "the app did nothing". Only failures
     /// and the last operation's error are written.
     /// </summary>
-    private static void Log(string message)
+    internal static void Log(string message)
     {
         try
         {
@@ -441,6 +456,263 @@ public partial class MainWindow : Window
     }
 
     private static void Note(Exception error) => Log($"{error.GetType().Name}: {error.Message}");
+
+    // ---- shell lifetime: tray icon, hidden start, close, second instance ---
+
+    /// <summary>
+    /// Create the notification-area icon and route its four entries at the shell's
+    /// existing actions. Called by <see cref="App"/> once, before the window is
+    /// shown, so a start_minimized launch already owns a tray and a way back.
+    /// </summary>
+    internal void InitializeShell()
+    {
+        var tray = new TrayService();
+        tray.ShowRequested += RestoreFromTray;
+        tray.StartRequested += () => _ = StartSelectedAsync();
+        tray.StopRequested += () => _ = StopEngineAsync();
+        tray.ExitRequested += () => _ = ExitApplicationAsync();
+        // Re-read /status each time the menu opens: a menu built from the last
+        // render can offer "停止内核" for an engine that already stopped.
+        tray.MenuOpening += () => _ = RefreshTrayStatusAsync();
+        _tray = tray;
+
+        tray.UpdateStatus(_status?.Running);
+        StartTrayHeartbeat();
+    }
+
+    /// <summary>
+    /// While the window is hidden, the tray menu is the only surface: poll
+    /// <c>GET /status</c> every five seconds so the two engine entries never
+    /// describe a state that changed behind the shell's back (the core's own
+    /// hotkey can start or stop the engine without telling the shell). When the
+    /// core is unreachable, retry a full refresh every thirty seconds so a core
+    /// restarted while the shell sits in the tray is picked up again.
+    /// </summary>
+    private void StartTrayHeartbeat()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        timer.Tick += (_, _) => _ = TrayHeartbeatAsync();
+        timer.Start();
+        _trayHeartbeat = timer;
+    }
+
+    private async Task TrayHeartbeatAsync()
+    {
+        if (_trayHeartbeatBusy || (IsVisible && WindowState != WindowState.Minimized))
+        {
+            return;
+        }
+
+        _trayHeartbeatBusy = true;
+        try
+        {
+            if (_client is not null)
+            {
+                await RefreshTrayStatusAsync();
+                return;
+            }
+
+            if (DateTime.UtcNow - _lastCoreRecoveryUtc < TimeSpan.FromSeconds(30))
+            {
+                return;
+            }
+
+            _lastCoreRecoveryUtc = DateTime.UtcNow;
+            await RefreshAsync();
+        }
+        catch (Exception error)
+        {
+            Note(error);
+        }
+        finally
+        {
+            _trayHeartbeatBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// First data read for a launch that went straight to the tray: the window is
+    /// built but never shown, so its <c>Opened</c> handler never runs. Without this
+    /// the tray would have neither node list nor engine status to act on.
+    /// </summary>
+    internal async Task RefreshWhileHiddenAsync()
+    {
+        try
+        {
+            await RefreshAsync();
+        }
+        catch (Exception error)
+        {
+            // Startup must not die because a hidden refresh failed.
+            Note(error);
+        }
+    }
+
+    /// <summary>
+    /// Bring the existing window back: the tray icon, the tray's "显示主窗口", and a
+    /// second process copy all end up here.
+    /// </summary>
+    internal void RestoreFromTray()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        ShowInTaskbar = true;
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+        BringToForeground();
+    }
+
+    /// <summary>
+    /// Restore + foreground at the Win32 level. <c>Activate()</c> alone can be
+    /// refused when the foreground lock belongs to another process, which is
+    /// exactly the second-instance case.
+    /// </summary>
+    private void BringToForeground()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            IntPtr handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (handle == IntPtr.Zero)
+            {
+                return;
+            }
+
+            ShowWindow(handle, SwRestore);
+            SetForegroundWindow(handle);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+        }
+    }
+
+    /// <summary>
+    /// close_to_tray decides what the title-bar X and <c>WM_CLOSE</c> do.
+    /// Read fresh from the last saved document so a toggle takes effect on the
+    /// next click without a restart; while the core is unreachable the document is
+    /// null and the core default (<c>true</c>) applies.
+    /// </summary>
+    private bool CloseToTray =>
+        _settingsDocument is { } document
+            ? SettingsDocument.Flag(document, "close_to_tray", fallback: true)
+            : true;
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (!_allowClose && !_exiting)
+        {
+            if (CloseToTray)
+            {
+                // Hide instead of exit: the tray keeps the process (and the core)
+                // alive, and the window comes back from the tray icon.
+                e.Cancel = true;
+                Hide();
+                Log("关闭：close_to_tray=true，窗口隐藏到托盘。");
+                return;
+            }
+
+            // close_to_tray=false: this X must really exit, but /shutdown has to
+            // run first or the core keeps the system proxy pointed at a dead port.
+            // Cancel now, exit asynchronously, then close with _allowClose set.
+            e.Cancel = true;
+            _ = ExitApplicationAsync();
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
+    /// <summary>
+    /// The one exit path: ask the core to shut its engine down (which restores the
+    /// system proxy), drop the tray, then end the process. Idempotent — a double
+    /// click on "退出" runs the core call once.
+    /// </summary>
+    internal async Task ExitApplicationAsync()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        _exiting = true;
+
+        var client = _client;
+        if (client is not null)
+        {
+            try
+            {
+                await client.ShutdownAsync();
+                Log("退出：已请求 core /shutdown（含还原系统代理）。");
+            }
+            catch (Exception error)
+            {
+                // A core that already died is not a reason to keep the shell alive.
+                Log($"退出：/shutdown 失败，仍然退出：{error.GetType().Name}: {error.Message}");
+            }
+        }
+        else
+        {
+            Log("退出：core 未连接，跳过 /shutdown。");
+        }
+
+        _trayHeartbeat?.Stop();
+        _trayHeartbeat = null;
+        _tray?.Dispose();
+        _tray = null;
+
+        _allowClose = true;
+        Close();
+
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.Shutdown();
+        }
+    }
+
+    /// <summary>
+    /// Refresh the tray's engine entries from <c>GET /status</c>. Runs when the menu
+    /// opens, so the enable/disable state is the core's answer at that moment.
+    /// </summary>
+    private async Task RefreshTrayStatusAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _tray?.UpdateStatus(null);
+            return;
+        }
+
+        try
+        {
+            _status = await client.GetStatusAsync();
+            _tray?.UpdateStatus(_status.Running);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _tray?.UpdateStatus(null);
+        }
+    }
+
+    private const int SwRestore = 9;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool ShowWindow(IntPtr handle, int command);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetForegroundWindow(IntPtr handle);
 
     // ---- window chrome ----------------------------------------------------
 
@@ -696,6 +968,7 @@ public partial class MainWindow : Window
         StatusDot.Classes.Set("error", false);
         StatusText.Text = $"内核：{status.EngineText} · 系统代理：{status.ProxyText}"
                           + (status.Running && status.MixedPort > 0 ? $" · 混合端口 {status.MixedPort}" : "");
+        _tray?.UpdateStatus(status.Running);
         EndpointText.Text = $"127.0.0.1:{endpoint.Port} · pid {endpoint.Pid}";
 
         string? mode = status.Running && !string.IsNullOrEmpty(status.Mode) ? status.Mode : _mode;
@@ -727,6 +1000,9 @@ public partial class MainWindow : Window
 
     private void ShowCoreDown(string message)
     {
+        // Unreachable core means unknown engine state: neither tray engine entry
+        // may be offered.
+        _tray?.UpdateStatus(null);
         _status = null;
         _mode = null;
         _settingsDocument = null;
@@ -826,6 +1102,19 @@ public partial class MainWindow : Window
         {
             JsonObject saved = await client.SaveSettingsAsync(document, null);
 
+            // auto_start ends up in the registry, and the core writes that entry
+            // pointing at its own x-matrix.exe. The shell is what the user starts,
+            // so it writes the same value name pointing at itself — after the core
+            // accepted the flag, so registry and stored setting agree. The core's
+            // own write is not an error, just redundant; the shell's write wins.
+            bool autostartWanted = SettingsDocument.Flag(saved, "auto_start", fallback: false);
+            bool autostartWritten = AutostartService.TrySetEnabled(autostartWanted, out string autostartError);
+            if (!autostartWritten)
+            {
+                Log($"开机自启注册表未写入：{autostartError}");
+            }
+            string? autostartValue = autostartWritten ? AutostartService.ReadValue() : null;
+
             // save_settings persists the whole document; set_language also makes
             // the running process adopt the language, so it is called only when
             // the value actually changed.
@@ -859,7 +1148,12 @@ public partial class MainWindow : Window
                 + $"log_level={SettingsDocument.Str(saved, "log_level", "warn")}、"
                 + $"test_timeout_ms={SettingsDocument.Int(saved, "test_timeout_ms", 0)}、"
                 + $"dns_servers=\"{SettingsDocument.Str(saved, "dns_servers", string.Empty)}\"；"
-                + $"生效端口 混合 {mixed} · HTTP {effectiveHttp} · SOCKS {effectiveSocks}。");
+                + $"生效端口 混合 {mixed} · HTTP {effectiveHttp} · SOCKS {effectiveSocks}；"
+                + $"开机自启 auto_start={autostartWanted}，"
+                + (autostartWritten
+                    ? $@"已写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName}（值 {autostartValue ?? "空"}）"
+                    : $@"写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName} 失败（{autostartError}）")
+                + $"，core autostart_status={(_autostart is { } stored ? (stored ? "true" : "false") : "读不到")}。");
         }
         catch (CoreException error)
         {

@@ -99,3 +99,12 @@
 **已做**：壳把标题改成「GitHub 上这个版本的发布说明原文（写于当时，可能已过时；能力以下面的能力表为准）」，不再让人以为那是产品现状。
 
 **待做（发下一版时）**：把 GitHub 上 v0.1.0 的 Release 正文改掉，或在发版脚本里用新正文覆盖；发布说明是发行物的一部分，不能只改代码。
+
+## I-10 壳不会自己拉起 core，开机自启只会起一个空壳
+
+- **现象**：只启动 `XMatrix.Desktop.exe`（不预先跑 `x-matrix.exe --serve`）时，首页与各页显示「core 未运行 — 先启动 x-matrix.exe --serve」。开机自启写进 `HKCU\...\Run` 的是壳的路径，所以登录后用户得到一个「连不上 core」的窗口。
+- **原因**：P0/P1 的验收脚本都是先手动起 core 再起壳（`run-p2e.bat` 的 `start "" x-matrix.exe --serve`），壳这边从来没有「core 不在就自己拉一个」的逻辑。
+- **处置**：P3 切片 2 第一件事——壳启动时若 `core.endpoint` 缺失或 pid 不活，就用 `CREATE_NO_WINDOW` 起同目录（或 `engines` 同级）的 `x-matrix.exe --serve`，等到 endpoint 出现再联调；壳退出时若不是「复用了已有 core」就把它关掉。已有 core 在跑就复用，不重复起。
+- **同时要解决**：core 的 `autostart.rs` 与壳的 `AutostartService` 都往同一个 `X-Matrix` 值写自己（`src-tauri/src/services/settings.rs:150` vs `desktop/XMatrix.Desktop/Services/AutostartService.cs:29`），现在靠壳后写压过 core。P4 收口只留一处。
+- **状态**：未修（下一片处理）。
+

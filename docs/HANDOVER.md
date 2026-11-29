@@ -675,3 +675,11 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 
 `desktop/XMatrix.Desktop/Views/SettingsView.axaml` 10 组字段 + `Views/AboutView.axaml` 能力表，全部接 core 真字段；关键控件都带 `AutomationProperties.AutomationId`（`system-proxy`/`pac-enabled`/`tun-enabled`/`mixed-port`/`save-settings`/`check-update`/`exit-ip`）。验收 §75：端口 7890→7891→越界 70000 被拦→回 7890；系统代理开关写 `store.json`（注册表要在起内核后才变）；关于页四个数字来自 core。新记 I-09：`check_update` 的 `notes` 是 GitHub Release 正文原文，壳已标注「写于当时，可能过时」。
 
+### §0.32 托盘 / 单实例 / 启动与关闭行为（P3 切片 1）
+
+`desktop/XMatrix.Desktop/Services/TrayService.cs`（32×32 两块 `StreamGeometry`，四项菜单：显示 `MainWindow.axaml.cs:555`、启动 `:1257`、停止 `:1282`、退出 `:642`＝先 `/shutdown` 还原代理再退）、`Services/SingleInstance.cs`（`Global\XMatrixDesktop.SingleInstance` + `Global\XMatrixDesktop.Wakeup`，第二实例唤醒后退出，第一实例 `ShowWindow(SW_RESTORE)+SetForegroundWindow`）、`Services/AutostartService.cs`（`HKCU\...\Run` 的 `X-Matrix` = 引号包住的当前 exe，写完回读注册表 + core）。
+
+验收 §76（16 条）：点 × 收进托盘、再双击回前台、`close_to_tray=false` 真退出并还原代理、`start_minimized` 不弹窗、自启写/删一致。**坑**：Avalonia 11.3 `TrayIcon` 无 `DoubleClicked`（单击即恢复）；托盘图标 UIA 查不到（Win11 溢出区），只能靠全屏截图证；`$((X).Count)` 在字符串里算成空。
+
+**未做（下一片）**：壳不会自己起 core（I-10）；托盘没有 tooltip；托盘菜单项自动化点不到（回调与界面按钮同方法，已分别验过）。
+

@@ -2860,3 +2860,70 @@ P2 的倒数第二片：**设置页 10 组字段和关于页的能力表，全�
 ### 一句实话
 
 设置页与关于页的每一条数值都对过 core 的 JSON，没有一条是壳自己编的。**但没验的还有**：WebDAV 那一组（要一台真的 WebDAV 服务器，§54 也只用了自写假服务器）、热键四组输入（要真键盘，§60 同样标了未验）、`log_level` / `test_timeout_ms` 改了之后内核行为是否真的变（要起内核看日志级别）、以及「恢复默认」按钮点下去之后的整份回填。这四类都要真环境，P4 重跑时一起做。
+
+## §76 P3 切片 1：托盘、单实例、启动与关闭行为（2026-11-29）
+
+### 这一节要证明什么
+
+用户把窗口关掉以后，程序不能就这么没了。四件事：
+
+1. **托盘**：窗口收起来时，托盘区有一个真图标；菜单四项（显示主窗口 / 启动内核 / 停止内核 / 退出）都在，且「启动」「停止」跟着内核真实状态启用或置灰。
+2. **单实例**：再双击一次 exe，不许出现第二个窗口；已经开着的那个要跳到前台，新进程自己退出。
+3. **`close_to_tray`**：为真时点 × = 收进托盘（进程与内核都活着）；为假时点 × = 真的退出，且退出前把系统代理还原。
+4. **`start_minimized`**：为真时启动只有托盘、不弹窗；`auto_start` 打开时注册表 `HKCU\...\Run` 有 `X-Matrix` 值、关掉就删。
+
+### 验法
+
+`D:/tmp/shots/p3-accept.sh <label> <phase> <seed>`，四个 phase 各跑一次（每次都是干净的 `%APPDATA%\com.xmatrix.client` + 一份按 seed 改过的 `store.json`）：
+
+- `tray`（seed `totray`：`close_to_tray=true`）：起 core + 壳 → 记窗口与全屏截图 → `PostMessage(WM_CLOSE)` → 再数进程/窗口 → 再启动一次 exe → 数进程/窗口。
+- `exit`（seed `quit`：`close_to_tray=false`）：同样 `WM_CLOSE`，但这次数的是「壳和 core 是否都退出」+ 代理是否还原。
+- `min`（seed `minimized`：`start_minimized=true`）：起壳后 25 秒内不许出现可见窗口；再启动一次 → 窗口出现。
+- `auto`（seed `default`）：设置页勾「开机自启」→ 保存 → 读注册表与 core 的 `settings/autostart_status`；再取消 → 保存 → 再读一次。
+
+驱动是 `p3-e2e.ps1`，判据全部用 Win32 数出来（`EnumWindows` + `IsWindowVisible` + `GetClassName` + `GetWindowThreadProcessId`）和注册表读出来，不靠窗口文字。
+
+### 判据
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | 壳与 core 都起来了 | `sp0 shells: 6292`、`sp0 cores: 7704` |
+| 2 | 主窗口在 | `t2 windows: Avalonia-…\|X-Matrix\|vis=True` |
+| 3 | 点 × 后窗口不可见 | `c1 after close: shells=1 cores=1 visible=0`，窗口列表里 `X-Matrix[vis=False]` |
+| 4 | 点 × 后进程与内核都没死 | 同上 `shells=1 cores=1` |
+| 5 | 壳自己记了这次是「收进托盘」 | `shell.log`: `关闭：close_to_tray=true，窗口隐藏到托盘。` |
+| 6 | 收起后托盘区真有图标 | 全屏截图 `del/p3-tray5-full.png`（1266×1192）：任务栏右下角、溢出箭头右侧有一个紫底白 X 的方图标，此时主窗口不可见 |
+| 7 | 再启动一次不产生第二个进程 | `c2 after second launch: shells=1 (before 1)` |
+| 8 | 再启动一次把窗口叫回前台 | `c2` 里 `X-Matrix[vis=True]`、`visible=1` |
+| 9 | `close_to_tray=false` 时点 × 真退出 | `e1 after close: shells=0 cores=0` |
+| 10 | 退出时内核也停、代理还原 | `e1 reg: ProxyEnable=0 ProxyServer=` |
+| 11 | `start_minimized` 启动不弹窗 | `m1 window: none-visible(expected)`、`m3 windows: X-Matrix[vis=False]` |
+| 12 | `start_minimized` 时进程仍活、能被叫出来 | `m2 shells: 1`；`m4 after second launch: window=visible` |
+| 13 | 开自启 → 注册表出现带引号的 exe 全路径 | `a3 run value after on: "C:\p3\XMatrix.Desktop.exe"` |
+| 14 | core 也认这个状态 | `a4 core says: true`（`settings/autostart_status`） |
+| 15 | 关自启 → 值被删掉 | `a5 run value after off:`（空） |
+| 16 | core 也认关掉了 | `a6 core says: false` |
+
+### 设计理由
+
+- **为什么用 `WM_CLOSE` 而不是点坐标**：点 × 要算标题栏按钮的位置，DPI 一变就错（§74 的教训）；`WM_CLOSE` 走的是同一条 `OnClosing` 路径，业务判断一行都不少。
+- **为什么单实例用「命名 Mutex + 事件」而不是端口**：内核与 core 已经各占一个端口，再加一个监听端口会跟「只开一个实例」的语义混在一起；事件唤醒在第二个进程里只需要 `Set()` 一次，失败也没有副作用。
+- **为什么 `start_minimized` 时也不建 `desktop.MainWindow`**：Avalonia 的 `MainWindow` 一旦设上就会在 `Show()` 时弹出来。改成私有字段持有窗口、`ShutdownMode=OnExplicitShutdown`，托盘在窗口 `Show()` 之前先建好，这样收起来时托盘已经在了。代价是 `Opened` 不触发，所以要另跑一次「隐藏时刷新」，否则托盘菜单里没有节点可选。
+- **为什么自启要壳来写、还要回读两次**：core 自己也有一份 `autostart.rs`，但它写的是**它自己**的 `x-matrix.exe`；用户登录时该起的是壳。所以壳在后写、覆盖成正确的那一个，并同时读注册表与 core 的状态，两处不一致就在「已保存」提示里说出来，不装作成功。
+
+### 坑
+
+1. **Avalonia 11.3 的 `TrayIcon` 没有 `DoubleClicked`**（上游只处理 `WM_LBUTTONUP`），所以实现是「单击即恢复窗口」，双击就是连着两次幂等。任务书原来写「双击」，实现按能力降级，这里如实记下来。
+2. **托盘图标在 UIA 里查不到**：`Shell_TrayWnd` 底下 `FindAll(Button)` 返回 0，`AutomationElement.RootElement` 全树也搜不到 `X-Matrix`。不是没图标——Win11 把新图标放进溢出区（XAML island）。**唯一可靠的证据是全屏截图**（判据 6）。以后验托盘别指望 UIA。
+3. **`$((ShellProcs).Count)` 这种写法在字符串里会算成空**：要先 `$sc = @(ShellProcs).Count` 再拼字符串。第一次跑出来的 `shells= cores=` 就是这个坑，别误读成「进程没了」。
+4. **全屏截图要 `SystemInformation.VirtualScreen`**，不是主屏 `Bounds`；云电脑主屏 1266×1192，虚拟屏一样，但换成多显示器就不一样了。
+5. **本机不许跑产品 exe**（I-08 的教训）：这一片全程只在 cloudpc 上起壳与 core；本机只跑了 `dotnet build` / `dotnet publish`。
+
+### 一句实话
+
+**托盘图标存在、四项菜单的代码路径在，但「用鼠标点托盘菜单」这一动作自动化做不了**——托盘图标没有 UIA 句柄，菜单是原生弹出菜单、也没有可枚举的名字。四项回调本身（显示窗口 / 启动内核 / 停止内核 / 退出）在 §71 与 §75 里已经用界面上同样的方法验过，这一片只核对了它们指向同一批方法（`MainWindow.axaml.cs:555/1257/1282/642`）。
+
+另外两件必须写下来的产品缺口：
+
+- **壳不会自己拉起 core**。现在 `XMatrix.Desktop.exe` 单独启动会显示「core 未运行」。这意味着「开机自启」目前只会拉起一个空壳。这记成 **I-10**，下一片第一件事就是把 core 的启动/守护收进壳里（隐藏窗口起 `x-matrix.exe --serve`、退出时关掉、已有 endpoint 就复用）。
+- **core 与壳都写同一个 `X-Matrix` 自启值**（core 写自己、壳写自己），现在靠「壳后写」压过 core。这属于设计上的重复，P4 收口时应该只留一处（要么 core 不再写，要么壳不再写）。
