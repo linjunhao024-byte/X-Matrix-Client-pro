@@ -1,60 +1,81 @@
+using System.IO;
 using System.Text;
 using System.Text.Json;
 
 namespace XMatrix.Desktop.Services;
 
 /// <summary>
-/// The only file the shell writes for its own appearance. It is deliberately
-/// separate from the core's `store.json`: the theme is a shell concern, and the
-/// core never reads it.
+/// The shell's own preferences, kept out of the core's settings.json:
+/// the theme variant and the accent colour. One small JSON file, written
+/// atomically, so a crash mid-write cannot leave a half file that makes the
+/// next start throw.
 /// </summary>
-public sealed record ShellUi(bool Dark)
+public sealed record ShellUi(bool Dark, string? Accent = null)
 {
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "com.xmatrix.client",
         "shell-ui.json");
 
-    /// <summary>Last write/read failure, for the shell log. Never thrown.</summary>
+    /// <summary>The reason the last read/save failed, or null when it worked.</summary>
     public static string? LastError { get; private set; }
 
-    /// <summary>No BOM: the file is a small JSON document for other tools too.</summary>
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>Missing or unreadable file means light mode, not a crash.</summary>
+    /// <summary>
+    /// Read the file. A missing file (or a broken one) is not an error on its
+    /// own: the shell still starts, with the defaults. The accent is normalised
+    /// here, so a hand-edited file cannot paint an invalid colour.
+    /// </summary>
     public static ShellUi Read(string? path = null)
     {
         LastError = null;
         path ??= DefaultPath;
-        if (!File.Exists(path))
+        if (string.IsNullOrWhiteSpace(path))
         {
             return new ShellUi(false);
         }
         try
         {
-            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
-            if (document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("dark", out JsonElement dark)
-                && dark.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            if (!File.Exists(path))
             {
-                return new ShellUi(dark.GetBoolean());
+                return new ShellUi(false);
             }
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return new ShellUi(false);
+            }
+            bool dark = document.RootElement.TryGetProperty("dark", out JsonElement darkValue)
+                && darkValue.ValueKind is JsonValueKind.True or JsonValueKind.False
+                && darkValue.GetBoolean();
+            string? accent = document.RootElement.TryGetProperty("accent", out JsonElement accentValue)
+                && accentValue.ValueKind == JsonValueKind.String
+                ? accentValue.GetString()
+                : null;
+            return new ShellUi(dark, AccentTheme.Normalize(accent));
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
-            LastError = $"{path}: {error.Message}";
+            LastError = exception.Message;
+            return new ShellUi(false);
         }
-        return new ShellUi(false);
     }
 
     /// <summary>
-    /// Writes atomically through a sibling temp file so a crash mid-write cannot
-    /// leave a truncated JSON that would silently reset the next launch to light.
+    /// Write the file: a temp file + move, same directory, so a concurrent read
+    /// either sees the old file or the new one. A null accent omits the field
+    /// entirely — that is what "reset to the default accent" looks like on disk.
     /// </summary>
-    public static void Save(bool dark, string? path = null)
+    public static void Save(bool dark, string? accent = null, string? path = null)
     {
         LastError = null;
         path ??= DefaultPath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            LastError = "设置文件路径为空。";
+            return;
+        }
         try
         {
             string? directory = Path.GetDirectoryName(path);
@@ -62,13 +83,18 @@ public sealed record ShellUi(bool Dark)
             {
                 Directory.CreateDirectory(directory);
             }
+            var payload = new Dictionary<string, object> { ["dark"] = dark };
+            if (accent is not null)
+            {
+                payload["accent"] = accent;
+            }
             string temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(new { dark }), Utf8);
+            File.WriteAllText(temp, JsonSerializer.Serialize(payload), Utf8);
             File.Move(temp, path, overwrite: true);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            LastError = $"{path}: {error.Message}";
+            LastError = exception.Message;
         }
     }
 }

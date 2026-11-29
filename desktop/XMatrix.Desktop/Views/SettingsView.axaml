@@ -12,6 +12,73 @@
                   HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="12">
 
+        <!-- =========================================================== 外观 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Text="外观" Classes="card-title" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="强调色用在侧栏选中项、主按钮、输入框聚焦边框和标题栏标记上；深色模式下同一个色会换成更亮的版本。这里的选择存在 shell-ui.json，和 core 的 settings.json 无关，改完立刻生效、不用点保存。" />
+            <WrapPanel x:Name="AccentChips">
+              <Button Classes="accent-chip" Tag="indigo" Margin="0,0,8,8"
+                      AutomationProperties.AutomationId="accent-indigo" Click="OnAccentPreset">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="14" Height="14" CornerRadius="7" Background="#5B5BD6" />
+                  <TextBlock Text="靛蓝" Classes="accent-chip-label" />
+                </StackPanel>
+              </Button>
+              <Button Classes="accent-chip" Tag="violet" Margin="0,0,8,8"
+                      AutomationProperties.AutomationId="accent-violet" Click="OnAccentPreset">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="14" Height="14" CornerRadius="7" Background="#7C3AED" />
+                  <TextBlock Text="紫罗兰" Classes="accent-chip-label" />
+                </StackPanel>
+              </Button>
+              <Button Classes="accent-chip" Tag="sky" Margin="0,0,8,8"
+                      AutomationProperties.AutomationId="accent-sky" Click="OnAccentPreset">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="14" Height="14" CornerRadius="7" Background="#0EA5E9" />
+                  <TextBlock Text="天蓝" Classes="accent-chip-label" />
+                </StackPanel>
+              </Button>
+              <Button Classes="accent-chip" Tag="emerald" Margin="0,0,8,8"
+                      AutomationProperties.AutomationId="accent-emerald" Click="OnAccentPreset">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="14" Height="14" CornerRadius="7" Background="#10B981" />
+                  <TextBlock Text="翡翠绿" Classes="accent-chip-label" />
+                </StackPanel>
+              </Button>
+              <Button Classes="accent-chip" Tag="amber" Margin="0,0,8,8"
+                      AutomationProperties.AutomationId="accent-amber" Click="OnAccentPreset">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="14" Height="14" CornerRadius="7" Background="#F59E0B" />
+                  <TextBlock Text="琥珀" Classes="accent-chip-label" />
+                </StackPanel>
+              </Button>
+              <Button Classes="accent-chip" Tag="red" Margin="0,0,8,8"
+                      AutomationProperties.AutomationId="accent-red" Click="OnAccentPreset">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="14" Height="14" CornerRadius="7" Background="#EF4444" />
+                  <TextBlock Text="赤红" Classes="accent-chip-label" />
+                </StackPanel>
+              </Button>
+            </WrapPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Text="自定义强调色（#rrggbb 或 rrggbb）" Classes="field-label" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox x:Name="AccentCustomBox" Classes="input" Width="150" Watermark="#0ea5e9"
+                         AutomationProperties.AutomationId="accent-custom" />
+                <Button x:Name="AccentApply" Classes="btn sm" Content="应用"
+                        AutomationProperties.AutomationId="accent-apply" Click="OnAccentApply" />
+                <Button x:Name="AccentReset" Classes="btn sm" Content="恢复默认"
+                        AutomationProperties.AutomationId="accent-reset" Click="OnAccentReset" />
+              </StackPanel>
+              <TextBlock x:Name="AccentError" Classes="field-error" IsVisible="False"
+                         AutomationProperties.AutomationId="accent-error" />
+              <TextBlock x:Name="AccentCurrent" Classes="muted" Text="当前：靛蓝 #5B5BD6（默认）" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <!-- ======================================================= 1 端口 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
@@ -285,7 +352,10 @@
           <StackPanel Spacing="10">
             <TextBlock Text="其他" Classes="card-title" />
             <CheckBox x:Name="PromptElevationCheck" Content="需要时提示提权（prompt_elevation）" />
-            <CheckBox x:Name="LiteModeCheck" Content="精简模式（lite_mode）" />
+            <CheckBox x:Name="LiteModeCheck" Content="精简模式（lite_mode）"
+                      AutomationProperties.AutomationId="lite-mode" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="精简模式会停掉窗口隐藏时的 5 秒轮询、日志实时追尾和流量页自动刷新，并收缩一次工作集（前后 MB 写进 shell.log）。代价是窗口隐藏时状态不会自己更新，要等重新打开页面才拉一次。关掉后托盘心跳恢复，日志追尾在下次打开日志页时自动继续。" />
             <StackPanel>
               <TextBlock Text="界面语言（language）" Classes="field-label" />
               <ComboBox x:Name="LanguageCombo" Classes="input" Width="220" HorizontalAlignment="Left">

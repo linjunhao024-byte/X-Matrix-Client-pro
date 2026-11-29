@@ -693,3 +693,11 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 
 坑：`WinsOf` 的第一个句柄不一定是主窗口（`PostMessage(WM_CLOSE)` 会静默无效），要用 `Get-Process -Id … .MainWindowHandle`；`Test-Path` endpoint 为真 ≠ core 可用。
 
+### §0.34 强调色与轻量模式（P3 切片 3）
+
+`desktop/XMatrix.Desktop/Services/AccentTheme.cs`：六个预设（indigo `#5b5bd6` / violet `#7c3aed` / sky `#0ea5e9` / emerald `#10b981` / amber `#f59e0b` / red `#ef4444`）各有浅/深两套，`Normalize`/`TryParseHex` 接受 `#rrggbb` 与 `rrggbb`，自定义色用 HSL 派生 hover/soft，`ContrastFor` 按 WCAG 相对亮度选白或墨色文字；`Apply` 直接改已合并资源字典里 `Accent/AccentHover/AccentSoft/AccentContrast/BgGlow` 的 `SolidColorBrush.Color`（**不换 token 表、不重建字典**，所以立刻生效）。
+
+`Services/LiteMode.cs`：`EmptyWorkingSet` + 前后 MB。`MainWindow.axaml.cs` 的 `ApplyLiteMode` 停托盘心跳（`StartTrayHeartbeat` 第一行 `if (_liteMode) return;`，lite 启动时那个 5 秒 `DispatcherTimer` 根本不建）、停日志追尾与流量自动刷新（`LogsView`/`TrafficPage` 的 `Suspend/Resume`，期间控件置灰不留假开关）。
+
+坑：**Alpha 型颜色必须 `#AARRGGBB`**，`1F` + `5B5BD6` 拼出的串会让 `Color.Parse` 抛 `FormatException`，壳在出窗口前就崩（事件日志 `.NET Runtime` 可见）→ 已补 `#` 并全改 `TryParse`/`ParseOr`。
+

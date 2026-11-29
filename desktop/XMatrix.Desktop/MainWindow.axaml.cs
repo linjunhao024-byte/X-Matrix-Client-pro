@@ -49,6 +49,19 @@ public partial class MainWindow : Window
     private bool _busy;
     private bool _probing;
     private bool _dark;
+    private string? _accent;
+
+    // The page currently in PageHost, so lite_mode can tell whether a live page
+    // is on screen when the mode ends.
+    private string _page = "home";
+
+    // lite_mode: a core setting that switches off shell-side timers. _followDeferred
+    // / _autoDeferred say "start this again the next time that page is opened";
+    // _autoBeforeLite remembers the traffic switch so ending lite mode restores it.
+    private bool _liteMode;
+    private bool _autoBeforeLite;
+    private bool _followDeferred;
+    private bool _autoDeferred;
 
     // The settings document as the core last returned it. Kept whole so a save
     // can carry the fields this page does not edit; null means "not read yet".
@@ -83,10 +96,22 @@ public partial class MainWindow : Window
         {
             Log($"读主题失败，回退浅色：{themeError}");
         }
+        // The accent is stored in the same shell file but applied separately: it
+        // rewrites the four accent tokens in both theme dictionaries, so it has
+        // to run after the theme exists and before the first paint.
+        _accent = shellUi.Accent;
+        ApplyAccent(_accent, persist: false);
+        _settingsView.LoadAccent(_accent);
         ShowPage("home");
 
         Opened += async (_, _) =>
         {
+            // The theme dictionaries are merged lazily, so a token rewrite in the
+            // constructor can be too early on some launches. Re-run it once the
+            // window is open: it is idempotent and fixes the "colour stayed
+            // indigo after a restart" case without a second code path.
+            ApplyAccent(_accent, persist: false);
+
             // A throw in a size fix must not swallow the first refresh: on the
             // 1280×800 test box it did exactly that, leaving an empty node list
             // that only the 刷新 button could fill.
@@ -208,6 +233,9 @@ public partial class MainWindow : Window
         _settingsView.SaveRequested += async (_, document) => await SaveSettingsAsync(document);
         _settingsView.ReloadRequested += async (_, _) => await ReloadSettingsAsync();
         _settingsView.ElevationRestartRequested += (_, _) => _ = RestartElevatedAsync();
+        // The accent is the shell's own preference (shell-ui.json), so this path
+        // never goes through the core and never waits for a save round trip.
+        _settingsView.AccentChanged += (_, accent) => ApplyAccent(accent, persist: true);
 
         _aboutView = new AboutView();
         _aboutView.RefreshRequested += async (_, _) => await RefreshAsync();
@@ -493,10 +521,27 @@ public partial class MainWindow : Window
     /// </summary>
     private void StartTrayHeartbeat()
     {
+        // lite_mode: no periodic work while hidden. /status is still read when the
+        // tray menu opens and on every explicit refresh, so the menu stays honest.
+        if (_liteMode)
+        {
+            Log("精简模式：不建立托盘心跳。");
+            return;
+        }
+        if (_trayHeartbeat is not null)
+        {
+            return;
+        }
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         timer.Tick += (_, _) => _ = TrayHeartbeatAsync();
         timer.Start();
         _trayHeartbeat = timer;
+    }
+
+    private void StopTrayHeartbeat()
+    {
+        _trayHeartbeat?.Stop();
+        _trayHeartbeat = null;
     }
 
     private async Task TrayHeartbeatAsync()
@@ -668,8 +713,7 @@ public partial class MainWindow : Window
         _client?.Dispose();
         _client = null;
 
-        _trayHeartbeat?.Stop();
-        _trayHeartbeat = null;
+        StopTrayHeartbeat();
         _tray?.Dispose();
         _tray = null;
 
@@ -802,7 +846,7 @@ public partial class MainWindow : Window
         ThemeLabel.Text = dark ? "浅色模式" : "深色模式";
         if (persist)
         {
-            ShellUi.Save(dark);
+            ShellUi.Save(dark, _accent);
             if (ShellUi.LastError is { } error)
             {
                 // A theme that silently resets on the next launch would look
@@ -813,6 +857,91 @@ public partial class MainWindow : Window
     }
 
     private void OnToggleTheme(object? sender, RoutedEventArgs e) => ApplyTheme(!_dark, persist: true);
+
+    /// <summary>
+    /// Put the chosen accent on screen and, when asked, into shell-ui.json. Both
+    /// theme variants are rewritten, so a later theme flip needs no second call.
+    /// A token that cannot be found is a shell.log line, never a silent no-op.
+    /// </summary>
+    private void ApplyAccent(string? accent, bool persist)
+    {
+        string? normalized = AccentTheme.Normalize(accent);
+        _accent = normalized;
+        if (Application.Current is { } app && AccentTheme.Apply(app, normalized) is { } warning)
+        {
+            Log($"应用强调色失败：{warning}");
+        }
+        if (persist)
+        {
+            ShellUi.Save(_dark, normalized);
+            if (ShellUi.LastError is { } error)
+            {
+                Log($"写强调色失败：{error}");
+            }
+            Log($"强调色已应用：{AccentTheme.Describe(normalized)}");
+        }
+    }
+
+    /// <summary>
+    /// lite_mode is a core setting, but everything it switches off belongs to the
+    /// shell: the hidden-window heartbeat, the 1 s log tail, the 1 s traffic poll,
+    /// plus one working-set trim. <see cref="App"/> calls this before
+    /// <see cref="InitializeShell"/>, so a launch with lite_mode=true never builds
+    /// the heartbeat at all (the single refresh from Opened still runs).
+    /// </summary>
+    internal void ApplyLiteMode(bool lite)
+    {
+        if (_liteMode == lite)
+        {
+            return;
+        }
+
+        _liteMode = lite;
+        if (lite)
+        {
+            _autoBeforeLite = _trafficView.IsAuto;
+            _followDeferred = false;
+            _autoDeferred = false;
+            _logsView.SuspendFollow();
+            _trafficView.SuspendAuto();
+            StopTrayHeartbeat();
+            Log("精简模式：已停托盘心跳（5 秒）、日志追尾与流量自动刷新（各 1 秒）。");
+            TrimWorkingSet("精简模式");
+            return;
+        }
+
+        Log("精简模式关闭：恢复托盘心跳；日志追尾下次打开日志页时自动继续，流量自动刷新按原状态恢复。");
+        _logsView.ResumeFollow();
+        _trafficView.ResumeAuto();
+        StartTrayHeartbeat();
+        // Trailing comes back on the next logs visit rather than polling from a
+        // page nobody is looking at; the traffic switch restores what it was.
+        _followDeferred = true;
+        _autoDeferred = _autoBeforeLite;
+        _autoBeforeLite = false;
+        if (_page == "logs")
+        {
+            _logsView.StartFollow();
+            _followDeferred = false;
+        }
+        if (_page == "connections" && _autoDeferred)
+        {
+            _trafficView.StartAuto();
+            _autoDeferred = false;
+        }
+    }
+
+    /// <summary>
+    /// Ask Windows to trim this process's working set and write the two MB numbers
+    /// to shell.log, so "lite mode shrinks memory" is a measurement, not a claim.
+    /// This process only: power.rs also trims WebView2 child processes, which this
+    /// shell does not have.
+    /// </summary>
+    private void TrimWorkingSet(string reason)
+    {
+        LiteMode.TrimResult result = LiteMode.Trim();
+        Log($"精简模式（{reason}）{result.Describe()}");
+    }
 
     // ---- navigation -------------------------------------------------------
 
@@ -856,6 +985,9 @@ public partial class MainWindow : Window
 
         // Live pages only poll while they are the visible page; a background
         // timer would keep hitting the core from a page nobody is looking at.
+        // lite_mode leaves the switches disabled, so these still do not leave a
+        // timer running behind the page.
+        _page = page;
         if (page == "connections")
         {
             _ = RefreshTrafficAsync();
@@ -867,6 +999,19 @@ public partial class MainWindow : Window
         if (page != "logs")
         {
             _logsView.StopFollow();
+        }
+        // A page that was live before lite_mode resumes the first time it comes
+        // back on screen, not while it is invisible — and never while lite mode is
+        // on, or the deferral would undo the mode it is supposed to honour.
+        if (!_liteMode && page == "logs" && _followDeferred)
+        {
+            _logsView.StartFollow();
+            _followDeferred = false;
+        }
+        if (!_liteMode && page == "connections" && _autoDeferred)
+        {
+            _trafficView.StartAuto();
+            _autoDeferred = false;
         }
     }
 
@@ -1191,6 +1336,20 @@ public partial class MainWindow : Window
 
             _settingsDocument = saved;
             _settingsView.LoadDocument(saved);
+            _settingsView.LoadAccent(_accent);
+            // lite_mode is shell-side work even though the flag lives in the core's
+            // document: apply the transition here, where the timers are.
+            bool liteWanted = SettingsDocument.Flag(saved, "lite_mode", fallback: false);
+            if (liteWanted != _liteMode)
+            {
+                ApplyLiteMode(liteWanted);
+            }
+            else if (liteWanted)
+            {
+                // Saving again while lite stays on still trims once more: the point
+                // of the switch is the memory, not a one-off gesture.
+                TrimWorkingSet("保存");
+            }
             _autostart = await TryReadFlagAsync(() => client.GetAutostartStatusAsync());
             _settingsView.SetAutostartHint(_autostart);
             _mode = SettingsDocument.Str(saved, "mode", "rule");
@@ -1204,6 +1363,7 @@ public partial class MainWindow : Window
                 "已保存。core 回读："
                 + $"mixed_port={mixed}、system_proxy={SettingsDocument.Flag(saved, "system_proxy", false)}、"
                 + $"log_level={SettingsDocument.Str(saved, "log_level", "warn")}、"
+                + $"lite_mode={SettingsDocument.Flag(saved, "lite_mode", false)}、"
                 + $"test_timeout_ms={SettingsDocument.Int(saved, "test_timeout_ms", 0)}、"
                 + $"dns_servers=\"{SettingsDocument.Str(saved, "dns_servers", string.Empty)}\"；"
                 + $"生效端口 混合 {mixed} · HTTP {effectiveHttp} · SOCKS {effectiveSocks}；"
@@ -1248,6 +1408,14 @@ public partial class MainWindow : Window
             JsonObject document = await client.GetSettingsAsync();
             _settingsDocument = document;
             _settingsView.LoadDocument(document);
+            _settingsView.LoadAccent(_accent);
+            // A re-read can also reveal a lite_mode that moved behind the shell's
+            // back (the JSON file is editable); keep the timers in step with it.
+            bool liteStored = SettingsDocument.Flag(document, "lite_mode", fallback: false);
+            if (liteStored != _liteMode)
+            {
+                ApplyLiteMode(liteStored);
+            }
             _autostart = await TryReadFlagAsync(() => client.GetAutostartStatusAsync());
             _settingsView.SetAutostartHint(_autostart);
             _settingsView.ShowSaved("已重新读取 core 的设置。");

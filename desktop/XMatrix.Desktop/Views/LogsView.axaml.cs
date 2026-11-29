@@ -22,6 +22,8 @@ public partial class LogsView : UserControl
     private double _cursor;
     private bool _userPickedKind;
     private bool _suppressKindEvent;
+    private bool _suspended;
+    private bool _resumeFollow;
 
     /// <summary>Keep the on-screen buffer bounded; logs can be arbitrarily long.</summary>
     private const int MaxChars = 600_000;
@@ -151,6 +153,53 @@ public partial class LogsView : UserControl
     {
         FollowCheck.IsChecked = false;
         _timer.Stop();
+    }
+
+    /// <summary>True while the 1 s tail timer is following the log file.</summary>
+    public bool IsFollowing => FollowCheck.IsChecked == true;
+
+    /// <summary>
+    /// lite_mode: stop tailing and take the switch away (unchecked + disabled, so
+    /// the page cannot claim it is tailing), remembering whether it was on.
+    /// </summary>
+    public void SuspendFollow()
+    {
+        if (_suspended)
+        {
+            return;
+        }
+        _suspended = true;
+        _resumeFollow = IsFollowing;
+        FollowCheck.IsEnabled = false;
+        FollowCheck.IsChecked = false;
+        _timer.Stop();
+    }
+
+    /// <summary>lite_mode off: give the switch back and restore the remembered choice.</summary>
+    public void ResumeFollow()
+    {
+        if (!_suspended)
+        {
+            return;
+        }
+        _suspended = false;
+        FollowCheck.IsEnabled = true;
+        if (_resumeFollow)
+        {
+            FollowCheck.IsChecked = true;
+        }
+    }
+
+    /// <summary>Start tailing as if the user had clicked the switch (used when lite_mode ends).</summary>
+    public void StartFollow()
+    {
+        FollowCheck.IsEnabled = true;
+        if (IsFollowing)
+        {
+            _timer.Start();
+            return;
+        }
+        FollowCheck.IsChecked = true;
     }
 
     private void UpdateSummary()

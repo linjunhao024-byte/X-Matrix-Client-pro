@@ -26,10 +26,19 @@ public partial class App : Application
             // straight to the tray) must not end the application.
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-            bool startMinimized = ReadStartMinimized();
+            (bool startMinimized, bool liteMode) = ReadStartupFlags();
 
             var window = new MainWindow();
             _window = window;
+
+            // lite_mode has to be in force before the shell is initialised: the
+            // heartbeat StartTrayHeartbeat would create is exactly the periodic
+            // work lite mode promises not to do, so it must never be built.
+            if (liteMode)
+            {
+                MainWindow.Log("启动：lite_mode=true，不建立托盘心跳与页面定时刷新。");
+                window.ApplyLiteMode(true);
+            }
 
             // Tray first: even a window that never becomes visible needs a way to
             // be brought back, and its menu must exist before the user can click it.
@@ -74,19 +83,20 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Read <c>start_minimized</c> from the core's settings before the window is
-    /// shown. Runs off the UI thread with a bounded wait so a slow or missing core
-    /// cannot stall startup: no endpoint, an error, or a timeout all mean "show the
-    /// window", which is the safe default (the user can always close to tray).
+    /// Read the two startup flags out of the core's settings in one round trip
+    /// before the window is shown: <c>start_minimized</c> and <c>lite_mode</c>.
+    /// Runs off the UI thread with a bounded wait, so a slow or missing core
+    /// cannot stall startup: no endpoint, an error or a timeout all mean the safe
+    /// defaults — show the window, no lite mode.
     /// </summary>
-    private static bool ReadStartMinimized()
+    private static (bool StartMinimized, bool LiteMode) ReadStartupFlags()
     {
         try
         {
             CoreEndpoint? endpoint = CoreEndpoint.TryRead();
             if (endpoint is null)
             {
-                return false;
+                return (false, false);
             }
 
             var read = Task.Run(async () =>
@@ -97,16 +107,18 @@ public partial class App : Application
 
             if (!read.Wait(TimeSpan.FromSeconds(3)))
             {
-                MainWindow.Log("启动：读取设置超时，按 start_minimized=false 显示窗口。");
-                return false;
+                MainWindow.Log("启动：读取设置超时，按 start_minimized=false、lite_mode=false 处理。");
+                return (false, false);
             }
 
-            return SettingsDocument.Flag(read.Result, "start_minimized", fallback: false);
+            return (
+                SettingsDocument.Flag(read.Result, "start_minimized", fallback: false),
+                SettingsDocument.Flag(read.Result, "lite_mode", fallback: false));
         }
         catch (Exception failure)
         {
-            MainWindow.Log($"启动：读取 start_minimized 失败，按 false 处理：{failure.GetType().Name}: {failure.Message}");
-            return false;
+            MainWindow.Log($"启动：读取启动设置失败，按 start_minimized=false、lite_mode=false 处理：{failure.GetType().Name}: {failure.Message}");
+            return (false, false);
         }
     }
 }

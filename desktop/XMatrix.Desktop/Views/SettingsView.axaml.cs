@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Views;
 
@@ -646,5 +647,61 @@ public partial class SettingsView : UserControl
             return false;
         }
         return true;
+    }
+
+    // ── 外观 / accent ────────────────────────────────────────────────────────
+    // The accent is not part of the core document: it lives in shell-ui.json and
+    // the window applies it. This view only collects the choice, which is why it
+    // stays out of TryBuildPayload and the save round trip.
+
+    /// <summary>
+    /// The accent the user picked: a preset id, a normalised <c>#rrggbb</c>, or
+    /// null for the default. Invalid input never reaches this event.
+    /// </summary>
+    public event EventHandler<string?>? AccentChanged;
+
+    /// <summary>Show which accent is in force (called on load and after each apply).</summary>
+    public void LoadAccent(string? accent)
+    {
+        string id = AccentTheme.Resolve(accent).Id;
+        string custom = id.StartsWith('#') ? id : string.Empty;
+        AccentCustomBox.Text = custom;
+        AccentCurrent.Text = "当前：" + AccentTheme.Describe(accent);
+        AccentError.IsVisible = false;
+        foreach (Control child in AccentChips.Children)
+        {
+            child.Classes.Set(
+                "active",
+                child is Button { Tag: string tag } && string.Equals(tag, id, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private void OnAccentPreset(object? sender, RoutedEventArgs e)
+    {
+        if (_loading || sender is not Button { Tag: string id })
+        {
+            return;
+        }
+        ChooseAccent(id);
+    }
+
+    private void OnAccentApply(object? sender, RoutedEventArgs e)
+    {
+        if (!AccentTheme.TryParseHex(AccentCustomBox.Text, out string hex))
+        {
+            AccentError.Text = "这不是合法的颜色：填 #rrggbb 或 rrggbb，例如 #0ea5e9。";
+            AccentError.IsVisible = true;
+            return;
+        }
+        ChooseAccent(hex);
+    }
+
+    private void OnAccentReset(object? sender, RoutedEventArgs e) => ChooseAccent(null);
+
+    private void ChooseAccent(string? accent)
+    {
+        string? normalized = AccentTheme.Normalize(accent);
+        LoadAccent(normalized);
+        AccentChanged?.Invoke(this, normalized);
     }
 }

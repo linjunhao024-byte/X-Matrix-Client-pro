@@ -20,6 +20,8 @@ public partial class TrafficPage : UserControl
     private double? _prevUp;
     private double? _prevDown;
     private DateTime _prevStamp;
+    private bool _suspended;
+    private bool _resumeAuto;
 
     public TrafficPage()
     {
@@ -118,6 +120,54 @@ public partial class TrafficPage : UserControl
     {
         AutoCheck.IsChecked = false;
         _timer.Stop();
+    }
+
+    /// <summary>True while the 1 s connection poll is running.</summary>
+    public bool IsAuto => AutoCheck.IsChecked == true;
+
+    /// <summary>
+    /// lite_mode: stop the 1 s poll and take the switch away (unchecked +
+    /// disabled, so the page cannot claim it is refreshing), remembering whether
+    /// it was on.
+    /// </summary>
+    public void SuspendAuto()
+    {
+        if (_suspended)
+        {
+            return;
+        }
+        _suspended = true;
+        _resumeAuto = IsAuto;
+        AutoCheck.IsEnabled = false;
+        AutoCheck.IsChecked = false;
+        _timer.Stop();
+    }
+
+    /// <summary>lite_mode off: give the switch back and restore the remembered choice.</summary>
+    public void ResumeAuto()
+    {
+        if (!_suspended)
+        {
+            return;
+        }
+        _suspended = false;
+        AutoCheck.IsEnabled = true;
+        if (_resumeAuto)
+        {
+            AutoCheck.IsChecked = true;
+        }
+    }
+
+    /// <summary>Start polling as if the user had clicked the switch (used when lite_mode ends).</summary>
+    public void StartAuto()
+    {
+        AutoCheck.IsEnabled = true;
+        if (IsAuto)
+        {
+            _timer.Start();
+            return;
+        }
+        AutoCheck.IsChecked = true;
     }
 
     private void ShowEmpty(string title, string body)

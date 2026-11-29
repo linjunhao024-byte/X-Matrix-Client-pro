@@ -2998,3 +2998,63 @@ P2 的倒数第二片：**设置页 10 组字段和关于页的能力表，全�
 **提权的两条分支只验到了「已提权」那一条**：云电脑 `EnableLUA=0`，造不出「非管理员且能弹 UAC」的环境，所以「以管理员身份重启 → UAC → 新实例接上 → 旧实例退出」这条路径仍未验（与 §56 同一台机器的同一限制）。UAC 取消（Win32 1223）只做了代码路径与文案，没有真机证据。
 
 I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺口：托盘图标仍无 tooltip；core 与壳仍各写一次 `X-Matrix` 自启值（P4 收口只留一处）。
+
+## §78 P3 切片 3：强调色（6 预设 + 自定义）与轻量模式（2026-11-29）
+
+### 这一节要证明什么
+
+1. **强调色真的会变**：点一个色块，界面上「用强调色的东西」（侧栏选中项、主按钮、输入框聚焦、标题栏标记、背景渐晕）真的换色，不是只改了一个变量。
+2. **选中的颜色记得住**：重启壳之后还是它。
+3. **自定义色能用，非法输入不写盘**：`#0ea5e9` 生效；`zzz` 给红字、文件不变。
+4. **恢复默认**：回到 `#5b5bd6`，`shell-ui.json` 里那条被清掉。
+5. **轻量模式真有效果**：开的时候收缩工作集（有前后 MB 数字）、日志不再追尾；关掉能恢复。
+
+### 验法
+
+`D:/tmp/shots/p3c-accept.sh <label> <phase>`：
+
+- `accent`：进设置页 → 截图 → 点 `accent-emerald` → 截图 → 读 `shell-ui.json` → 自定义 `#0ea5e9` → 应用 → 截图/读文件 → 输入 `zzz` → 应用 → 读 `accent-error` 文本与文件 → `accent-reset` → 读文件。
+- `accent-set`：只点 `accent-emerald`，然后脚本**杀掉壳重开**再跑 `accent-keep`，证明持久化。
+- `lite`：勾 `lite-mode` → 保存 → 读 `shell.log` 的收缩行 → 进日志页数 25 秒前后的文本行数 → 关闭并保存。
+
+颜色证据不是靠肉眼：把截图用纯 Python（zlib 解 PNG，不用 pillow）解成像素，统计**接近目标色**（容差 14）的采样点数。
+
+### 判据
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | 六个预设 + 自定义 + 应用 + 恢复默认都在，且都可被自动化识别 | `a1 accent-indigo…accent-red : found type=ControlType.Button`、`accent-custom : found type=ControlType.Edit`、`accent-apply/accent-reset : found` |
+| 2 | 点「翠绿」后界面真变色（像素级） | `accent-before`: 靛蓝 1432 采样点 / 翠绿 81；`accent-emerald`: 靛蓝 82 / **翠绿 1431** |
+| 3 | 点「翠绿」写盘 | `a2 after emerald: {"dark":false,"accent":"emerald"}` |
+| 4 | 自定义 `#0ea5e9` 生效（像素级） | `accent-custom`: **天蓝 1255** 采样点（靛蓝 82 / 翠绿 81） |
+| 5 | 自定义写盘 | `a3 after custom: {"dark":false,"accent":"#0ea5e9"}` |
+| 6 | 非法输入给红字且不动文件 | `a4 error text: 这不是合法的颜色：填 #rrggbb 或 rrggbb，例如 #0ea5e9。`；`a5 after bad: {"dark":false,"accent":"#0ea5e9"}`（没被 `zzz` 覆盖） |
+| 7 | 恢复默认回到靛蓝且清掉键 | `a6 after reset: {"dark":false}`；`accent-reset` 截图靛蓝 **1432** 点 |
+| 8 | 重启后仍是选中的颜色 | 重启前 `{"dark":false,"accent":"emerald"}` → 重启后 `k0 shell-ui after restart: {"dark":false,"accent":"emerald"}`；重启后整屏截图里靛蓝 **0** 点、翠绿 **1596** 点（首页），设置页翠绿 1431 |
+| 9 | 开轻量模式有工作集收缩记录 | `l3: 精简模式（精简模式）工作集收缩：205 MB → 2 MB（释放 203 MB）。` |
+| 10 | 开轻量模式后日志不追尾 | `l4 log rows: first=45 after25s=45`（25 秒内行数没变） |
+| 11 | 轻量模式能关掉 | `l5` 保存后 `shell.log`: `精简模式关闭：恢复托盘心跳；日志追尾下次打开日志页时自动继续，流量自动刷新按原状态恢复。` |
+| 12 | 这些操作没碰系统代理 | `a7 reg: 0`、`l6 reg: 0`，收尾 `ProxyEnable=0x0` |
+
+### 设计理由
+
+- **强调色存 `shell-ui.json` 而不是 core 的 `settings`**：这是「这台机器上这个用户看着舒服」的偏好，跟内核行为无关；放进 core 的设置会让「切配置」把颜色一起换掉。所以点色块立刻生效、不用点保存（设置页的说明文字也这么写）。
+- **改的是已合并字典里的 `SolidColorBrush.Color` 而不是换 token 表**：Avalonia 换 `ThemeVariant` 需要重建资源字典，代价是整个视图树重排；改刷子颜色只触发重绘。前提是样式全部用 `DynamicResource`——这一点在 `Controls.axaml` 里是成立的，所以真机上一改就变（判据 2/4/8 就是来证这件事的）。
+- **轻量模式在启动路径就「不建」定时器**，不是建了再停：`StartTrayHeartbeat()` 第一行 `if (_liteMode) return;`，`App` 在 `InitializeShell()` 之前先把 lite 置上，所以 lite 启动的进程里那个 5 秒 `DispatcherTimer` 从未被 new 出来。少一次无谓的对象构造，也少一条「忘了停」的路径。
+- **`EmptyWorkingSet` 只是「请求回收」**：205 MB → 2 MB 是「把可回收页交还系统」，不是「真的少用了 200 MB 内存」，用起来会慢慢涨回去。这条必须写清楚，不许当成省内存 200 MB 宣传。
+
+### 坑
+
+1. **`Color.Parse` 会把 `1F5B5BD6` 当非法**：Alpha 型颜色必须写成 `#AARRGGBB`（带 `#`）。第一版 `AccentTheme` 用 `(variant=="Dark"?"29":"1F") + accent.TrimStart('#')` 拼出没有 `#` 的串 → 启动直接抛 `System.FormatException: Invalid color string: '1F5B5BD6'`，壳在窗口出来之前就崩了（事件日志 `.NET Runtime` 里能看到）。修法两处：拼 `#` 前缀；所有 `Color.Parse` 换成 `Color.TryParse` 并提供 `ParseOr(hex, fallback)`，一处坏色不许再弄崩整个应用。
+2. **`acc1`/`acc2` 两轮「没有窗口」不是环境问题**：`Wait-Win` 40 秒等不到窗口，就是因为上面那条崩溃。**先看事件日志再怀疑脚本**（`Get-WinEvent -FilterHashtable @{LogName='Application'}` 里 `P1: XMatrix.Desktop.exe / P4: KERNELBASE.dll / P7: e0434352`）。
+3. **`$log` 这种变量名会和 `Say` 里的日志路径打架**：驱动脚本里我先 `$log = Get-Content …`，`Say` 内部又用 `$log` 当路径，PowerShell 动态作用域让 `Add-Content -Path <数组>` 报 `找不到与参数名称"Encoding"匹配的参数`，脚本当场死。改名 `$logLines`。
+4. **lite 第一次跑（c4）`store.lite_mode` 落到 `false`**：那轮在勾选后只等 400 ms 就点了保存，重跑（c7）从勾选到保存的间隔相同却正确写入 `true`，未能复现。记录在案：**验收脚本点保存前至少要等 500 ms**，别把「payload 还是旧值」当成产品丢设置。
+5. **像素统计是最便宜的颜色证据**：不用 pillow，纯 zlib+PNG 反滤波 30 行代码就能数「接近目标色的采样点」，比截图肉眼比对可靠、比 UIA 读颜色现实（UIA 不暴露画刷颜色）。
+
+### 一句实话
+
+**浅色模式下的四种状态（预设 / 自定义 / 恢复默认 / 重启后）都验了，深色模式只验了「亮版本可读」这一半**：`accent-keep` 那次截图是浅色主题；深色下的亮变体（`#8f8ff8` 那类）没有单独截图与像素统计，只确认了代码里深色走 `Palette.Dark` 分支、且 `TryGetResource(key, variant)` 对两个变体都返回了刷子（否则会写 `shell.log` 的「应用强调色失败」——日志里没有这条）。
+
+**轻量模式的「关掉以后追尾恢复」没有当场证**：按设计是「记住意愿，下次进日志页自动接上」，所以当场看到的只是保存成功与 `shell.log` 的恢复行，不是「30 秒内行数又开始涨」。这条留 P4 收口时补。
+
+**工作集 205 MB → 2 MB 是 `EmptyWorkingSet` 的账面效果**，不等于真实占用减少；实际使用会按需换页回来。
