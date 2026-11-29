@@ -1,0 +1,291 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="XMatrix.Desktop.Views.SettingsView">
+
+  <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
+
+    <TextBlock Grid.Row="0" Classes="muted" TextWrapping="Wrap"
+               Text="这里的字段就是 core 设置文件里的全部内容：改完点「保存」整份回写，保存成功后 core 会再读一遍，下面显示的就是它真正存下来的值。端口 0（HTTP/SOCKS）表示跟随混合端口。" />
+
+    <ScrollViewer Grid.Row="1"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12">
+
+        <!-- ======================================================= 1 端口 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Text="端口与监听" Classes="card-title" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="混合端口同时提供 HTTP 与 SOCKS；HTTP/SOCKS 填 0 表示和混合端口同一个数。API 端口是壳与本机调用的通道，不能和混合端口重复。" />
+            <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,12,Auto">
+              <StackPanel Grid.Column="0" Grid.Row="0">
+                <TextBlock Text="混合端口（mixed_port）" Classes="field-label" />
+                <TextBox x:Name="MixedPortBox" AutomationProperties.AutomationId="mixed-port" Classes="input" Watermark="7890"
+                         TextChanged="OnPortTextChanged" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Grid.Row="0">
+                <TextBlock Text="API 端口（api_port）" Classes="field-label" />
+                <TextBox x:Name="ApiPortBox" Classes="input" Watermark="9090"
+                         TextChanged="OnPortTextChanged" />
+              </StackPanel>
+              <StackPanel Grid.Column="0" Grid.Row="2">
+                <TextBlock Text="HTTP 端口（http_port）" Classes="field-label" />
+                <TextBox x:Name="HttpPortBox" Classes="input" Watermark="0 = 跟随混合端口"
+                         TextChanged="OnPortTextChanged" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Grid.Row="2">
+                <TextBlock Text="SOCKS 端口（socks_port）" Classes="field-label" />
+                <TextBox x:Name="SocksPortBox" Classes="input" Watermark="0 = 跟随混合端口"
+                         TextChanged="OnPortTextChanged" />
+              </StackPanel>
+            </Grid>
+            <TextBlock x:Name="EffectivePortText" Classes="mono" TextWrapping="Wrap" />
+            <CheckBox x:Name="AllowLanCheck" Content="允许局域网连接（allow_lan）" />
+          </StackPanel>
+        </Border>
+
+        <!-- =================================================== 2 系统代理 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Text="系统代理" Classes="card-title" />
+            <CheckBox x:Name="SystemProxyCheck" AutomationProperties.AutomationId="system-proxy"
+                      Content="接管 Windows 系统代理（启动时接管，停止或退出时还原）"
+                      IsCheckedChanged="OnSystemProxyToggled" />
+            <TextBlock x:Name="SystemProxyHint" Classes="muted" TextWrapping="Wrap" />
+            <CheckBox x:Name="PacEnabledCheck" AutomationProperties.AutomationId="pac-enabled"
+                      Content="同时生成 PAC 脚本（只做域名层直连）" />
+            <TextBlock x:Name="PacHint" Classes="muted" TextWrapping="Wrap"
+                       Text="PAC 只在系统代理开启时才有效；它只表达域名这一层，IP、端口、协议规则仍靠内核路由。" />
+            <StackPanel>
+              <TextBlock Text="不走代理的地址（proxy_bypass）" Classes="field-label" />
+              <TextBox x:Name="ProxyBypassBox" Classes="area" MinHeight="96"
+                       Watermark="localhost;127.*;10.*;192.168.*;&lt;local&gt;" />
+              <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0"
+                         Text="按分号或换行分隔。这里原样存下来，core 不改写你的写法。" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- ========================================================= 3 TUN -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="TUN 虚拟网卡" Classes="card-title" VerticalAlignment="Center" />
+              <Border Classes="badge warning"><TextBlock Text="只对 sing-box" /></Border>
+            </StackPanel>
+            <CheckBox x:Name="TunEnabledCheck" AutomationProperties.AutomationId="tun-enabled" Content="启用 TUN（tun_enabled）"
+                      IsCheckedChanged="OnTunToggled" />
+            <StackPanel>
+              <TextBlock Text="协议栈（tun_stack）" Classes="field-label" />
+              <ComboBox x:Name="TunStackCombo" Classes="input" Width="220"
+                        HorizontalAlignment="Left">
+                <ComboBoxItem Content="system" Tag="system" />
+                <ComboBoxItem Content="gvisor" Tag="gvisor" />
+                <ComboBoxItem Content="mixed（默认）" Tag="mixed" />
+              </ComboBox>
+            </StackPanel>
+            <TextBlock x:Name="TunHint" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock Classes="label" Text="三条硬约束（core 在启动时按原话拒绝）：" Margin="0,2,0,0" />
+            <StackPanel Spacing="4">
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="· 只对 sing-box：Xray 内核没有 TUN 入站，Xray 下打开 TUN 会在启动前被拒。" />
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="· 与系统代理互斥：两个同时开，启动会被拒；打开 TUN 时这里会自动关掉系统代理开关。" />
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="· 非管理员要先装内核服务：TUN 需要管理员权限，普通用户请先在系统里安装内核服务。" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- ================================================== 4 内核与启动 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Text="内核与启动" Classes="card-title" />
+            <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,12,Auto">
+              <StackPanel Grid.Column="0" Grid.Row="0">
+                <TextBlock Text="Xray 路径（xray_binary）" Classes="field-label" />
+                <TextBox x:Name="XrayBinaryBox" Classes="input" Watermark="留空 = engines 目录里的 xray" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Grid.Row="0">
+                <TextBlock Text="sing-box 路径（singbox_binary）" Classes="field-label" />
+                <TextBox x:Name="SingboxBinaryBox" Classes="input" Watermark="留空 = engines 目录里的 sing-box" />
+              </StackPanel>
+              <StackPanel Grid.Column="0" Grid.Row="2">
+                <TextBlock Text="日志级别（log_level）" Classes="field-label" />
+                <ComboBox x:Name="LogLevelCombo" Classes="input">
+                  <ComboBoxItem Content="warn（默认）" Tag="warn" />
+                  <ComboBoxItem Content="info" Tag="info" />
+                  <ComboBoxItem Content="debug" Tag="debug" />
+                </ComboBox>
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="路径留空表示用内核目录（engines）里的同名程序；填了就用你指定的那个。core 不会检查文件在不在。" />
+            <WrapPanel Orientation="Horizontal">
+              <CheckBox x:Name="AutoStartCheck" Content="开机自启（auto_start）" Margin="0,0,24,0" />
+              <CheckBox x:Name="AutoConnectCheck" Content="启动后自动连接（auto_connect）" />
+            </WrapPanel>
+            <WrapPanel Orientation="Horizontal">
+              <CheckBox x:Name="StartMinimizedCheck" Content="启动时最小化（start_minimized）" Margin="0,0,24,0" />
+              <CheckBox x:Name="CloseToTrayCheck" Content="关窗口收到托盘（close_to_tray）" />
+            </WrapPanel>
+            <TextBlock x:Name="AutostartHint" Classes="muted" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <!-- ===================================================== 5 测速 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Text="测速" Classes="card-title" />
+            <StackPanel>
+              <TextBlock Text="测速地址（test_url）" Classes="field-label" />
+              <TextBox x:Name="TestUrlBox" Classes="input"
+                       Watermark="http://www.gstatic.com/generate_204" />
+              <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0"
+                         Text="core 只接受 http:// 开头的探测地址。" />
+            </StackPanel>
+            <Grid ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto">
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="超时毫秒（test_timeout_ms）" Classes="field-label" />
+                <TextBox x:Name="TestTimeoutBox" Classes="input" Watermark="3000" />
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="并发数（test_concurrency）" Classes="field-label" />
+                <TextBox x:Name="TestConcurrencyBox" Classes="input" Watermark="2" />
+              </StackPanel>
+              <StackPanel Grid.Column="4">
+                <TextBlock Text="定时测速分钟（auto_test_minutes）" Classes="field-label" />
+                <TextBox x:Name="AutoTestMinutesBox" Classes="input" Watermark="0 = 不定时" />
+              </StackPanel>
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="超时 500–20000 毫秒，并发 1–16；定时测速填 0 表示不自动测。" />
+            <CheckBox x:Name="TestOnStartCheck" Content="启动后测一次全部节点（test_on_start）" />
+          </StackPanel>
+        </Border>
+
+        <!-- ================================================== 6 网络细节 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Text="网络细节" Classes="card-title" />
+            <StackPanel>
+              <TextBlock Text="DNS 服务器（dns_servers）" Classes="field-label" />
+              <TextBox x:Name="DnsServersBox" Classes="area" MinHeight="80"
+                       Watermark="1.1.1.1&#x0a;tls://dns.google&#x0a;https://dns.alidns.com/dns-query" />
+              <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0"
+                         Text="每行一个；只接受 IP 字面量，或 tls:// / https:// 形式的地址。" />
+            </StackPanel>
+            <WrapPanel Orientation="Horizontal">
+              <CheckBox x:Name="MuxEnabledCheck" Content="多路复用（mux_enabled）" Margin="0,0,16,0" />
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="并发（mux_concurrency）" Classes="label" VerticalAlignment="Center" />
+                <TextBox x:Name="MuxConcurrencyBox" Classes="input" Width="90" Watermark="8" />
+              </StackPanel>
+            </WrapPanel>
+            <WrapPanel Orientation="Horizontal">
+              <CheckBox x:Name="FragmentEnabledCheck" Content="分片（fragment_enabled）" Margin="0,0,16,0" />
+              <Border Classes="badge warning" Margin="0,0,16,0"><TextBlock Text="Xray 专用" /></Border>
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="长度" Classes="label" VerticalAlignment="Center" />
+                <TextBox x:Name="FragmentLengthBox" Classes="input" Width="110" Watermark="100-200" />
+                <TextBlock Text="间隔" Classes="label" VerticalAlignment="Center" />
+                <TextBox x:Name="FragmentIntervalBox" Classes="input" Width="110" Watermark="10-20" />
+              </StackPanel>
+            </WrapPanel>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="分片只对 Xray 生效；长度和间隔都写成 a-b 这样的范围，例如 100-200 / 10-20。" />
+            <StackPanel>
+              <TextBlock Text="订阅 User-Agent（subscription_user_agent）" Classes="field-label" />
+              <TextBox x:Name="SubscriptionUserAgentBox" Classes="input"
+                       Watermark="留空 = 用程序默认的 UA" />
+            </StackPanel>
+            <CheckBox x:Name="SubscriptionViaProxyCheck"
+                      Content="更新订阅也走代理（subscription_via_proxy）" />
+          </StackPanel>
+        </Border>
+
+        <!-- ================================================== 7 WebDAV 备份 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Text="WebDAV 备份" Classes="card-title" />
+            <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto">
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="地址（webdav_url）" Classes="field-label" />
+                <TextBox x:Name="WebdavUrlBox" Classes="input" Watermark="https://dav.example.com/xmatrix" />
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="用户名（webdav_username）" Classes="field-label" />
+                <TextBox x:Name="WebdavUsernameBox" Classes="input" Watermark="用户名" />
+              </StackPanel>
+            </Grid>
+            <CheckBox x:Name="WebdavViaProxyCheck" Content="备份也走代理（webdav_via_proxy）" />
+            <Border Classes="notice">
+              <TextBlock Text="密码不在这个文件里，保存时单独处理：密码走 Windows 凭据管理器，保存设置时经 webdavPassword 字段单独交给 core，不会写进 store.json。备份/恢复页随后续切片接入，这里先只给地址与账号。" />
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <!-- ===================================================== 8 快捷键 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Text="全局快捷键" Classes="card-title" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="留空 = 关闭该快捷键；写法像 Ctrl+Shift+X（修饰键加一个键）。" />
+            <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,12,Auto">
+              <StackPanel Grid.Column="0" Grid.Row="0">
+                <TextBlock Text="启停内核（hotkey_toggle）" Classes="field-label" />
+                <TextBox x:Name="HotkeyToggleBox" Classes="input" Watermark="Ctrl+Shift+X" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Grid.Row="0">
+                <TextBlock Text="显示/隐藏窗口（hotkey_window）" Classes="field-label" />
+                <TextBox x:Name="HotkeyWindowBox" Classes="input" Watermark="Ctrl+Shift+W" />
+              </StackPanel>
+              <StackPanel Grid.Column="0" Grid.Row="2">
+                <TextBlock Text="切换模式（hotkey_mode）" Classes="field-label" />
+                <TextBox x:Name="HotkeyModeBox" Classes="input" Watermark="Ctrl+Shift+M" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Grid.Row="2">
+                <TextBlock Text="测速全部节点（hotkey_test_all）" Classes="field-label" />
+                <TextBox x:Name="HotkeyTestAllBox" Classes="input" Watermark="Ctrl+Shift+T" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- ======================================================= 9 其他 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Text="其他" Classes="card-title" />
+            <CheckBox x:Name="PromptElevationCheck" Content="需要时提示提权（prompt_elevation）" />
+            <CheckBox x:Name="LiteModeCheck" Content="精简模式（lite_mode）" />
+            <StackPanel>
+              <TextBlock Text="界面语言（language）" Classes="field-label" />
+              <ComboBox x:Name="LanguageCombo" Classes="input" Width="220" HorizontalAlignment="Left">
+                <ComboBoxItem Content="简体中文" Tag="zh" />
+                <ComboBoxItem Content="繁體中文" Tag="zh-tw" />
+                <ComboBoxItem Content="English" Tag="en" />
+              </ComboBox>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border x:Name="NoticeBar" Grid.Row="2" Classes="notice" IsVisible="False">
+      <TextBlock x:Name="NoticeText" />
+    </Border>
+
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="SaveStatus" Classes="muted" VerticalAlignment="Center"
+                 TextWrapping="Wrap" Margin="0,0,12,0" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <Button x:Name="ReloadButton" Classes="btn" Content="重新读取" Click="OnReload" />
+        <Button x:Name="DefaultsButton" Classes="btn" Content="恢复默认" Click="OnDefaults" />
+        <Button x:Name="SaveButton" AutomationProperties.AutomationId="save-settings" Classes="primary" Content="保存" Click="OnSave" />
+      </StackPanel>
+    </Grid>
+
+  </Grid>
+</UserControl>

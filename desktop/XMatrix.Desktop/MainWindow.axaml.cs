@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -37,6 +38,8 @@ public partial class MainWindow : Window
     private GroupsView _groupsView = null!;
     private TrafficPage _trafficView = null!;
     private LogsView _logsView = null!;
+    private SettingsView _settingsView = null!;
+    private AboutView _aboutView = null!;
     private CoreClient? _client;
     private CoreStatus? _status;
     private string? _mode;
@@ -44,17 +47,12 @@ public partial class MainWindow : Window
     private bool _probing;
     private bool _dark;
 
-    /// <summary>
-    /// The pages still waiting for their slice. Title/subtitle come from the
-    /// Vue router's zh strings; the note says what lands there and nothing here
-    /// pretends to be a working control. Profiles/subscriptions graduated in
-    /// slice 2, routing/ruleSets in slice 3 and are built in BuildPages.
-    /// </summary>
-    private static readonly Dictionary<string, (string Title, string Subtitle, string Note)> Placeholders = new()
-    {
-        ["settings"] = ("设置", "端口、模式与系统集成", "设置编辑要等 P2 之后接入；这里现在只读地显示 core 端点。"),
-        ["about"] = ("关于", "版本、目录与许可", "版本信息要等 P2 之后接入。"),
-    };
+    // The settings document as the core last returned it. Kept whole so a save
+    // can carry the fields this page does not edit; null means "not read yet".
+    private JsonObject? _settingsDocument;
+    private bool? _autostart;
+    private AppInfo? _appInfo;
+    private bool? _elevated;
 
     public MainWindow()
     {
@@ -189,6 +187,15 @@ public partial class MainWindow : Window
         _logsView.DeltaRequested += async (_, args) => await LoadLogDeltaAsync(args.Kind, args.Since);
         _logsView.ClearRequested += async (_, kind) => await ClearLogAsync(kind);
 
+        _settingsView = new SettingsView();
+        _settingsView.SaveRequested += async (_, document) => await SaveSettingsAsync(document);
+        _settingsView.ReloadRequested += async (_, _) => await ReloadSettingsAsync();
+
+        _aboutView = new AboutView();
+        _aboutView.RefreshRequested += async (_, _) => await RefreshAsync();
+        _aboutView.CheckUpdateRequested += async (_, _) => await CheckUpdateAsync();
+        _aboutView.ExitIpRequested += async (_, _) => await ProbeExitIpAsync();
+
         _pages["home"] = _homeView;
         _pages["nodes"] = _nodesView;
         _pages["subscriptions"] = _subscriptionsView;
@@ -198,13 +205,8 @@ public partial class MainWindow : Window
         _pages["groups"] = _groupsView;
         _pages["connections"] = _trafficView;
         _pages["logs"] = _logsView;
-
-        foreach (var (page, meta) in Placeholders)
-        {
-            var placeholder = new PlaceholderView();
-            placeholder.SetNote(meta.Note);
-            _pages[page] = placeholder;
-        }
+        _pages["settings"] = _settingsView;
+        _pages["about"] = _aboutView;
 
         _navButtons =
         [
@@ -519,9 +521,9 @@ public partial class MainWindow : Window
             "groups" => ("策略组", "把几个节点打包成一个出口"),
             "connections" => ("连接", "实时连接与流量"),
             "logs" => ("日志", "内核自己写下的每一行"),
-            _ => Placeholders.TryGetValue(page, out var meta)
-                ? (meta.Title, meta.Subtitle)
-                : (page, string.Empty),
+            "settings" => ("设置", "端口、代理、内核与启动"),
+            "about" => ("关于", "版本、路径与能力"),
+            _ => (page, string.Empty),
         };
         PageTitle.Text = title;
         PageSubtitle.Text = subtitle;
@@ -610,6 +612,22 @@ public partial class MainWindow : Window
             RebuildGroupRows();
             await LoadTrafficSnapshotAsync(_client);
 
+            // Slice 5. The settings document and the three About answers ride
+            // the same snapshot, but each is read on its own so one failure
+            // shows up as "this card has no answer", not as a dead core.
+            try
+            {
+                _settingsDocument = await _client.GetSettingsAsync();
+            }
+            catch (Exception error)
+            {
+                Note(error);
+                _settingsDocument = null;
+            }
+            _autostart = await TryReadFlagAsync(() => _client!.GetAutostartStatusAsync());
+            _appInfo = await TryReadObjectAsync(() => _client!.GetAppInfoAsync());
+            _elevated = await TryReadFlagAsync(() => _client!.GetAppElevatedAsync());
+
             RenderConnected(endpoint, status);
         }
         catch (Exception error)
@@ -690,12 +708,31 @@ public partial class MainWindow : Window
         _groupsView.Render(true, _groupRows, _nodes);
         _trafficView.Render(true, _trafficSample, _trafficHistory);
         _logsView.Render(true, status.Kind);
+
+        if (_settingsDocument is { } document)
+        {
+            _settingsView.LoadDocument(document);
+            _settingsView.SetAutostartHint(_autostart);
+        }
+        else
+        {
+            _settingsView.RenderDisconnected();
+        }
+        if (_appInfo is { } info)
+        {
+            _aboutView.RenderAppInfo(info);
+        }
+        _aboutView.RenderElevated(_elevated);
     }
 
     private void ShowCoreDown(string message)
     {
         _status = null;
         _mode = null;
+        _settingsDocument = null;
+        _autostart = null;
+        _appInfo = null;
+        _elevated = null;
         // Stale rows would look like live data; an empty list plus "未连接" is
         // the honest state.
         _nodes.Clear();
@@ -731,6 +768,196 @@ public partial class MainWindow : Window
         _trafficView.StopAuto();
         _logsView.Render(false, null);
         _logsView.StopFollow();
+
+        _settingsView.RenderDisconnected();
+        _aboutView.RenderElevated(null);
+    }
+
+    /// <summary>An optional read: a failure is logged and reported as "no answer".</summary>
+    private static async Task<bool?> TryReadFlagAsync(Func<Task<bool>> read)
+    {
+        try
+        {
+            return await read();
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            return null;
+        }
+    }
+
+    private static async Task<T?> TryReadObjectAsync<T>(Func<Task<T>> read)
+        where T : class
+    {
+        try
+        {
+            return await read();
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            return null;
+        }
+    }
+
+    // ---- settings / about actions ----------------------------------------
+
+    /// <summary>
+    /// Write the whole document, then re-read it from the core and show that
+    /// read-back plus the effective ports. A 400 arrives as
+    /// <see cref="CoreException"/> whose Message is the core's own sentence, and
+    /// that sentence is shown as-is.
+    /// </summary>
+    private async Task SaveSettingsAsync(JsonObject document)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _settingsView.ShowNotice("core 未连接，先点刷新。", true);
+            return;
+        }
+        string? previousLanguage = _settingsDocument is { } before
+            ? SettingsDocument.Str(before, "language", "zh")
+            : null;
+
+        _settingsView.SetBusy(true);
+        try
+        {
+            JsonObject saved = await client.SaveSettingsAsync(document, null);
+
+            // save_settings persists the whole document; set_language also makes
+            // the running process adopt the language, so it is called only when
+            // the value actually changed.
+            string language = SettingsDocument.Str(saved, "language", "zh");
+            if (!string.Equals(previousLanguage, language, StringComparison.Ordinal))
+            {
+                try
+                {
+                    await client.SetLanguageAsync(language);
+                }
+                catch (Exception error)
+                {
+                    Note(error);
+                }
+            }
+
+            _settingsDocument = saved;
+            _settingsView.LoadDocument(saved);
+            _autostart = await TryReadFlagAsync(() => client.GetAutostartStatusAsync());
+            _settingsView.SetAutostartHint(_autostart);
+            _mode = SettingsDocument.Str(saved, "mode", "rule");
+
+            int mixed = SettingsDocument.Int(saved, "mixed_port", 0);
+            int http = SettingsDocument.Int(saved, "http_port", 0);
+            int socks = SettingsDocument.Int(saved, "socks_port", 0);
+            int effectiveHttp = http == 0 ? mixed : http;
+            int effectiveSocks = socks == 0 ? mixed : socks;
+            _settingsView.ShowSaved(
+                "已保存。core 回读："
+                + $"mixed_port={mixed}、system_proxy={SettingsDocument.Flag(saved, "system_proxy", false)}、"
+                + $"log_level={SettingsDocument.Str(saved, "log_level", "warn")}、"
+                + $"test_timeout_ms={SettingsDocument.Int(saved, "test_timeout_ms", 0)}、"
+                + $"dns_servers=\"{SettingsDocument.Str(saved, "dns_servers", string.Empty)}\"；"
+                + $"生效端口 混合 {mixed} · HTTP {effectiveHttp} · SOCKS {effectiveSocks}。");
+        }
+        catch (CoreException error)
+        {
+            // Verbatim: the Rust side wrote this sentence for a person to read.
+            _settingsView.ShowNotice(error.Message, true);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _settingsView.ShowNotice($"保存失败：{error.Message}", true);
+        }
+        finally
+        {
+            _settingsView.SetBusy(false);
+        }
+    }
+
+    private async Task ReloadSettingsAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _settingsView.RenderDisconnected();
+            _settingsView.ShowNotice("core 未连接，先点刷新。", true);
+            return;
+        }
+        _settingsView.SetBusy(true);
+        try
+        {
+            JsonObject document = await client.GetSettingsAsync();
+            _settingsDocument = document;
+            _settingsView.LoadDocument(document);
+            _autostart = await TryReadFlagAsync(() => client.GetAutostartStatusAsync());
+            _settingsView.SetAutostartHint(_autostart);
+            _settingsView.ShowSaved("已重新读取 core 的设置。");
+        }
+        catch (CoreException error)
+        {
+            _settingsView.ShowNotice(error.Message, true);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _settingsView.ShowNotice($"重新读取失败：{error.Message}", true);
+        }
+        finally
+        {
+            _settingsView.SetBusy(false);
+        }
+    }
+
+    private async Task CheckUpdateAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _aboutView.ShowUpdateError("core 未连接：问版本要先连上 core。");
+            return;
+        }
+        try
+        {
+            UpdateStatus status = await client.CheckUpdateAsync();
+            _aboutView.RenderUpdate(status);
+        }
+        catch (CoreException error)
+        {
+            _aboutView.ShowUpdateError(error.Message);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _aboutView.ShowUpdateError($"检查更新失败：{error.Message}");
+        }
+    }
+
+    private async Task ProbeExitIpAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _aboutView.ShowExitIpError("core 未连接：出口 IP 要 core 去问。");
+            return;
+        }
+        try
+        {
+            ExitIp exit = await client.GetExitIpAsync();
+            _aboutView.RenderExitIp(exit);
+        }
+        catch (CoreException error)
+        {
+            // 「出口 IP 都问不到：…」 is the core's answer; show it whole.
+            _aboutView.ShowExitIpError(error.Message);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _aboutView.ShowExitIpError($"问不到出口 IP：{error.Message}");
+        }
     }
 
     private async Task StartSelectedAsync()

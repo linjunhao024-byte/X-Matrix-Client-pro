@@ -670,3 +670,8 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - I-07 撤回：窗口 1255×1080 在 1266×1192 屏内，完整；「右沿被裁」是不 DPI-aware 的截图伪影。**所有截图/UIA 脚本第一行必须 `SetProcessDPIAware()`**。
 - 组类型四种：`select` / `url-test` / `fallback` / `load-balance`；`group_delay` 整组一个数；连接表在 `traffic_sample.connections`；`traffic_sample` 总量是累计字节；`LogDelta.size` 是字节游标；全是 POST。
 - 真机结论 `docs/ACCEPTANCE.md` §74（判据 13 行；未验内核在跑时的真实连接/速率）。
+
+### §0.31 设置页与关于页（P2 切片 5）
+
+`desktop/XMatrix.Desktop/Views/SettingsView.axaml` 10 组字段 + `Views/AboutView.axaml` 能力表，全部接 core 真字段；关键控件都带 `AutomationProperties.AutomationId`（`system-proxy`/`pac-enabled`/`tun-enabled`/`mixed-port`/`save-settings`/`check-update`/`exit-ip`）。验收 §75：端口 7890→7891→越界 70000 被拦→回 7890；系统代理开关写 `store.json`（注册表要在起内核后才变）；关于页四个数字来自 core。新记 I-09：`check_update` 的 `notes` 是 GitHub Release 正文原文，壳已标注「写于当时，可能过时」。
+

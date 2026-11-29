@@ -2803,3 +2803,60 @@ DOTNET_ROOT=D:\CODE.config\dotnet D:\CODE.config\dotnet\dotnet.exe \
 ### 一句实话
 
 三页都点通了，而且组的选择/停用/删除都拿 core 的 JSON 对过。**但内核没跑时的「有数据」分支没验**：连接表真实行、`断开`、`断开全部`、真实速率、`group_delay` 的真数值、`实时追尾`连续跑十分钟，都要一台有内核在跑的机器才能看（P4 按 §49–§65 重跑时一起做）。I-07 撤回这件事也说明：**这一轮里凡是「看起来坏了」的结论，都要先用两个独立工具复核**（这次是截图 vs UIA vs 换算），否则会把测量误差写进验收文档。
+
+## §75 P2 切片 5：设置页与关于页搬到真实控件上（2026-11-29）
+
+### 这一节要证明什么
+
+P2 的倒数第二片：**设置页 10 组字段和关于页的能力表，全部接到 core 的真字段上，改一次、读回来一次，不许有假开关。** 具体五件事：
+
+1. 「接管 Windows 系统代理」这个勾打下去、保存后，`store.json` 的 `settings.system_proxy` 跟着变；撤销也变回来。
+2. 混合端口改成 7891 保存后，core 里就是 7891；填 70000（越界）前端拦住、不写盘；改回 7890 也成立。
+3. 关于页的 `app_info` / `check_update` / `exit_ip` / `app_elevated` 四个数字来自 core，不是壳编的。
+4. 关于页能力表照 §64 的口径写：TUN「支持，但只对 sing-box」、在线更新内核「有 sha256 就核对，没有就明说未核对」。
+5. 窗口在云电脑这块屏上仍然完整（`w2 fits: True`），不是靠猜。
+
+### 验法
+
+`D:/tmp/shots/p2e-accept.sh e6 ui5`：把 `dotnet publish` 出的 220 个文件推到 `C:\p2e`，把 core（`x-matrix.exe --serve`）与壳都在交互会话里起来，跑 `p2e-e2e.ps1 -Phase ui5`，驱动用 UIA 真点，每一步读 `%APPDATA%\com.xmatrix.client\store.json` 与 HKLM 的 `ProxyEnable`，最后 `/shutdown` 让 core 自己收尾。
+
+驱动这边本轮改了两处，都是为了不再靠猜：**① 给关键控件加了 `AutomationProperties.AutomationId`**（`system-proxy`、`pac-enabled`、`tun-enabled`、`mixed-port`、`save-settings`、`check-update`、`exit-ip`），驱动按 id 找，不再按中文名字碰运气；**② 驱动进程第一句 `SetProcessDPIAware()`**（上一片 I-07 的教训：不 DPI-aware 的截图会自己把右边裁掉）。
+
+### 判据
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | 窗口完整在屏内 | `w1 window: 5,26 1255x1080  screen 1266x1192`、`w2 fits: True` |
+| 2 | 设置页渲染出 system-proxy 这个控件 | `p0 proxy checkbox: found`（按 AutomationId，不按名字） |
+| 3 | 取消勾选 + 保存 → store 变 false | `p1 toggled -> Off` → `p2 store: … system_proxy=False` |
+| 4 | 再勾上 + 保存 → store 变 true | `p3 toggled -> On` → `p4 store: … system_proxy=True` |
+| 5 | 复位成 false，机器交回去是干净的 | `p5 store: … system_proxy=False` |
+| 6 | 混合端口 7890 → 7891 保存生效 | `m1 store: mixed_port=7891` |
+| 7 | 70000 越界被拦，不写盘 | `m2 store: mixed_port=7891`（没变成 70000） |
+| 8 | 改回 7890 生效 | `m4 store: mixed_port=7890` |
+| 9 | 关于页 app_info 来自 core | `{"arch":"x86_64","name":"X-Matrix","platform":"windows","version":"0.1.0"}` |
+| 10 | check_update 真问 GitHub | `{"current":"0.1.0","has_update":false,"latest":"v0.1.0",…}` |
+| 11 | exit_ip 是真实出口 | `{"ip":"180.119.140.33","via":"direct"}` |
+| 12 | 提权状态如实 | `a6 elevated: true`（云电脑 `EnableLUA=0`，见 §56） |
+| 13 | 能力表 TUN 一行是 §64 的口径 | `支持，但只对 sing-box：Xray 内核没有 TUN 入站；TUN 与系统代理互斥；非管理员要先装内核服务。` |
+| 14 | 能力表内核更新一行是 §64 的口径 | `支持：查 GitHub Release → 下载 → 有 sha256 就核对、没有就明说「未核对」→ 替换，旧文件留 .old。` |
+| 15 | 发布说明旁边有「可能过时」的提示 | `a3 caveat shown: True` |
+
+### 设计理由
+
+- **为什么勾了「接管系统代理」注册表还是 0**：`system_proxy` 是「启动内核时要不要接管」的开关，不是「现在就接管」。内核没跑，`ProxyEnable` 本来就该是 0（§58 的 TUN 三条拒绝、§65 的首页提示都按这个口径）。所以判据 3/4 看的是 `store.json`，不是注册表 —— 要看注册表，得先点「启动内核」。
+- **为什么端口从 7890 开改**：种子里就是 7890；先改 7891、再填越界、再改回 7890，三步能同时证「能改」「能拦」「能回」。只改一次证明不了拦截真的存在。
+- **为什么能力表要在壳里再写一遍**：core 的 `check_update` 把 GitHub Release 的 `body` 原样透出（`src-tauri/src/update.rs:84`），而仓库里 v0.1.0 的正文写着「明确没做的：TUN 模式、PAC 脚本、在线更新内核」——那是当时的事实，现在不对了。壳不能改 GitHub，但可以在那段原文旁边写清「这是当时的发布说明，能力以下面的表为准」。这条记成 **I-09**（下次发版时把 GitHub 上 v0.1.0 的正文改掉）。
+- **为什么给控件加 AutomationId**：I-04 记着「Avalonia 的按钮不吃 `InvokePattern`、读屏点不动」。这一片先把 id 补上，读屏软件和自动化脚本都能按 id 定位，不再依赖中文名匹配；按钮本身吃不吃的那个问题仍留 P3 一起看。
+
+### 坑
+
+1. **`CheckBox` 按名字找不到，按 AutomationId 才行。** 这一片第一次跑（e4/e5）`s1 elements: 149; checkboxes: 0` —— 页面清清楚楚有四个复选框，UIA 里一个 `ControlType.CheckBox` 都没有。同一个页面换成 AutomationId 找，立刻 `found`。以后不要再拿「名字 + 类型」当定位手段。
+2. **驱动顺序会污染结论。** e4 先做端口编辑再做开关，`CheckBoxByName` 报 `MISSING`，看着像产品少了控件；其实是先点过「保存」之后页面结构变了，名字匹配彻底失效。改顺序（先开关、后端口）+ 换 AutomationId，同一份产品代码就全绿。**判据失败先怀疑驱动。**
+3. **`bash` heredoc 生成 PowerShell 会吃掉反斜杠。** `gen_p2e.py` 里凡是 `\n`、`\r\n`、`\S` 都要在 `write` 工具里写，别在 bash 内联 python 里拼字符串；生成完必须过一遍 `parsecheck.ps1`（`[System.Management.Automation.Language.Parser]::ParseFile` 数 `$errors.Count`）。
+4. **`run-p2e.bat` 里的 `-Phase %PHASE%` 要在 scp 前用 `sed` 落成字面值。** cmd 不认 bash 变量，`%PHASE%` 原样过去就是空字符串，驱动会静默什么都不做、`out.txt` 一片空白 —— 我第一次以为「驱动没跑」，其实是参数没传进去。
+5. **云电脑上 `Nav` 打不动侧栏的 `InvokePattern`**（报「不支持的模式」），最终是 `mouse at 96,842` 坐标点击成功的。侧栏项在 UIA 里是 `Text` 不是 `Button`（§72 已记），坐标点击要**先点两下**（第一下只把窗口拉到前台）。
+
+### 一句实话
+
+设置页与关于页的每一条数值都对过 core 的 JSON，没有一条是壳自己编的。**但没验的还有**：WebDAV 那一组（要一台真的 WebDAV 服务器，§54 也只用了自写假服务器）、热键四组输入（要真键盘，§60 同样标了未验）、`log_level` / `test_timeout_ms` 改了之后内核行为是否真的变（要起内核看日志级别）、以及「恢复默认」按钮点下去之后的整份回填。这四类都要真环境，P4 重跑时一起做。

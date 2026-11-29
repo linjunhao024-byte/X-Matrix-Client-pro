@@ -326,3 +326,123 @@ core 的 `ProxyGroup::validate()` 有三条硬约束，壳在提交前就该拦�
 - **日志文本框的滚动条要写 `ScrollViewer.VerticalScrollBarVisibility`**（不是裸 `VerticalScrollBarVisibility`），否则 Avalonia 编译期报 `AVLN2000 无法解析属性`。
 - **「实时追尾」开着时「刷新一次」要置灰**：`tail` 是快照、`delta` 是增量，两个同时用会把游标搞乱（快照覆盖正文后 `since` 还停在旧游标，会重复或漏行）。
 - **`traffic_sample` 返回 null 不是错误**：`ReadFromJsonAsync<TrafficSample?>` 要允许 null，按「内核没跑」渲染，不要当成 bad_response 抛异常。
+
+## P2 切片 5：设置页 / 关于页
+
+两页都只走 core 现有通道，字段名、默认值、返回形状全部照 `src-tauri/src/domain/settings.rs`、`src-tauri/src/services/{settings,system}.rs` 读出来写，任务书只当需求清单。
+
+### 一、设置页字段表（`Views/SettingsView`）
+
+`Settings` 一共 43 个字段，表单覆盖 40 个；`mode` / `last_node_id` / `last_engine` 不显示，但保存时从 `_base` 原样带回——`save_settings` 是**整份回写**，漏一个就等于把它重置。
+
+| 分组 | 控件 | core 字段 | serde 默认 |
+| --- | --- | --- | --- |
+| 端口与监听 | 混合端口 | `mixed_port` (u16) | 7890 |
+| | HTTP 端口 | `http_port` (u16，0=跟随混合) | 0 |
+| | SOCKS 端口 | `socks_port` (u16，0=跟随混合) | 0 |
+| | API 端口 | `api_port` (u16) | 9090 |
+| | 允许局域网连接 | `allow_lan` | false |
+| 系统代理 | 接管 Windows 系统代理 | `system_proxy` | false |
+| | 同时生成 PAC 脚本 | `pac_enabled`（proxy 关时禁用） | false |
+| | 不走代理的地址 | `proxy_bypass`（原样存，不重排） | `DEFAULT_BYPASS`（`src-tauri/src/sysproxy/mod.rs:81` 那串 localhost;127.*;…;<local>） |
+| TUN 虚拟网卡 | 启用 TUN | `tun_enabled` | false |
+| | 协议线 | `tun_stack`（system/gvisor/mixed） | mixed |
+| 内核与启动 | Xray 可执行文件 | `xray_binary`（空=engines/xray.exe） | "" |
+| | sing-box 可执行文件 | `singbox_binary`（空=engines/sing-box.exe） | "" |
+| | 开机自启 | `auto_start` | false |
+| | 启动后自动连接节点 | `auto_connect` | false |
+| | 启动时最小化 | `start_minimized` | false |
+| | 关闭窗口收进托盘 | `close_to_tray` | true |
+| | 日志级别 | `log_level`（warn/info/debug） | warn |
+| 测速 | 测速地址 | `test_url` | http://www.gstatic.com/generate_204 |
+| | 测速超时(ms) | `test_timeout_ms` | 3000 |
+| | 并发数 | `test_concurrency` | 2 |
+| | 自动测速间隔(分钟) | `auto_test_minutes`（0=关） | 0 |
+| | 启动时测一次 | `test_on_start` | false |
+| 网络细节 | DNS 服务器 | `dns_servers`（换行或逗号） | "" |
+| | 启用 Mux | `mux_enabled` | false |
+| | Mux 并发 | `mux_concurrency` | 8 |
+| | 启用分片（Xray 专用） | `fragment_enabled` | false |
+| | 分片长度（Xray 专用） | `fragment_length` | 100-200 |
+| | 分片间隔（Xray 专用） | `fragment_interval` | 10-20 |
+| | 订阅 User-Agent | `subscription_user_agent` | "" |
+| | 订阅走代理 | `subscription_via_proxy` | false |
+| WebDAV 备份 | 地址 | `webdav_url` | "" |
+| | 用户名 | `webdav_username` | "" |
+| | 走代理 | `webdav_via_proxy` | false |
+| 热键 | 开关代理 | `hotkey_toggle` | Ctrl+Shift+X |
+| | 显示/隐藏窗口 | `hotkey_window` | Ctrl+Shift+W |
+| | 切换模式 | `hotkey_mode` | Ctrl+Shift+M |
+| | 一键测全部 | `hotkey_test_all` | Ctrl+Shift+T |
+| 其它 | 启动请求管理员 | `prompt_elevation` | true |
+| | 轻量模式 | `lite_mode` | false |
+| | 界面语言 | `language`（zh/zh-tw/en） | zh |
+
+WebDAV 密码**不在这个文件里**（Windows 凭据管理器），表单只有地址/用户名/走代理三项，页面上写明了这一点。
+
+前端先拦的规则（照 `Settings::validate()` 逐条镜像，消息中文、指出具体字段）：
+
+| 规则 | 拦下时的提示 |
+| --- | --- |
+| mixed/api ≥ 1024 且 ≤ 65535 | 「混合端口要 ≥ 1024 且 ≤ 65535：…不是合法端口。」 |
+| mixed ≠ api | 「混合端口和 API 端口不能是同一个（都填了 …）」 |
+| http/socks 为 0 或 ≥ 1024，且解析后 ≠ api | 「HTTP 端口填了 0 以上就必须 ≥ 1024…」/「HTTP 解析后是 …，和 API 端口重复」 |
+| test_url 非空且 http:// 开头 | 「测速地址要以 http:// 开头…」 |
+| test_timeout_ms 500–20000 / test_concurrency 1–16 / mux 1–128 | 各自区间提示 |
+| dns_servers 每项是 IP 字面量（可带 tls:// https://） | 「DNS 服务器 … 不是 IP 或 tls://、https:// 地址」 |
+| fragment 两端都是正数且 a<b | 「分片长度要写成 100-200 这样的范围」 |
+| TUN 与系统代理互斥 | 打开 TUN 时系统代理开关直接禁用并由壳取消勾选；同时打开时提示 core §58 那句原话 |
+
+`proxy_bypass` 只在「按分号/换行拆开后每段非空」这一层做提示，不改写文本内容。
+
+### 二、保存 / 重新读取 / 恢复默认的语义
+
+- **保存**：`POST /settings/save_settings`，body 是 `{"settings": {…整份 43 字段…}, "webdavPassword": null}`（这个键是 **camelCase**，Rust 侧 `#[serde(rename="webdavPassword")]`）。返回体是**扁平的 `Settings`**，没有再套一层 `{"settings":…}`（`endpoints.rs:465-576` 的 `handle(...)` 直接回 `AppResult<Settings>`；壳的 `ReadSettingsDocumentAsync` 两种都认）。成功后壳把 `get_settings` **重读一次**，底栏显示「已保存，core 回读：mixed_port=…, system_proxy=…, log_level=…, test_timeout_ms=…, dns_servers=…；生效端口 …」，界面上显示的永远是 core 真存下来的值。语言改了才额外 `POST /settings/set_language`（它自己会 persist，不跟 save 打架）。
+- **重新读取**：`POST /settings/get_settings` 重新填表，并清掉底栏。
+- **恢复默认**：core **没有**返回默认值的通道，壳按 `domain/settings.rs` 的 serde 默认值在本地镜像一份（`Models/SettingsDocument.cs` 的 `Defaults()`），只填表单、**不写 core**，用户再点保存才落盘。
+- **系统代理**：壳**绝不自己写注册表**，开关只能经 `save_settings`（core 在 `save_settings` 里做 takeover/release）。自测里只用 `reg query` 只读核对。
+
+### 三、关于页能力表来源（`Views/AboutView`）
+
+九行逐字来自 `docs/ACCEPTANCE.md` §64 的产品事实表（`docs/ACCEPTANCE.md:2174-2232`，同步 `src/i18n/zh.ts:5-26`），全部是「支持」绿标，**没有一条写「未实现」**：
+
+1. 系统代理——接管 Windows 的代理设置，启动时接管、停止或退出时还原。
+2. 分流规则——7 种匹配方式 × 4 种动作（代理 / 直连 / 拦截 / 策略组），外加远程与本地规则集。
+3. 策略组——手动选择与自动测速；Xray 下组渲染成选中成员的静态副本。
+4. 订阅——定时刷新、读流量配额与到期日、跨订阅去重。
+5. 连接管理——仅 sing-box：Xray 不提供连接列表接口。
+6. 配置备份——导出与恢复整份配置，含本地规则集内容。
+7. TUN 虚拟网卡——支持，但只对 sing-box：Xray 内核没有 TUN 入站；TUN 与系统代理互斥；非管理员要先装内核服务。
+8. PAC 自动配置——可选：生成 PAC 脚本并按域名直连，只表达域名这一层（IP、端口、协议规则仍靠内核路由）。
+9. 在线更新内核——支持：查 GitHub Release → 下载 → 有 sha256 就核对、没有就明说「未核对」→ 替换，旧文件留 .old。
+
+页面另外单列三条边界（同样是 §64/§5 的事实，不当开关出现）：TUI 命令行界面「无」、macOS / Linux「无（仅 Windows）」、merge 覆盖是 **YAML 不是 JS**。
+
+路径卡片的五条路径是壳用 `Environment.GetFolderPath(ApplicationData)` 自己拼的（core 没有 `/system/app_paths`），服务模式内核日志按 `src-tauri/src/service.rs:115-125` 的 `%ProgramData%\X-Matrix\xray.log` 列出。
+
+`check_update` 的 `notes` 是 core 原样返回的 Release 正文，**它现在写的是旧文案**（还写着「明确没做的：TUN 模式、PAC 脚本、在线更新内核」），与 §64 不一致，所以页面把这段包在「Release notes（core 原样返回）：」下面，让人一眼看出这是上游 textarea 里的话，不是壳的能力表。
+
+### 四、自测（真机：`D:\tmp\p2e\x-matrix.exe --serve` + `dotnet run` 的 Release 壳）
+
+- 设置页：core `get_settings` 回 `mixed_port=7890, http_port=0, socks_port=0, api_port=9090, system_proxy=false, log_level=warn, test_timeout_ms=3000, dns_servers=""`，表单与生效端口行（混合 7890 · HTTP 7890（跟随混合）· SOCKS 7890（跟随混合）· API 9090）逐项对得上。
+- 非法端口：混合端口填 `70000` 点保存 → 前端自己拦下，红条「混合端口不能超过 65535：70000 不是合法端口。」，一个请求都没发出去（core 日志无对应 POST）。改回 `7890` 再保存 → 「已保存，core 回读: mixed_port=7890, system_proxy=False, log_level=warn, test_timeout_ms=3000, dns_servers=''；生效端口 混合 7890 · HTTP 7890 · SOCKS 7890」。
+- 整份回写：把 `test_timeout_ms` 改 3100、`dns_servers` 填 `1.1.1.1`、`log_level` 改 info 保存 → `get_settings` 三项都变、`mode/last_node_id/last_engine` 未被动过；再改回 3000/""/warn 也一次成功（证明不是只发增量）。
+- core 400 原话：`mixed_port=0` → `{"error":{"code":"invalid_input","message":"mixed_port must be >= 1024"}}`；`api_port=7890`（与混合同）→ `mixed_port and api_port must differ`；`test_timeout_ms=100` → `test_timeout_ms must be between 500 and 20000`；`mixed_port=70000` 走到 serde → `invalid value: integer 70000, expected u16`。壳把 400 的 `message` 原文贴到红条，不再翻译。
+- 关于页：`app_info` → `{"arch":"x86_64","name":"X-Matrix","platform":"windows","version":"0.1.0"}`；`check_update` → `{"current":"0.1.0","has_update":false,"latest":"v0.1.0"…}`（页面写「已经是最新的（当前 0.1.0，最新 v0.1.0）」）；`exit_ip` → `{"ip":"106.161.70.160","via":"direct"}`（页面「106.161.70.160（直连）」）；`app_elevated` → `false`（页面「未提权（普通用户）」）；`autostart_status` → `false`。
+- 注册表只读核对：`system_proxy=false` 时 `HKLM\…\Internet Settings\ProxyEnable = 0x0`；全程没有写过注册表。
+
+### 五、与任务书不一致的地方（都照 core 改了）
+
+1. **`save_settings` 的返回不是 `{"settings": …}`**：core 直接回扁平 `Settings`（`handle()` 包的就是 `AppResult<Settings>`），任务书第 8 行那个形状只在「万一包了」时才对——壳两种都解，但实际走的是扁平那条。
+2. **`app_info` 没有构建时间字段**：`AppInfo` 只有 `name/version/platform/arch`（`services/system.rs`），任务书说「core 有什么显示什么」——页面就直说「core 的 app_info 只给名称、版本、平台、架构，没有编译时间字段」，不编一个出来。
+3. **没有「读默认值」的通道**：任务书的「恢复默认（把 core 默认值读回来）」在 core 里没有对应 endpoint，只能由壳镜像 serde 默认值（见第二节）。
+4. **`autostart_status` 读的是真注册表**，不是 `Settings.auto_start` 那个存储位（`services/settings.rs:24-33` → `WindowsAutoStart.enabled()`），所以页面把它当「当前实际状态」提示，而不是表单值。
+5. 这一版任务书列的 40 个字段名逐个对过 `domain/settings.rs`，**一个都没写错**（上一版那七处错名这次没有重现）；真正对不上的是上面 1–4 条的返回形状与「有没有这条通道」，不是字段名。
+
+### 踩到的坑
+
+- **`save_settings` 用 `PostAsJsonAsync` 会被 core 拒**（chunked 传输），必须手动 `JsonSerializer.Serialize` + `StringContent`——和前面几片一样，新方法沿用 `JsonBody(...)`。
+- **`CheckBox` 没有自定义样式**，勾选事件要用 `IsCheckedChanged`（`Checked`/`Unchecked` 在 Avalonia 11 上是两个分开的 routed event，三态时会漏一次）。
+- **整份回写把没显示在表单里的字段也带上**：`mode`、`last_node_id`、`last_engine` 从 `_base` 克隆出来再覆盖，否则保存一次就把当前模式重置成 `rule`。
+- **验证红条要在成功后关掉**：前端拦下的红条和底栏「已保存」同时出现读起来像自相矛盾，`ShowSaved()` 里顺手把带 `error` 类的 notice 收起来。
+- **`exit_ip` 走 `SlowHttp()`**：探出口 IP 要发真实 HTTP 请求，5 秒的默认池会超时误报「问不到」。

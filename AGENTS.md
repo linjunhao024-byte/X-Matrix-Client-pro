@@ -59,6 +59,7 @@ KEY="-i C:/Users/83611/.ssh/id_ed25519_cpc -o StrictHostKeyChecking=no -o BatchM
 铁律 / Hard rules：
 
 1. **本机绝不起内核、绝不写本机系统代理注册表。** *Never start a kernel or touch the system proxy registry on this dev machine.* 所有真机行为只在 cloudpc-test 上。
+   **补充（2026-11-29 违纪事故后升级为硬性红线）：本机也不许运行 X-Matrix 自己的任何可执行文件** —— 不许 `x-matrix.exe --serve`、不许 `dotnet run` 起桌面壳、不许 `XMatrix.Desktop.exe`、不许 `xray.exe`/`sing-box.exe`。**本机只编译**（`cargo build/test`、`dotnet build/publish`、`npm run check`）。谁要在窗口里点，就去 cloudpc-test 点。派子代理时这条必须写进任务书第一条；验收前先 `tasklist` 查本机有没有 `x-matrix/XMatrix.Desktop/xray/sing-box` 进程。
 2. **远端是 cmd 语义。** 多命令用 `&` 串，禁用 `&&`、单引号、heredoc；不要传带引号的 `powershell -Command "..."`（cmd 会吃掉引号），要跑 PS 就上传 `.ps1` 并用 `-File`。
 3. **不要混机。** `cloudpc-test`（`100.106.121.0`）≠ `cloudpc`（`100.94.243.28`，跑 MC 服务器，不要动）≠ `cloudpc-mc`（`100.79.50.56`，默认 PowerShell）。
 4. **现成脚本在 `D:\tmp\shots\`**：`deploy-tray.sh` / `run-uia.sh` / `run-act.sh` / `run-ps1.sh` / `cleanup.sh`。验完必跑 `cleanup.sh`，并手动确认 `ProxyEnable=0`、`schtasks /query | findstr xm` 为空。

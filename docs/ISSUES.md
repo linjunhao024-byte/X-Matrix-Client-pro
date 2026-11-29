@@ -79,3 +79,23 @@
 - **状态**：未修。已知首页/节点页已由 `Converters/ClampWidthConverter.cs` 修好；剩下四页要查的是「内容区实际可用宽度」与「页面根 Grid 的测量宽度」为什么不一致（窗口按 562 DIP 布局、内容却按更宽排版）。修完要重跑 §72 判据 7 与 §73 判据 13。
 
 **撤回（2026-11-29，§74）**：窗口一直是 1255×1080 px（屏 1266×1192），完整在屏内；「被裁」是我自己的 PowerShell 截图进程不 DPI-aware，按虚拟化坐标（837×720）去截物理窗口，只截到左上角。改 `SetProcessDPIAware()` 后同一画面右沿与外边距都在。`MainWindow.axaml.cs` 的 `MeasureDipFactor()` 保留作防御（不再信 Avalonia 报的 `Scaling`）。教训已写进 §74 坑 1：所有截图/UIA 脚本第一行必须 `SetProcessDPIAware()`。
+
+## I-08 违纪：子代理在本机运行 X-Matrix（core / 壳 / 内核）— 2026-11-29
+
+**现象**：用户在开发机上两次看到 X-Matrix 窗口被打开；进程表里还有每 2 秒拉起一个 `xray.exe` 的循环 PowerShell（PID 5364 起于 11-23、14820、46428），共十余个 `xray.exe`/`sing-box.exe` 实例。
+
+**原因**：我（Lead）在 `docs/REWRITE-P2-TASK.md`、`REWRITE-P2B/C/D/E-TASK.md` 的自检要求里写了「壳用 `dotnet run`」联调，把「本机编译」当成「本机联调」；且没有禁止子代理起内核。子代理照任务书做，还自己起了 `xray.exe` 验证启停。**责任在派单人，不在子代理。**
+
+**处置**：杀掉 core、桌面壳、三个循环 PowerShell 及其子进程；系统代理未被改写（注册表无 `ProxyEnable` 值）；残留两个 02:49 起的 `xray.exe`(43604)/`sing-box.exe`(20756) 因权限拒绝未删。`AGENTS.md` §2 铁律 1 已升级：本机也不许运行任何 X-Matrix 可执行文件，本机只编译。
+
+**今后**：任务书第一条 = 禁止在本机运行 X-Matrix 任何可执行文件；每轮验收前 `tasklist` 自查；所有窗口操作只在 cloudpc-test（`schtasks /it` 交互会话）。
+
+## I-09 关于页引用的是 GitHub 上 v0.1.0 的旧 Release 正文（写着 TUN/PAC/内核更新「没做」）— 2026-11-29
+
+**现象**：关于页「检查更新」后展示的 `notes` 仍是「明确没做的：TUN 模式、PAC 脚本、在线更新内核」，与 §64 已经修好的能力表自相矛盾。
+
+**根因**：`notes` 不是本地文案，是 `src-tauri/src/update.rs:84` 把 GitHub Release 的 `body` 原样透出的；那段文字写于 P0 之前，挂在仓库 v0.1.0 的发布页上。代码没有错。
+
+**已做**：壳把标题改成「GitHub 上这个版本的发布说明原文（写于当时，可能已过时；能力以下面的能力表为准）」，不再让人以为那是产品现状。
+
+**待做（发下一版时）**：把 GitHub 上 v0.1.0 的 Release 正文改掉，或在发版脚本里用新正文覆盖；发布说明是发行物的一部分，不能只改代码。

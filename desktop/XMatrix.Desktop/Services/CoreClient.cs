@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using XMatrix.Desktop.Models;
 
 namespace XMatrix.Desktop.Services;
@@ -831,6 +832,123 @@ public sealed class CoreClient : IDisposable
         return await ReadItemAsync<ProfileItem>(response, cancellationToken);
     }
 
+    // ---- settings ---------------------------------------------------------
+
+    /// <summary>
+    /// The whole settings document, exactly as the core stores it. Kept as a
+    /// mutable JsonObject so the page can carry the fields it does not edit
+    /// (`mode`, `last_node_id`, `last_engine`) through a save untouched.
+    /// </summary>
+    public async Task<JsonObject> GetSettingsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "settings/get_settings",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadSettingsDocumentAsync(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Write the whole document. The body is `{"settings":…,"webdavPassword":…}` —
+    /// camelCase on that one key because `SaveSettingsArgs` renames it — and the
+    /// answer is the document the core actually persisted. That read-back is
+    /// what the page shows as 「已保存」, not the form's own values.
+    /// </summary>
+    public async Task<JsonObject> SaveSettingsAsync(
+        JsonObject settings,
+        string? webdavPassword,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "settings/save_settings",
+            JsonBody(new { settings, webdavPassword }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadSettingsDocumentAsync(response, cancellationToken);
+    }
+
+    /// <summary>The real registry-backed autostart state, not the stored flag.</summary>
+    public async Task<bool> GetAutostartStatusAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "settings/autostart_status",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var text = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim();
+        return bool.TryParse(text, out var flag) && flag;
+    }
+
+    /// <summary>
+    /// Persist the UI language and get the applied value back. The core also
+    /// applies it live, so the shell calls this after a save whose language
+    /// changed rather than waiting for the next start.
+    /// </summary>
+    public async Task<string?> SetLanguageAsync(
+        string language,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "settings/set_language",
+            JsonBody(new { language }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var text = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim().Trim('"');
+        return text.Length == 0 ? null : text;
+    }
+
+    // ---- system / about ---------------------------------------------------
+
+    /// <summary>`/system/app_info`: name, version, platform, arch from the core.</summary>
+    public async Task<AppInfo> GetAppInfoAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "system/app_info",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<AppInfo>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// `/system/check_update` asks GitHub for the latest release, which can take
+    /// far longer than 5 s, so it runs on the slow pool. A failure here is an
+    /// answer in itself and is shown as the core's sentence.
+    /// </summary>
+    public async Task<UpdateStatus> CheckUpdateAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SlowHttp().PostAsync(
+            "system/check_update",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<UpdateStatus>(response, cancellationToken);
+    }
+
+    /// <summary>`/system/exit_ip`: the exit IP and whether it came via proxy or direct.</summary>
+    public async Task<ExitIp> GetExitIpAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SlowHttp().PostAsync(
+            "system/exit_ip",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<ExitIp>(response, cancellationToken);
+    }
+
+    /// <summary>`/elevate/app_elevated`: is this process running as administrator.</summary>
+    public async Task<bool> GetAppElevatedAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "elevate/app_elevated",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var text = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim();
+        return bool.TryParse(text, out var flag) && flag;
+    }
+
     /// <summary>
     /// A second pool for the two calls that outlive the ordinary budget. Kept
     /// separate rather than raising <c>_http.Timeout</c>: a fast call racing a
@@ -855,6 +973,28 @@ public sealed class CoreClient : IDisposable
 
     private static StringContent JsonBody(object payload)
         => new(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+    /// <summary>
+    /// Read a settings document. The current core returns it flat; an older core
+    /// may wrap it in `{"settings":…}`, which is accepted the same way
+    /// <see cref="GetSettingsModeAsync"/> accepts both shapes.
+    /// </summary>
+    private static async Task<JsonObject> ReadSettingsDocumentAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        var node = await JsonNode.ParseAsync(stream, cancellationToken: cancellationToken);
+        if (node is JsonObject root)
+        {
+            if (root.TryGetPropertyValue("settings", out var nested) && nested is JsonObject inner)
+            {
+                return inner;
+            }
+            return root;
+        }
+        throw new CoreException("bad_response", "core 返回的设置不是一份对象");
+    }
 
     private static async Task<List<T>> ReadListAsync<T>(
         HttpResponseMessage response,

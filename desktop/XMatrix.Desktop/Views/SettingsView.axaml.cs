@@ -1,0 +1,501 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json.Nodes;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using XMatrix.Desktop.Models;
+
+namespace XMatrix.Desktop.Views;
+
+/// <summary>
+/// The settings page. It edits one whole document: the window reads
+/// `settings/get_settings`, the view fills the form and, on 保存, rebuilds a
+/// complete document (every field the core sent, including the ones this page
+/// does not edit) and raises <see cref="SaveRequested"/>. Nothing here talks to
+/// the core, so the window keeps owning the channel and the busy state.
+///
+/// Validation happens before the round trip on purpose: a port of 0 (mixed) or
+/// 70000 is a form mistake, and saying why here beats a 400 whose sentence has
+/// to be explained anyway. Whatever the core still rejects is printed verbatim
+/// through <see cref="ShowNotice"/>.
+/// </summary>
+public partial class SettingsView : UserControl
+{
+    private JsonObject? _base;
+    private bool _loading;
+
+    public SettingsView()
+    {
+        InitializeComponent();
+    }
+
+    /// <summary>The complete document to write, built from the form.</summary>
+    public event EventHandler<JsonObject>? SaveRequested;
+
+    /// <summary>Re-read the document from the core.</summary>
+    public event EventHandler? ReloadRequested;
+
+    /// <summary>Fill the form from a document (the core's answer or a re-read).</summary>
+    public void LoadDocument(JsonObject document)
+    {
+        _base = document;
+        FillFrom(document);
+        SaveButton.IsEnabled = true;
+    }
+
+    /// <summary>
+    /// Fill the form without replacing the base document. 恢复默认 uses this:
+    /// the default values must not become the base of the next save, or saving
+    /// would also reset the fields this page does not show (mode, last_node_id).
+    /// </summary>
+    public void FillDefaults()
+    {
+        FillFrom(SettingsDocument.Defaults());
+        ShowNotice("已经把 core 的默认值填进表单；点「保存」才会写进 core。", false);
+    }
+
+    public void ShowNotice(string text, bool error)
+    {
+        NoticeText.Text = text;
+        NoticeBar.Classes.Set("error", error);
+        NoticeBar.Classes.Set("info", !error);
+        NoticeBar.IsVisible = true;
+    }
+
+    public void ShowSaved(string text)
+    {
+        SaveStatus.Text = text;
+        SaveButton.Content = "保存";
+        SaveButton.IsEnabled = true;
+        // A save that succeeded means the earlier "can't save" complaint no longer
+        // applies; leaving the red bar up next to "已保存" reads as a contradiction.
+        if (NoticeBar.Classes.Contains("error"))
+        {
+            NoticeBar.IsVisible = false;
+        }
+    }
+
+    public void SetBusy(bool busy)
+    {
+        SaveButton.IsEnabled = !busy;
+        ReloadButton.IsEnabled = !busy;
+        DefaultsButton.IsEnabled = !busy;
+        if (busy)
+        {
+            SaveButton.Content = "保存中…";
+        }
+    }
+
+    /// <summary>The real registry-backed autostart state; null when unreadable.</summary>
+    public void SetAutostartHint(bool? enabled)
+    {
+        AutostartHint.Text = enabled switch
+        {
+            true => "开机自启当前已登记到系统（core 读的是真实注册表项，不是设置文件里的那个开关）。",
+            false => "开机自启当前没有登记在系统里。勾上「开机自启」并保存后，core 会写注册表。",
+            null => "读不到开机自启的当前状态（core 没应答 autostart_status）。",
+        };
+    }
+
+    public void RenderDisconnected()
+    {
+        _base = null;
+        SaveButton.IsEnabled = false;
+        SaveStatus.Text = "core 未连接，读不到设置。";
+    }
+
+    private void FillFrom(JsonObject document)
+    {
+        _loading = true;
+        try
+        {
+            MixedPortBox.Text = SettingsDocument.Int(document, "mixed_port", 7890).ToString(CultureInfo.InvariantCulture);
+            ApiPortBox.Text = SettingsDocument.Int(document, "api_port", 9090).ToString(CultureInfo.InvariantCulture);
+            HttpPortBox.Text = SettingsDocument.Int(document, "http_port", 0).ToString(CultureInfo.InvariantCulture);
+            SocksPortBox.Text = SettingsDocument.Int(document, "socks_port", 0).ToString(CultureInfo.InvariantCulture);
+            AllowLanCheck.IsChecked = SettingsDocument.Flag(document, "allow_lan", false);
+
+            SystemProxyCheck.IsChecked = SettingsDocument.Flag(document, "system_proxy", false);
+            PacEnabledCheck.IsChecked = SettingsDocument.Flag(document, "pac_enabled", false);
+            ProxyBypassBox.Text = SettingsDocument.Str(document, "proxy_bypass", SettingsDocument.DefaultBypass);
+
+            TunEnabledCheck.IsChecked = SettingsDocument.Flag(document, "tun_enabled", false);
+            SelectTag(TunStackCombo, SettingsDocument.Str(document, "tun_stack", "mixed"));
+
+            XrayBinaryBox.Text = SettingsDocument.Str(document, "xray_binary", string.Empty);
+            SingboxBinaryBox.Text = SettingsDocument.Str(document, "singbox_binary", string.Empty);
+            SelectTag(LogLevelCombo, SettingsDocument.Str(document, "log_level", "warn"));
+            AutoStartCheck.IsChecked = SettingsDocument.Flag(document, "auto_start", false);
+            AutoConnectCheck.IsChecked = SettingsDocument.Flag(document, "auto_connect", false);
+            StartMinimizedCheck.IsChecked = SettingsDocument.Flag(document, "start_minimized", false);
+            CloseToTrayCheck.IsChecked = SettingsDocument.Flag(document, "close_to_tray", true);
+
+            TestUrlBox.Text = SettingsDocument.Str(document, "test_url", "http://www.gstatic.com/generate_204");
+            TestTimeoutBox.Text = SettingsDocument.Int(document, "test_timeout_ms", 3000).ToString(CultureInfo.InvariantCulture);
+            TestConcurrencyBox.Text = SettingsDocument.Int(document, "test_concurrency", 2).ToString(CultureInfo.InvariantCulture);
+            AutoTestMinutesBox.Text = SettingsDocument.Int(document, "auto_test_minutes", 0).ToString(CultureInfo.InvariantCulture);
+            TestOnStartCheck.IsChecked = SettingsDocument.Flag(document, "test_on_start", false);
+
+            DnsServersBox.Text = SettingsDocument.Str(document, "dns_servers", string.Empty);
+            MuxEnabledCheck.IsChecked = SettingsDocument.Flag(document, "mux_enabled", false);
+            MuxConcurrencyBox.Text = SettingsDocument.Int(document, "mux_concurrency", 8).ToString(CultureInfo.InvariantCulture);
+            FragmentEnabledCheck.IsChecked = SettingsDocument.Flag(document, "fragment_enabled", false);
+            FragmentLengthBox.Text = SettingsDocument.Str(document, "fragment_length", "100-200");
+            FragmentIntervalBox.Text = SettingsDocument.Str(document, "fragment_interval", "10-20");
+            SubscriptionUserAgentBox.Text = SettingsDocument.Str(document, "subscription_user_agent", string.Empty);
+            SubscriptionViaProxyCheck.IsChecked = SettingsDocument.Flag(document, "subscription_via_proxy", false);
+
+            WebdavUrlBox.Text = SettingsDocument.Str(document, "webdav_url", string.Empty);
+            WebdavUsernameBox.Text = SettingsDocument.Str(document, "webdav_username", string.Empty);
+            WebdavViaProxyCheck.IsChecked = SettingsDocument.Flag(document, "webdav_via_proxy", false);
+
+            HotkeyToggleBox.Text = SettingsDocument.Str(document, "hotkey_toggle", SettingsDocument.DefaultHotkeyToggle);
+            HotkeyWindowBox.Text = SettingsDocument.Str(document, "hotkey_window", SettingsDocument.DefaultHotkeyWindow);
+            HotkeyModeBox.Text = SettingsDocument.Str(document, "hotkey_mode", SettingsDocument.DefaultHotkeyMode);
+            HotkeyTestAllBox.Text = SettingsDocument.Str(document, "hotkey_test_all", SettingsDocument.DefaultHotkeyTestAll);
+
+            PromptElevationCheck.IsChecked = SettingsDocument.Flag(document, "prompt_elevation", true);
+            LiteModeCheck.IsChecked = SettingsDocument.Flag(document, "lite_mode", false);
+            SelectTag(LanguageCombo, SettingsDocument.Str(document, "language", "zh"));
+        }
+        finally
+        {
+            _loading = false;
+        }
+        SaveStatus.Text = string.Empty;
+        ApplyMutualExclusion();
+        UpdateEffectivePort();
+    }
+
+    private static void SelectTag(ComboBox combo, string tag)
+    {
+        for (var index = 0; index < combo.ItemCount; index++)
+        {
+            if (combo.Items[index] is ComboBoxItem { Tag: string value } && value == tag)
+            {
+                combo.SelectedIndex = index;
+                return;
+            }
+        }
+        combo.SelectedIndex = 0;
+    }
+
+    private static string SelectedTag(ComboBox combo)
+        => combo.SelectedItem is ComboBoxItem { Tag: string value } ? value : string.Empty;
+
+    /// <summary>
+    /// §58: TUN and the system proxy cannot both be on, so opening TUN disables
+    /// the proxy switch and turns it off (storing both-on would only fail later,
+    /// at start). PAC is only meaningful under the system proxy, so it follows
+    /// the proxy switch's enabled state but keeps its stored value.
+    /// </summary>
+    private void ApplyMutualExclusion()
+    {
+        bool tun = TunEnabledCheck.IsChecked == true;
+        SystemProxyCheck.IsEnabled = !tun;
+        if (tun && SystemProxyCheck.IsChecked == true)
+        {
+            SystemProxyCheck.IsChecked = false;
+        }
+        SystemProxyHint.Text = tun
+            ? "TUN 已打开：系统代理开关被禁用并已自动关掉（两者互斥，core 启动时会拒绝同时开）。"
+            : "启动时接管系统代理，停止或退出时还原。";
+
+        bool proxyOn = !tun && SystemProxyCheck.IsChecked == true;
+        PacEnabledCheck.IsEnabled = proxyOn;
+        PacHint.Opacity = proxyOn ? 1.0 : 0.55;
+    }
+
+    private void OnTunToggled(object? sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+        ApplyMutualExclusion();
+    }
+
+    private void OnSystemProxyToggled(object? sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+        ApplyMutualExclusion();
+    }
+
+    private void OnPortTextChanged(object? sender, TextChangedEventArgs e) => UpdateEffectivePort();
+
+    private void UpdateEffectivePort()
+    {
+        if (EffectivePortText is null)
+        {
+            return;
+        }
+        bool mixedOk = TryParsePort(MixedPortBox.Text, out int mixed);
+        bool apiOk = TryParsePort(ApiPortBox.Text, out int api);
+        bool httpOk = TryParsePort(HttpPortBox.Text, out int http);
+        bool socksOk = TryParsePort(SocksPortBox.Text, out int socks);
+        if (!mixedOk || !apiOk || !httpOk || !socksOk || mixed <= 0)
+        {
+            EffectivePortText.Text = "生效端口：—（有端口没填对）";
+            EffectivePortText.Opacity = 0.55;
+            return;
+        }
+        EffectivePortText.Opacity = 1.0;
+        int effectiveHttp = http == 0 ? mixed : http;
+        int effectiveSocks = socks == 0 ? mixed : socks;
+        string httpNote = http == 0 ? "（跟随混合）" : string.Empty;
+        string socksNote = socks == 0 ? "（跟随混合）" : string.Empty;
+        EffectivePortText.Text =
+            $"生效端口：混合 {mixed} · HTTP {effectiveHttp}{httpNote} · SOCKS {effectiveSocks}{socksNote} · API {api}";
+    }
+
+    private void OnReload(object? sender, RoutedEventArgs e)
+        => ReloadRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnDefaults(object? sender, RoutedEventArgs e) => FillDefaults();
+
+    private void OnSave(object? sender, RoutedEventArgs e)
+    {
+        if (!TryBuildPayload(out var payload, out var error))
+        {
+            ShowNotice(error!, true);
+            NoticeBar.IsVisible = true;
+            return;
+        }
+        SaveRequested?.Invoke(this, payload);
+    }
+
+    /// <summary>
+    /// Build the whole document from the form. Every rule mirrors
+    /// `Settings::validate()` in src-tauri/src/domain/settings.rs so the message
+    /// a user sees first is the specific one, not a bare 400.
+    /// </summary>
+    private bool TryBuildPayload(out JsonObject payload, out string? error)
+    {
+        payload = _base?.DeepClone() as JsonObject ?? SettingsDocument.Defaults();
+        error = null;
+
+        if (!TryReadPort(MixedPortBox, "混合端口", min: 1024, max: 65535, out int mixed, out error))
+        {
+            return false;
+        }
+        if (!TryReadPort(ApiPortBox, "API 端口", min: 1024, max: 65535, out int api, out error))
+        {
+            return false;
+        }
+        if (!TryReadPort(HttpPortBox, "HTTP 端口", min: 0, max: 65535, out int http, out error))
+        {
+            return false;
+        }
+        if (!TryReadPort(SocksPortBox, "SOCKS 端口", min: 0, max: 65535, out int socks, out error))
+        {
+            return false;
+        }
+        if (mixed == api)
+        {
+            error = "混合端口和 API 端口不能是同一个数字：core 会在两个端口上抢监听。";
+            return false;
+        }
+        if (http != 0 && http == api)
+        {
+            error = "HTTP 端口不能和 API 端口相同。";
+            return false;
+        }
+        if (socks != 0 && socks == api)
+        {
+            error = "SOCKS 端口不能和 API 端口相同。";
+            return false;
+        }
+
+        string testUrl = (TestUrlBox.Text ?? string.Empty).Trim();
+        if (testUrl.Length == 0)
+        {
+            error = "测速地址不能为空。";
+            return false;
+        }
+        if (!testUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        {
+            error = "测速地址必须以 http:// 开头（core 只接受 HTTP 探测地址）。";
+            return false;
+        }
+        if (!TryReadRange(TestTimeoutBox, "测速超时（毫秒）", 500, 20000, out int timeout, out error)
+            || !TryReadRange(TestConcurrencyBox, "测速并发数", 1, 16, out int concurrency, out error)
+            || !TryReadRange(MuxConcurrencyBox, "多路复用并发数", 1, 128, out int mux, out error)
+            || !TryReadRange(AutoTestMinutesBox, "定时测速分钟", 0, 1440, out int autoMinutes, out error))
+        {
+            return false;
+        }
+
+        if (!TryCheckDns(DnsServersBox.Text, out error))
+        {
+            return false;
+        }
+
+        bool fragment = FragmentEnabledCheck.IsChecked == true;
+        string fragmentLength = (FragmentLengthBox.Text ?? string.Empty).Trim();
+        string fragmentInterval = (FragmentIntervalBox.Text ?? string.Empty).Trim();
+        if (fragment)
+        {
+            if (!TryCheckRangePair(fragmentLength, "分片长度", out error))
+            {
+                return false;
+            }
+            if (!TryCheckRangePair(fragmentInterval, "分片间隔", out error))
+            {
+                return false;
+            }
+        }
+
+        bool tun = TunEnabledCheck.IsChecked == true;
+        bool proxy = SystemProxyCheck.IsChecked == true;
+        if (tun && proxy)
+        {
+            error = "TUN 和系统代理不能同时开：TUN 已经在网卡层接管，系统代理只会把流量再绕回本机一遍。关掉其中一个再保存。";
+            return false;
+        }
+
+        payload["mixed_port"] = mixed;
+        payload["api_port"] = api;
+        payload["http_port"] = http;
+        payload["socks_port"] = socks;
+        payload["allow_lan"] = AllowLanCheck.IsChecked == true;
+
+        payload["system_proxy"] = proxy;
+        payload["pac_enabled"] = proxy && PacEnabledCheck.IsChecked == true;
+        payload["proxy_bypass"] = ProxyBypassBox.Text ?? string.Empty;
+
+        payload["tun_enabled"] = tun;
+        payload["tun_stack"] = SelectedTag(TunStackCombo);
+
+        payload["xray_binary"] = (XrayBinaryBox.Text ?? string.Empty).Trim();
+        payload["singbox_binary"] = (SingboxBinaryBox.Text ?? string.Empty).Trim();
+        payload["log_level"] = SelectedTag(LogLevelCombo);
+        payload["auto_start"] = AutoStartCheck.IsChecked == true;
+        payload["auto_connect"] = AutoConnectCheck.IsChecked == true;
+        payload["start_minimized"] = StartMinimizedCheck.IsChecked == true;
+        payload["close_to_tray"] = CloseToTrayCheck.IsChecked == true;
+
+        payload["test_url"] = testUrl;
+        payload["test_timeout_ms"] = timeout;
+        payload["test_concurrency"] = concurrency;
+        payload["auto_test_minutes"] = autoMinutes;
+        payload["test_on_start"] = TestOnStartCheck.IsChecked == true;
+
+        payload["dns_servers"] = (DnsServersBox.Text ?? string.Empty).Trim();
+        payload["mux_enabled"] = MuxEnabledCheck.IsChecked == true;
+        payload["mux_concurrency"] = mux;
+        payload["fragment_enabled"] = fragment;
+        payload["fragment_length"] = fragmentLength;
+        payload["fragment_interval"] = fragmentInterval;
+        payload["subscription_user_agent"] = (SubscriptionUserAgentBox.Text ?? string.Empty).Trim();
+        payload["subscription_via_proxy"] = SubscriptionViaProxyCheck.IsChecked == true;
+
+        payload["webdav_url"] = (WebdavUrlBox.Text ?? string.Empty).Trim();
+        payload["webdav_username"] = (WebdavUsernameBox.Text ?? string.Empty).Trim();
+        payload["webdav_via_proxy"] = WebdavViaProxyCheck.IsChecked == true;
+
+        payload["hotkey_toggle"] = (HotkeyToggleBox.Text ?? string.Empty).Trim();
+        payload["hotkey_window"] = (HotkeyWindowBox.Text ?? string.Empty).Trim();
+        payload["hotkey_mode"] = (HotkeyModeBox.Text ?? string.Empty).Trim();
+        payload["hotkey_test_all"] = (HotkeyTestAllBox.Text ?? string.Empty).Trim();
+
+        payload["prompt_elevation"] = PromptElevationCheck.IsChecked == true;
+        payload["lite_mode"] = LiteModeCheck.IsChecked == true;
+        payload["language"] = SelectedTag(LanguageCombo);
+        return true;
+    }
+
+    private static bool TryParsePort(string? text, out int value)
+        => int.TryParse((text ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+
+    private static bool TryReadPort(TextBox box, string label, int min, int max, out int value, out string? error)
+    {
+        error = null;
+        if (!TryParsePort(box.Text, out value))
+        {
+            error = $"{label}要填一个整数数字。";
+            return false;
+        }
+        if (value < min)
+        {
+            error = min <= 0
+                ? $"{label}不能是负数（0 表示跟随混合端口）。"
+                : $"{label}至少 {min}：{value} 太小了（0–1023 是系统保留端口）。";
+            return false;
+        }
+        if (value > max)
+        {
+            error = $"{label}不能超过 {max}：{value} 不是合法端口。";
+            return false;
+        }
+        return true;
+    }
+
+    private static bool TryReadRange(TextBox box, string label, int min, int max, out int value, out string? error)
+    {
+        error = null;
+        if (!int.TryParse((box.Text ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+        {
+            error = $"{label}要填一个整数数字。";
+            return false;
+        }
+        if (value < min || value > max)
+        {
+            error = $"{label}要在 {min}–{max} 之间，现在是 {value}。";
+            return false;
+        }
+        return true;
+    }
+
+    private static bool TryCheckDns(string? text, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+        foreach (string raw in text.Split(['\n', '\r', ',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            string entry = raw.Trim();
+            if (entry.Length == 0)
+            {
+                continue;
+            }
+            if (entry.StartsWith("tls://", StringComparison.OrdinalIgnoreCase)
+                || entry.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!Uri.TryCreate(entry, UriKind.Absolute, out _))
+                {
+                    error = $"DNS 服务器地址写错了：{entry}";
+                    return false;
+                }
+                continue;
+            }
+            if (!IPAddress.TryParse(entry, out _))
+            {
+                error = $"DNS 服务器要写成 IP 字面量（例如 1.1.1.1），或 tls:// / https:// 形式的地址：{entry}";
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool TryCheckRangePair(string text, string label, out string? error)
+    {
+        error = null;
+        string[] parts = text.Split('-', StringSplitOptions.TrimEntries);
+        if (parts.Length != 2
+            || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int low)
+            || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int high)
+            || low <= 0
+            || high <= 0
+            || low >= high)
+        {
+            error = $"{label}要写成 a-b 这样的范围，例如 100-200（两个正整数，前小后大）。";
+            return false;
+        }
+        return true;
+    }
+}
