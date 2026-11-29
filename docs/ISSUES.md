@@ -71,9 +71,11 @@
 - **原因（待查实）**：带 `ListBox` 的两页整页被按比视口更宽的宽度测量，`Border.notice` 与卡片一起溢出；首页（`WrapPanel`，无 `ListBox`）不复现。
 - **状态**：未修。P2 响应式那一轮处理：先量出 `ListBox` 的实际测量宽度，再决定是限制 `ItemsPresenter` 的可用宽度还是给页面根加 `ClipToBounds` + 让文本按视口换行。修完要重跑 §72 判据 7 的 UI 那一步。
 
-## I-07 列表页在 837 px 窗口下右沿仍被裁（UIA 量不出来）
+## I-07 ~~列表页在 837 px 窗口下右沿仍被裁~~（2026-11-29 撤回：不是产品缺陷）
 
 - **现象**：cloudpc-test 上窗口 837×720（屏幕 844×795）时，规则集页的 notice 条、「还没有订阅」空态文字、卡片右圆角都被窗口右沿切掉；订阅/配置页同样。
 - **判据**：`del/p2c-c3-s1-created.png`、`del/p2c-c3-n5-subs.png`（`docs/ACCEPTANCE.md` §73 判据 13 记「UIA 报越界 0 个」但截图可见裁剪）。
 - **为什么 UIA 骗人**：`BoundingRectangle` 在被子元素裁剪的控件上返回裁剪后的矩形，所以「没有元素越界」不能证明「没有被裁」。
 - **状态**：未修。已知首页/节点页已由 `Converters/ClampWidthConverter.cs` 修好；剩下四页要查的是「内容区实际可用宽度」与「页面根 Grid 的测量宽度」为什么不一致（窗口按 562 DIP 布局、内容却按更宽排版）。修完要重跑 §72 判据 7 与 §73 判据 13。
+
+**撤回（2026-11-29，§74）**：窗口一直是 1255×1080 px（屏 1266×1192），完整在屏内；「被裁」是我自己的 PowerShell 截图进程不 DPI-aware，按虚拟化坐标（837×720）去截物理窗口，只截到左上角。改 `SetProcessDPIAware()` 后同一画面右沿与外边距都在。`MainWindow.axaml.cs` 的 `MeasureDipFactor()` 保留作防御（不再信 Avalonia 报的 `Scaling`）。教训已写进 §74 坑 1：所有截图/UIA 脚本第一行必须 `SetProcessDPIAware()`。

@@ -22,7 +22,11 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<RoutingRule> _rules = [];
     private readonly ObservableCollection<RuleSet> _ruleSets = [];
     private readonly ObservableCollection<GeoAsset> _geoAssets = [];
+    private readonly ObservableCollection<GroupRow> _groupRows = [];
     private readonly Dictionary<string, Control> _pages = [];
+    private IReadOnlyList<ProxyGroup> _groups = [];
+    private TrafficSample? _trafficSample;
+    private IReadOnlyList<TrafficPoint> _trafficHistory = [];
     private Button[] _navButtons = [];
     private HomeView _homeView = null!;
     private NodesView _nodesView = null!;
@@ -30,6 +34,9 @@ public partial class MainWindow : Window
     private ProfilesView _profilesView = null!;
     private RoutingView _routingView = null!;
     private RuleSetsView _ruleSetsView = null!;
+    private GroupsView _groupsView = null!;
+    private TrafficPage _trafficView = null!;
+    private LogsView _logsView = null!;
     private CoreClient? _client;
     private CoreStatus? _status;
     private string? _mode;
@@ -45,9 +52,6 @@ public partial class MainWindow : Window
     /// </summary>
     private static readonly Dictionary<string, (string Title, string Subtitle, string Note)> Placeholders = new()
     {
-        ["groups"] = ("策略组", "把几个节点打包成一个出口", "策略组编辑要等 P2 之后接入。"),
-        ["connections"] = ("连接", "实时连接与流量", "连接列表要等 P2 之后接入。"),
-        ["logs"] = ("日志", "内核自己写下的每一行", "日志流要等 P2 之后接入。"),
         ["settings"] = ("设置", "端口、模式与系统集成", "设置编辑要等 P2 之后接入；这里现在只读地显示 core 端点。"),
         ["about"] = ("关于", "版本、目录与许可", "版本信息要等 P2 之后接入。"),
     };
@@ -165,12 +169,35 @@ public partial class MainWindow : Window
         _ruleSetsView.DeleteRequested += async (_, set) => await DeleteRuleSetAsync(set);
         _ruleSetsView.UpdateGeoRequested += async (_, _) => await UpdateGeoAssetsAsync();
 
+        _groupsView = new GroupsView();
+        _groupsView.RefreshRequested += async (_, _) => await RefreshAsync();
+        _groupsView.CreateRequested += async (_, draft) => await CreateGroupAsync(draft);
+        _groupsView.UpdateRequested += async (_, draft) => await UpdateGroupAsync(draft);
+        _groupsView.ToggleRequested += async (_, id) => await ToggleGroupAsync(id);
+        _groupsView.SelectMemberRequested += async (_, args) => await SelectGroupMemberAsync(args.GroupId, args.NodeId);
+        _groupsView.DelayRequested += async (_, id) => await ProbeGroupDelayAsync(id);
+        _groupsView.DeleteRequested += async (_, id) => await DeleteGroupAsync(id);
+
+        _trafficView = new TrafficPage();
+        _trafficView.RefreshRequested += async (_, _) => await RefreshTrafficAsync();
+        _trafficView.CloseRequested += async (_, id) => await CloseConnectionAsync(id);
+        _trafficView.CloseAllRequested += async (_, _) => await CloseAllConnectionsAsync();
+        _trafficView.ClearHistoryRequested += async (_, _) => await ClearTrafficHistoryAsync();
+
+        _logsView = new LogsView();
+        _logsView.TailRequested += async (_, args) => await LoadLogTailAsync(args.Kind, args.Lines);
+        _logsView.DeltaRequested += async (_, args) => await LoadLogDeltaAsync(args.Kind, args.Since);
+        _logsView.ClearRequested += async (_, kind) => await ClearLogAsync(kind);
+
         _pages["home"] = _homeView;
         _pages["nodes"] = _nodesView;
         _pages["subscriptions"] = _subscriptionsView;
         _pages["profiles"] = _profilesView;
         _pages["routing"] = _routingView;
         _pages["ruleSets"] = _ruleSetsView;
+        _pages["groups"] = _groupsView;
+        _pages["connections"] = _trafficView;
+        _pages["logs"] = _logsView;
 
         foreach (var (page, meta) in Placeholders)
         {
@@ -254,6 +281,23 @@ public partial class MainWindow : Window
         return host is null || host.Scaling <= 0 ? 1 : host.Scaling;
     }
 
+    /// <summary>Pixels per DIP as actually composited, measured from the live
+    /// window rect. <see cref="hostScale"/> is what Avalonia reports and it can
+    /// disagree with the compositor (I-06/I-07); prefer the measurement and use
+    /// the report only before the first layout pass.</summary>
+    private double MeasureDipFactor(IntPtr handle)
+    {
+        if (GetWindowRect(handle, out var rect) && Bounds.Width > 1)
+        {
+            var measured = (rect.Right - rect.Left) / Bounds.Width;
+            if (measured is > 0.5 and < 4)
+            {
+                return measured;
+            }
+        }
+        return Math.Max(0.5, hostScale());
+    }
+
     private void SettlePlacement()
     {
         if (!OperatingSystem.IsWindows())
@@ -274,17 +318,21 @@ public partial class MainWindow : Window
         // window is laid out at 1280 DIP and Windows clips the right third —
         // measured, the delete dialog sat half outside the screen. Shrink in DIP
         // against the real screen instead, then let the layout pass catch up.
+        // The cap uses the measured pixels-per-DIP, not the reported Scaling: on
+        // the 844x795 box the report was wrong, the window rendered wider than the
+        // display, and the page's right edge (notice bar, empty-state text, card
+        // corners) was cut. The fit loop below then verifies with GetWindowRect.
         if (screenWidth < 1140 || screenHeight < 760)
         {
-            var dipW = Math.Max(320, Math.Floor(screenWidth / Math.Max(0.5, hostScale())));
-            var dipH = Math.Max(240, Math.Floor(screenHeight / Math.Max(0.5, hostScale())));
+            var dipFactor = MeasureDipFactor(handle);
+            var dipW = Math.Max(320, Math.Floor((screenWidth - 16) / dipFactor));
+            var dipH = Math.Max(240, Math.Floor((screenHeight - 16) / dipFactor));
             MinWidth = Math.Min(MinWidth, dipW);
             MinHeight = Math.Min(MinHeight, dipH);
             if (Width > dipW) { Width = dipW; }
             if (Height > dipH) { Height = dipH; }
             UpdateLayout();
             Dispatcher.UIThread.RunJobs();
-            return;
         }
 
         for (var pass = 0; pass < 3; pass++)
@@ -468,6 +516,9 @@ public partial class MainWindow : Window
             "profiles" => ("配置", "一套节点与规则叫一个配置"),
             "routing" => ("路由", "分流规则的顺序与出口"),
             "ruleSets" => ("规则集", "域名与 IP 列表、Geo 数据"),
+            "groups" => ("策略组", "把几个节点打包成一个出口"),
+            "connections" => ("连接", "实时连接与流量"),
+            "logs" => ("日志", "内核自己写下的每一行"),
             _ => Placeholders.TryGetValue(page, out var meta)
                 ? (meta.Title, meta.Subtitle)
                 : (page, string.Empty),
@@ -478,6 +529,21 @@ public partial class MainWindow : Window
         foreach (var button in _navButtons)
         {
             button.Classes.Set("active", button.Tag as string == page);
+        }
+
+        // Live pages only poll while they are the visible page; a background
+        // timer would keep hitting the core from a page nobody is looking at.
+        if (page == "connections")
+        {
+            _ = RefreshTrafficAsync();
+        }
+        else
+        {
+            _trafficView.StopAuto();
+        }
+        if (page != "logs")
+        {
+            _logsView.StopFollow();
         }
     }
 
@@ -536,6 +602,13 @@ public partial class MainWindow : Window
                 Note(error);
                 _geoAssets.Clear();
             }
+
+            // Slice 4. Groups ride the same snapshot. Traffic and logs are live
+            // telemetry: a failure there is "no sample right now", never a reason
+            // to blank the rest of the window.
+            _groups = await _client.GetGroupsAsync();
+            RebuildGroupRows();
+            await LoadTrafficSnapshotAsync(_client);
 
             RenderConnected(endpoint, status);
         }
@@ -614,6 +687,9 @@ public partial class MainWindow : Window
         _profilesView.Render(true, _profiles);
         _routingView.Render(true, _rules);
         _ruleSetsView.Render(true, _ruleSets, _geoAssets);
+        _groupsView.Render(true, _groupRows, _nodes);
+        _trafficView.Render(true, _trafficSample, _trafficHistory);
+        _logsView.Render(true, status.Kind);
     }
 
     private void ShowCoreDown(string message)
@@ -628,6 +704,10 @@ public partial class MainWindow : Window
         _rules.Clear();
         _ruleSets.Clear();
         _geoAssets.Clear();
+        _groupRows.Clear();
+        _groups = [];
+        _trafficSample = null;
+        _trafficHistory = [];
 
         StatusPill.Classes.Set("accent", false);
         StatusPill.Classes.Set("danger", true);
@@ -646,6 +726,11 @@ public partial class MainWindow : Window
         _profilesView.Render(false, _profiles);
         _routingView.Render(false, _rules);
         _ruleSetsView.Render(false, _ruleSets, _geoAssets);
+        _groupsView.Render(false, _groupRows, _nodes);
+        _trafficView.Render(false, null, _trafficHistory);
+        _trafficView.StopAuto();
+        _logsView.Render(false, null);
+        _logsView.StopFollow();
     }
 
     private async Task StartSelectedAsync()
@@ -681,6 +766,414 @@ public partial class MainWindow : Window
             return;
         }
         await RunBusyAsync("正在停止内核…", async () => await client.StopAsync());
+    }
+
+    // ---- proxy groups ------------------------------------------------------
+
+    /// <summary>
+    /// Rebuild the card rows from the raw group list. The core only stores node
+    /// ids, so names are resolved here. A Select group with `selected == null`
+    /// uses its first member (that is what the core's own runtime does).
+    /// </summary>
+    private void RebuildGroupRows()
+    {
+        var byId = new Dictionary<string, NodeItem>(StringComparer.Ordinal);
+        foreach (var node in _nodes)
+        {
+            byId[node.Id] = node;
+        }
+
+        _groupRows.Clear();
+        foreach (var group in _groups)
+        {
+            string? current = group.Selected;
+            if (current is null && group.Members.Count > 0)
+            {
+                current = group.Members[0];
+            }
+
+            var members = new List<GroupMember>(group.Members.Count);
+            foreach (var id in group.Members)
+            {
+                members.Add(new GroupMember
+                {
+                    GroupId = group.Id,
+                    Id = id,
+                    Name = byId.TryGetValue(id, out var node) ? node.Name : $"{id}（节点已删除）",
+                    IsCurrent = id == current,
+                });
+            }
+            _groupRows.Add(new GroupRow { Group = group, Members = members });
+        }
+    }
+
+    private async Task CreateGroupAsync(GroupDraft draft)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            return;
+        }
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        _groupsView.SetBusy(true);
+        StatusText.Text = "正在新建策略组…";
+        try
+        {
+            var group = new ProxyGroup
+            {
+                Id = "group-" + Guid.NewGuid().ToString("N")[..8],
+                Name = draft.Name,
+                Enabled = true,
+                Kind = draft.Kind,
+                Members = draft.Members.ToList(),
+                Selected = draft.Members.Count > 0 ? draft.Members[0] : null,
+            };
+            _groups = await client.UpsertGroupAsync(group);
+            RebuildGroupRows();
+            _groupsView.CloseEditor();
+            await RefreshAsync();
+            _groupsView.ShowNotice($"已新建策略组「{draft.Name}」（{ProxyGroup.KindLabelOf(draft.Kind)}，{draft.Members.Count} 个成员）。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"新建策略组失败：{error.GetType().Name}: {error.Message}");
+            _groupsView.ShowEditorError(error.Message);
+        }
+        finally
+        {
+            _busy = false;
+            _groupsView.SetBusy(false);
+        }
+    }
+
+    private async Task UpdateGroupAsync(GroupDraft draft)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            return;
+        }
+        if (_busy || draft.Id is not { } id)
+        {
+            return;
+        }
+
+        // upsert replaces the whole row, so carry over the flags the editor does
+        // not expose; a stale `selected` that is no longer a member is dropped
+        // (the core rejects it otherwise).
+        var existing = _groups.FirstOrDefault(group => group.Id == id);
+        string? selected = existing?.Selected is { } sel && draft.Members.Contains(sel)
+            ? sel
+            : draft.Members.FirstOrDefault();
+
+        _busy = true;
+        _groupsView.SetBusy(true);
+        StatusText.Text = "正在保存策略组…";
+        try
+        {
+            var group = new ProxyGroup
+            {
+                Id = id,
+                Name = draft.Name,
+                Enabled = existing?.Enabled ?? true,
+                Kind = draft.Kind,
+                Members = draft.Members.ToList(),
+                Selected = selected,
+            };
+            _groups = await client.UpsertGroupAsync(group);
+            RebuildGroupRows();
+            _groupsView.CloseEditor();
+            await RefreshAsync();
+            _groupsView.ShowNotice($"已保存策略组「{draft.Name}」。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"保存策略组失败：{error.GetType().Name}: {error.Message}");
+            _groupsView.ShowEditorError(error.Message);
+        }
+        finally
+        {
+            _busy = false;
+            _groupsView.SetBusy(false);
+        }
+    }
+
+    private async Task ToggleGroupAsync(string id)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            return;
+        }
+        string name = _groups.FirstOrDefault(group => group.Id == id)?.Name ?? id;
+        try
+        {
+            _groups = await client.ToggleGroupAsync(id);
+            RebuildGroupRows();
+            _groupsView.Render(true, _groupRows, _nodes);
+            _groupsView.ShowNotice($"已切换「{name}」的启用状态。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"切换策略组失败：{error.GetType().Name}: {error.Message}");
+            _groupsView.ShowNotice($"切换失败：{error.Message}", true);
+        }
+    }
+
+    private async Task SelectGroupMemberAsync(string groupId, string nodeId)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            return;
+        }
+        string groupName = _groups.FirstOrDefault(group => group.Id == groupId)?.Name ?? groupId;
+        string nodeName = _nodes.FirstOrDefault(node => node.Id == nodeId)?.Name ?? nodeId;
+        try
+        {
+            _groups = await client.SelectGroupMemberAsync(groupId, nodeId);
+            RebuildGroupRows();
+            _groupsView.Render(true, _groupRows, _nodes);
+            _groupsView.ShowNotice($"已把「{groupName}」的出口切到「{nodeName}」。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"切换成员失败：{error.GetType().Name}: {error.Message}");
+            _groupsView.ShowNotice($"切换成员失败：{error.Message}", true);
+        }
+    }
+
+    /// <summary>
+    /// Ask the kernel for one whole-group delay. The core answers a single u32
+    /// for the group's outbound — it does not probe members individually — so the
+    /// sentence says so and never pretends to be per-node telemetry.
+    /// </summary>
+    private async Task ProbeGroupDelayAsync(string id)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            return;
+        }
+        string name = _groups.FirstOrDefault(group => group.Id == id)?.Name ?? id;
+        StatusText.Text = $"正在测「{name}」的整组延迟…";
+        try
+        {
+            int milliseconds = await client.GroupDelayAsync(id);
+            _groupsView.ShowNotice($"「{name}」整组延迟 {milliseconds} ms（core 只给整组一个数，不拆分到成员）。", false);
+            StatusText.Text = $"「{name}」整组延迟 {milliseconds} ms";
+        }
+        catch (Exception error)
+        {
+            Log($"测组延迟失败：{error.GetType().Name}: {error.Message}");
+            _groupsView.ShowNotice($"测不到：{error.Message}", true);
+            StatusText.Text = $"测组延迟失败：{error.Message}";
+        }
+    }
+
+    private async Task DeleteGroupAsync(string id)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            return;
+        }
+        string name = _groups.FirstOrDefault(group => group.Id == id)?.Name ?? id;
+        try
+        {
+            _groups = await client.DeleteGroupAsync(id);
+            RebuildGroupRows();
+            _groupsView.CloseConfirm();
+            await RefreshAsync();
+            _groupsView.ShowNotice($"已删除策略组「{name}」；指向它的规则已改回当前节点。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"删除策略组失败：{error.GetType().Name}: {error.Message}");
+            _groupsView.CloseConfirm();
+            _groupsView.ShowNotice($"删除失败：{error.Message}", true);
+        }
+    }
+
+    // ---- connections & traffic --------------------------------------------
+
+    private async Task LoadTrafficSnapshotAsync(CoreClient client)
+    {
+        try
+        {
+            _trafficSample = await client.GetTrafficSampleAsync();
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _trafficSample = null;
+        }
+        try
+        {
+            _trafficHistory = await client.GetTrafficHistoryAsync(60);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _trafficHistory = [];
+        }
+    }
+
+    private async Task RefreshTrafficAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _trafficSample = null;
+            _trafficView.Render(false, null, _trafficHistory);
+            return;
+        }
+        await LoadTrafficSnapshotAsync(client);
+        _trafficView.Render(true, _trafficSample, _trafficHistory);
+    }
+
+    private async Task CloseConnectionAsync(string id)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _trafficView.ShowNotice("core 未连接，断不开连接。", true);
+            return;
+        }
+        try
+        {
+            await client.CloseConnectionAsync(id);
+            await RefreshTrafficAsync();
+            _trafficView.ShowNotice("已断开这条连接。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"断开连接失败：{error.GetType().Name}: {error.Message}");
+            _trafficView.ShowNotice($"断开失败：{error.Message}", true);
+        }
+    }
+
+    private async Task CloseAllConnectionsAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _trafficView.ShowNotice("core 未连接，断不开连接。", true);
+            return;
+        }
+        var ids = _trafficSample?.Connections.Select(item => item.Id).ToList() ?? [];
+        if (ids.Count == 0)
+        {
+            _trafficView.ShowNotice("当前没有可断开的连接。", true);
+            return;
+        }
+        try
+        {
+            await client.CloseConnectionsAsync(ids);
+            await RefreshTrafficAsync();
+            _trafficView.ShowNotice($"已请求断开 {ids.Count} 条连接。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"断开全部失败：{error.GetType().Name}: {error.Message}");
+            _trafficView.ShowNotice($"断开全部失败：{error.Message}", true);
+        }
+    }
+
+    private async Task ClearTrafficHistoryAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _trafficView.ShowNotice("core 未连接，清不了历史。", true);
+            return;
+        }
+        try
+        {
+            await client.ClearTrafficHistoryAsync();
+            await RefreshTrafficAsync();
+            _trafficView.ShowNotice("已清空流量历史；内核还在跑的话，下一分钟重新开始记录。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"清空流量历史失败：{error.GetType().Name}: {error.Message}");
+            _trafficView.ShowNotice($"清空失败：{error.Message}", true);
+        }
+    }
+
+    // ---- engine logs -------------------------------------------------------
+
+    private async Task LoadLogTailAsync(string kind, int lines)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _logsView.ShowNotice("core 未连接，读不到内核日志。", true);
+            return;
+        }
+        try
+        {
+            string text = await client.GetLogTailAsync(kind, lines);
+            _logsView.SetTail(text, lines);
+        }
+        catch (Exception error)
+        {
+            Log($"读日志失败：{error.GetType().Name}: {error.Message}");
+            _logsView.ShowNotice($"读日志失败：{error.Message}", true);
+        }
+    }
+
+    private async Task LoadLogDeltaAsync(string kind, double since)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _logsView.StopFollow();
+            _logsView.ShowNotice("core 未连接，读不到内核日志。", true);
+            return;
+        }
+        try
+        {
+            var delta = await client.GetLogDeltaAsync(kind, since);
+            _logsView.AppendDelta(delta);
+        }
+        catch (Exception error)
+        {
+            Log($"追尾日志失败：{error.GetType().Name}: {error.Message}");
+            _logsView.StopFollow();
+            _logsView.ShowNotice($"追尾失败：{error.Message}", true);
+        }
+    }
+
+    private async Task ClearLogAsync(string kind)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _logsView.ShowNotice("core 未连接，清不了日志。", true);
+            return;
+        }
+        try
+        {
+            await client.ClearLogAsync(kind);
+            _logsView.ClearLocal();
+            _logsView.ShowNotice($"已清空 {kind} 日志。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"清空日志失败：{error.GetType().Name}: {error.Message}");
+            _logsView.ShowNotice($"清空失败：{error.Message}", true);
+        }
     }
 
     // ---- subscriptions -----------------------------------------------------

@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="XMatrix.Desktop.Views.LogsView">
+
+  <Grid>
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+
+      <StackPanel Spacing="8">
+        <WrapPanel Orientation="Horizontal">
+          <ComboBox x:Name="KindBox" Classes="input" Width="190" Margin="0,0,8,8"
+                    SelectionChanged="OnKindChanged">
+            <ComboBoxItem Content="Xray 日志（xray.log）" Tag="xray" />
+            <ComboBoxItem Content="sing-box 日志（sing-box.log）" Tag="sing-box" />
+          </ComboBox>
+          <ComboBox x:Name="LinesBox" Classes="input" Width="130" Margin="0,0,8,8"
+                    SelectionChanged="OnLinesChanged">
+            <ComboBoxItem Content="末 200 行" Tag="200" />
+            <ComboBoxItem Content="末 500 行" Tag="500" />
+            <ComboBoxItem Content="末 1000 行" Tag="1000" />
+            <ComboBoxItem Content="末 2000 行" Tag="2000" />
+          </ComboBox>
+          <Button x:Name="RefreshButton" Classes="primary" Content="刷新一次"
+                  Margin="0,0,8,8" Click="OnRefresh" />
+          <CheckBox x:Name="FollowCheck" Content="实时追尾"
+                    Margin="0,0,12,8" VerticalAlignment="Center"
+                    IsChecked="False" Checked="OnFollowChanged"
+                    Unchecked="OnFollowChanged" />
+          <Button x:Name="ClearButton" Classes="danger" Content="清空日志"
+                  Margin="0,0,0,8" Click="OnClear" />
+        </WrapPanel>
+        <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <Border x:Name="NoticeBar" Grid.Row="1" Classes="notice" IsVisible="False">
+        <TextBlock x:Name="NoticeText" />
+      </Border>
+
+      <Border Grid.Row="2" Classes="panel" Padding="8">
+        <TextBox x:Name="LogText" Classes="area" IsReadOnly="True"
+                 AcceptsReturn="True" TextWrapping="NoWrap"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                 MinHeight="120" />
+      </Border>
+
+      <TextBlock Grid.Row="3" x:Name="FootNote" Classes="muted" TextWrapping="Wrap"
+                 Text="「刷新一次」读文件末尾若干行替换整屏；「实时追尾」先清屏再按字节游标只取新增内容（文件被截短时自动从头再来）。core 只翻末 64 KiB、单页上限 256 KiB，所以超长的老日志不会一次全load 进来。" />
+
+    </Grid>
+
+  </Grid>
+</UserControl>

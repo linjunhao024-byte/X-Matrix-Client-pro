@@ -223,3 +223,106 @@ core 用 `--serve` 副本跑（端口 47101），壳是 Release 构建。走过�
 - **`upsert_rule` 不生成 id**：Vue 前端用 `crypto.randomUUID()`，桌面壳必须自己 `Guid.NewGuid()`；漏了会写进一条 `id:""` 的规则。
 - **`move_rule` 到端点不报错**：core 原样返回列表，所以「上移/下移」的置灰只能壳自己按行号判断（第一/最后一行），不能靠 core 报错。
 - **弹层里的 TextBox 是 `AcceptsReturn` 多行**：默认的 `TextBox.input` 样式按单行算高，多行正文另加了 `TextBox.area`（等宽字体、`MinHeight=120`、换行），否则 YAML 一贴就变成横向滚动的一条。
+## P2 切片 4：策略组 / 连接 / 日志，外加 I-07 窄窗复核
+
+### 一、I-07 复核：四个宽度数字 + 根因 + 最小修法
+
+用 `XM_DEBUG_*` 探针（已删）在 837 宽两档各量一遍，数字如下（本机 2560×1440、125%，所以 DIP×1.25=物理像素）：
+
+| 口径 | 窗口 Bounds.Width | PageHost.Bounds.Width | 页面 Content.Bounds.Width | GetWindowRect | GetSystemMetrics |
+| --- | --- | --- | --- | --- | --- |
+| 窗宽 837 DIP（相当于 844×795、100% 截图器上的 837×720 窗口） | 836.8 | 577.6 | 577.6 | 1046×900 px | 2560×1440 |
+| 真 837×720 px 窗口（本机 669.6×576 DIP） | 669.6 | 410.4 | 410.4 | 837×720 px | 2560×1440 |
+
+两档里 `页面宽度 == PageHost 宽度 == 客户区宽 − 侧栏 208 − 页边距 52`，差值为 0。逐页 `DumpOverflow` 在 235.2 / 298.4 / 410.4 / 577.6 DIP 四个宽度下**没有一条控件右沿越过页面宽度**，`rootDesiredW` 也都不超过 `pageW`。像素层面复核 837×720 那组：卡片左边 x=292 px、右边 x=804 px（宽 513 px = 410.4 DIP），窗口右沿 836 px，右侧 32 px 外边距完整。
+
+**结论：I-07 的「右沿被裁」不是页面布局缺陷。** 根因有两条，都在取证/窗口尺寸这一层：
+
+1. **截图或 UIA 进程不 DPI-aware**：它按 1.25 折算坐标去截 1046×900 的物理窗口，只截到 837×720 的一块，右边 20% 直接丢掉——卡片右圆角、notice 条、URL 尾巴被切，画面和 issue 描述一模一样。同一窗口改成 `SetProcessDPIAware()` 再截，右圆角与 26 DIP 外边距都在。UIA 报的 `BoundingRectangle` 是裁剪后的矩形，所以「无越界」当初证明不了没裁，反过来也不成立。
+2. **小屏分支拿 Avalonia 报的 `Screens.Scaling` 折算窗口尺寸**（I-06 里已记录它会「说 1.5、实际 1 px/DIP」）。报小了，`screenWidth / Scaling` 得到的 DIP 宽度被合成器按更大倍率画出来，窗口就比屏幕宽，右侧连内容一起被屏幕边缘切掉——这也会正好切在右沿。
+
+**最小改动（`MainWindow.axaml.cs`，布局文件一行没动）**：新增 `MeasureDipFactor(IntPtr handle)`，用 `GetWindowRect(handle) / Bounds.Width` 实测「每 DIP 多少物理像素」（实测值不合理时才回退到 `hostScale()`）；`SettlePlacement()` 的小屏分支（`screenWidth < 1140 || screenHeight < 760`）改用它算 DIP 上限，并去掉原来的 `return`，继续走下面已有的 `GetWindowRect` 三轮校验循环——最终以真实矩形是否越出屏幕为准。这样报告值和实测值不一致时，窗口尺寸跟实测走。
+
+四页截图（Release 构建、窗口 837×720 px）：`D:\tmp\p2d\final837-routing.png`、`final837-profiles.png`、`final837-rulesets.png`、`final837-subscriptions.png`。
+
+### 二、策略组页 `Views/GroupsView`
+
+| 命令 | 请求体字段 | 返回 | 壳里的用法 |
+| --- | --- | --- | --- |
+| `list_groups` | 无 | `ProxyGroup[]`（裸数组） | 进页面/刷新 |
+| `upsert_group` | `{"group":{id,name,enabled,kind,members,selected}}` | `ProxyGroup[]` | 新建 + 编辑共用；**id 由壳生成**（`group-` + GUID 前 8 位） |
+| `delete_group` | `{"id"}` | `ProxyGroup[]` | 先确认；文案写明指向它的规则会被改回当前节点 |
+| `select_group_member` | `{"id":…,"nodeId":…}` | `ProxyGroup[]` | 行内每个成员一个「选它」按钮 |
+| `toggle_group` | `{"id"}` | `ProxyGroup[]` | 「停用/启用」按钮（不是 CheckBox） |
+| `engine/group_delay` | `{"id"}` | `u32` | 「测整组延迟」，一个组**只回一个数** |
+
+`ProxyGroup` 字段：`id`、`name`、`enabled`、`kind`、`members`（节点 id 数组，有序）、`selected`（可为 null）。`kind` 是 kebab-case 字符串，一共四个：`select` / `url-test` / `fallback` / `load-balance`；壳里的中文是「手动选择 / 自动测速 / 回退 / 负载均衡」。
+
+core 的 `ProxyGroup::validate()` 有三条硬约束，壳在提交前就该拦住：`name` 不能空、**`members` 至少一个节点**（空成员 400「策略组「x」至少要有一个节点」）、`selected` 必须在 `members` 里。壳的弹层因此把成员做成了必选（一个都没勾时「保存」直接红字，不去打扰 core）。
+
+`delete_group` 有副作用：**指向该组的规则 action 会被 core 改写成「当前节点」**，所以确认框写的是「指向它的规则会被改回当前节点」，不是「什么都不影响」。
+
+### 三、连接页 `Views/TrafficPage`
+
+| 命令 | 请求体字段 | 返回 | 壳里的用法 |
+| --- | --- | --- | --- |
+| `engine/traffic_sample` | 无 | `TrafficSample \| null` | 采样一次 / 每秒自动采样；**`null` = 内核没在跑（不是错误）** |
+| `engine/traffic_history` | `{"minutes":60}` | `TrafficPoint[]` | 页面底部「最近一小时」列表 |
+| `engine/traffic_clear_history` | 无 | 无（null） | 「清空历史」 |
+| `engine/close_connection` | `{"id"}` | 无 | 行内「断开」 |
+| `engine/close_connections` | `{"ids":[…]}` | 无 | 「断开全部」（当前采样里的全部 id） |
+
+**没有 `/engine/connections` 这条路由**：连接表就在 `traffic_sample` 里。所以「刷新连接」和「采样」是同一次请求，页面上是一个「采样一次」按钮，不是两个。
+
+`TrafficSample` 字段：`up_total`、`down_total`、`direct_up`、`direct_down`（后两个可空）、`connections`（`ConnectionInfo[]`）、`supports_connections`（bool）。
+`ConnectionInfo`：`id`、`host`、`network`、`rule`、`chains`（string[]）、`upload`、`download`（可空）、`start`（RFC3339）、`process`。
+
+⚠️ **`up_total` / `down_total` 是累计字节，不是速率。** 壳不假装有速率通道：它记下相邻两次采样的字节数与真实时间差自己算（Δt < 0.05 s 或计数回退时显示「—」），页面底部的说明也照实写「速率是壳按相邻两次采样差/真实时间算的，不是内核直接给的」。
+
+`supports_connections == false` 是第三种状态，不能写成「没有连接」：Xray 没有 Clash API，读不到连接表，页面显示「该内核不提供连接列表」并把「断开全部」置灰。
+
+失败原话（内核没跑时点断开）：`500` + `{"error":{"code":"engine","message":"内核没在运行，没有连接可断开"}}`；非 sing-box：`500` +「Xray 不提供连接列表，断不开单个连接」。
+
+### 四、日志页 `Views/LogsView`
+
+| 命令 | 请求体字段 | 返回 | 壳里的用法 |
+| --- | --- | --- | --- |
+| `engine/engine_log_tail` | `{"kind":"xray\|sing-box","lines":500}` | `string` | 「刷新一次」，整段替换文本框 |
+| `engine/engine_log_delta` | `{"kind":…,"since":<字节游标>}` | `LogDelta{text,size,reset}` | 「实时追尾」每秒递增 |
+| `engine/engine_log_clear` | `{"kind":…}` | 无（null） | 「清空日志」 |
+
+`kind` 只有两个值：`xray` / `sing-box`；**壳默认跟随当前内核**（`CoreStatus.Kind`），用户手动选过之后才不再跟随。日志文件是 `log_dir/{kind}.log`，服务模式下在 `%ProgramData%\X-Matrix\`。
+
+`LogDelta.size` 是**字节游标**（不是行数）：`text` 是本页新增的文本，`size` 是读完之后的新文件大小，`reset=true` 表示文件变短了（被清空/轮转），壳必须从头重读——所以「追尾」逻辑是 `since = size`，`reset` 时先清屏再把游标归零。`tail` 只读文件末 64 KiB、`lines` 被 clamp 到 1–2000，单页上限 256 KiB，壳超过 600 KB 就裁到 400 KB 防止文本框无限长。
+
+`engine_log_clear` 对不存在的文件也返回成功；**服务模式下日志是 SYSTEM 写的，普通权限清不掉**，此时 core 回 `Io` +「清空日志失败（路径）：…服务模式下的内核日志是 SYSTEM 写的…」，壳把原话贴到 notice，不显示「已清空」。
+
+### 五、自测（真机：core `--serve` + Release 壳，UIA 真点）
+
+- **策略组**：点「新建策略组」→ 名称填 `Fallback-Test-Group`、类型选「回退」（键盘 ↓↓）、成员勾两个 → 保存。core `list_groups` 返回 `{"kind":"fallback","members":["vless-18ea2e7eabfffa7c-0","vless-demo-hk-1"],"selected":"vless-18ea2e7eabfffa7c-0"}`（id=`group-f9c94f9d`）。点第二个成员那行的「选它」→ `selected` 变成 `vless-demo-hk-1`。点「测整组延迟」→ notice 是 core 原话「内核没在运行，测不到真实延迟；先启动内核」（`engine/group_delay` 返回 `{"error":{"code":"engine",…}}`，同一条话）。点「停用」→ `enabled:false`、按钮变「启用」；再点 → `enabled:true`。点「删除」→ 确认框「「Fallback-Test-Group」…」，确认后 `list_groups` 变 `[]`、摘要「0 个策略组」。
+- **连接**：内核没跑时进页面 → 空态「内核没在运行」、说明「启动内核后这里才会出现连接」、历史「还没有历史记录」、「断开全部」置灰。点「采样一次」→ `engine/traffic_sample` 真实返回 `null`，摘要仍是「内核没在运行 · 累计 ↑ — ↓ —」，不报错、不编数。
+- **日志**：`xray.log` 先写 3 行 → 点「刷新一次」→ 文本框 3 行、摘要「Xray 日志 · 已加载文件末尾 500 行（…）」。追加 2 行再刷新 → 5 行。勾「实时追尾」后再追加 1 行 → 4 秒内自动多出该行（无需再点刷新）。点「清空日志」→ 文件变 0 字节、文本框清空、`engine_log_tail` 返回 `""`。
+
+### 六、与任务书不一致的地方（都照 core 改了）
+
+1. **组类型不是「fallback / balance」两个**：core 的 `GroupKind` 是四个 kebab-case 值 `select` / `url-test` / `fallback` / **`load-balance`**（不是 `balance`）。
+2. **`group_delay` 不逐成员探活**：它收 `{"id"}`、只回一个 `u32`（整组一个延迟）。任务书写的「探活该组所有成员」在 core 里没有对应通道，壳如实只显示一个组级数字，并在按钮旁注明。
+3. **没有 `/engine/connections`**：连接表在 `traffic_sample.connections` 里，采样与连接列表是同一次请求。
+4. **`select_group_member` 的字段是 `nodeId`（camelCase）**，这条参数结构体挂了 `#[serde(rename_all="camelCase")]`，传 `node_id` 会 `missing field nodeId`。
+5. **`traffic_sample` 的 `up_total`/`down_total` 是累计字节**，不是速率；任务书按速率列字段，壳改为自己差分。
+6. **`LogDelta.size` 是字节游标**，不是行数上限；`reset` 表示文件变短。
+7. 任务书里这些命令都写成 GET，**实际全是 POST**（和前面几片一样）。
+
+### 这一片刻意不做
+
+- **策略组嵌套**：`members` 只接受节点 id，不支持「组里套组」（core 的 `members` 就是这个语义，壳不自己发明）。
+- **连接的地理位置 / 进程图标**：`ConnectionInfo` 只有 `host`/`process` 字符串，没有 IP 归属或可执行文件路径，页面只照实显示这两项。
+- **日志搜索 / 过滤**：只有 tail、追尾、清空三件事，没有关键字过滤（日志页要的是「看见内核在说什么」，不是日志分析器）。
+
+### 踩到的坑
+
+- **`Screens.Scaling` 不能当作真倍率用**（I-06 遗留 + I-07 复核）：见第一节，小屏分支现在用 `GetWindowRect / Bounds.Width` 实测。
+- **`ListBox` 多选要走 `SelectionMode="Multiple"`**，编辑策略组时成员多选框一次只能勾一个的话，多半是写成了 `Single`；壳是 Multiple + 代码里按 `_nodes` 顺序回填 `SelectedItems`。
+- **日志文本框的滚动条要写 `ScrollViewer.VerticalScrollBarVisibility`**（不是裸 `VerticalScrollBarVisibility`），否则 Avalonia 编译期报 `AVLN2000 无法解析属性`。
+- **「实时追尾」开着时「刷新一次」要置灰**：`tail` 是快照、`delta` 是增量，两个同时用会把游标搞乱（快照覆盖正文后 `since` 还停在旧游标，会重复或漏行）。
+- **`traffic_sample` 返回 null 不是错误**：`ReadFromJsonAsync<TrafficSample?>` 要允许 null，按「内核没跑」渲染，不要当成 bad_response 抛异常。

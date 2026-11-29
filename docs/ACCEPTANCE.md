@@ -2755,3 +2755,51 @@ DOTNET_ROOT=D:\CODE.config\dotnet D:\CODE.config\dotnet\dotnet.exe \
 ### 一句实话
 
 路由页六条通道、规则集页九条通道的主路径都在真窗口里点通了，而且每一步都拿 core 的 JSON 对过；**但列表页（订阅/配置/路由/规则集）在 837 px 窗口下右沿仍被裁一截**（I-07，UIA 量不出来，截图能看出来），这一片只把首页与节点页的卡片宽度修对了。`update_geo_assets`（几十 MB 下载）没点；规则集的「改名」「刷新远端集」没点；路由的 `rule_set` / `process` / `port` / `geosite` / `geoip` 五种条件只做了字段与下拉，没有逐个建规则验匹配。
+
+## §74 P2 切片 4：策略组、连接、日志三页做真，并撤回 I-07
+
+**为什么有这一节。** 切片 3 结束时还有三页是占位：策略组（`/group/*`）、连接（`traffic_*` 与 `close_connection`）、日志（`engine_log_*`）。同时 I-07 记着「列表页右沿被裁」，需要定案。这一节两件事都做完了，I-07 的结论是**我的测量工具在骗人**，不是产品缺陷。
+
+### 验法
+
+1. `D:/CODE.config/dotnet/dotnet.exe build desktop/XMatrix.Desktop -c Release` → 0 警告 0 错误；`dotnet publish … -r win-x64 --self-contained -o /d/tmp/p2dpub` 成功。
+2. `D:/tmp/shots/p2d-accept.sh d1`：推 219 文件 + core（`b96a83527e42af76ef1771ae059a03df`）+ 两颗种子节点到 `C:\p2d`，清 appdata 写种子，`schtasks /it` 起 `run-p2d.bat`（core `--serve` + 壳），驱动 `p2d-e2e.ps1 -Phase ui4` 在真窗口里点。
+3. **驱动开头先调 `SetProcessDPIAware()`**（本节的中心教训），再用 `GetWindowRect`/`GetSystemMetrics` 取窗口与屏幕，二者与 `CopyFromScreen` 才在同一个像素坐标系里。
+4. 每一步同时读界面文本与 core（`/group/list_groups`、`/engine/traffic_sample`、`/engine/engine_log_tail`）。
+
+### 判据（2026-11-29 08:53 实测，`p2d-d1`）
+
+| # | 判据 | 结果 |
+|---|---|---|
+| 1 | `dotnet build` 0 警告 0 错误、publish 成功 | ✅ |
+| 2 | DPI-aware 下窗口与屏幕：`0,26 1255x1080` / `screen 1266x1192`，右沿 1255 ≤ 1266、下沿 1106 ≤ 1192 | ✅ 窗口完整在屏内 |
+| 3 | 策略组空态「还没有策略组」 | ✅ |
+| 4 | core 收到组：`{"id":"g4-fallback","kind":"fallback","members":[2],"name":"G4-FA","selected":"vless-18ea2e7eabfffa7c-0","enabled":true}`；界面卡片「G4-FA」+ 徽章「故障转移」+「2 个成员 · 当前：The-One-Line-in-US」 | ✅ |
+| 5 | 点第二行「选它」→ core `selected` 变 `vless-demo-hk-1` | ✅ |
+| 6 | 点「停用」→ core `enabled:false`、按钮文案翻成「启用」 | ✅ |
+| 7 | 点「删除」走确认框 → `list_groups` 变 `[]`、摘要「0 个策略组」 | ✅ |
+| 8 | 连接页内核没跑：摘要「内核没在运行 · 累计 ↑ — · ↓ — · 速率 —」、空态「内核没在运行」、`断开全部` 置灰 | ✅ |
+| 9 | 点「采样一次」→ core `/engine/traffic_sample` 返回 `null`，界面不编数、改回上述摘要 | ✅ |
+| 10 | 日志页写 3 行 → 「刷新一次」读出 3 行；再追加 2 行 → 5 行（core tail `"line one\n…\nline five"`，界面「屏上 49 字符」） | ✅ |
+| 11 | 「清空日志」走确认框 → 文件 0 字节、`engine_log_tail` 返回 `""` | ✅ |
+| 12 | 四个列表页（路由/规则集/配置/订阅）在 1255×1080 全窗口截图里右沿完整、空态文字不裁；UIA 报越界 0 个 | ✅ |
+| 13 | 收尾 `/shutdown` `{"ok":true}`、无 `xmp2d*` 任务、无残留进程 | ✅ |
+
+### 设计理由
+
+- **I-07 撤回，但保留加固**：三组数字对上了——`837×720`（DPI 虚拟坐标）× 1.5 = `1255×1080`（物理），也就是说窗口一直是 1255×1080、从来没有比屏幕宽；是我的 PowerShell 截图进程不 DPI-aware，按虚拟坐标去截物理窗口，只截到左上角 80%，看起来就像「右沿被裁」。所以 I-07 不是布局缺陷。仍然保留 `MainWindow.axaml.cs:288` 的 `MeasureDipFactor()`：它用「实测 px per DIP = GetWindowRect / Bounds.Width」代替 Avalonia 报的 `Screens.Scaling`，遇到 `Scaling` 说谎的机器（本机正是）不会再把窗口算得比屏幕大——这是防御，不是修 bug。
+- **组卡片照 core 的四种 `GroupKind`**：`select` / `url-test` / `fallback` / `load-balance`，徽章写「手动选择 / 自动测速 / 故障转移 / 负载均衡」，与 `docs/ACCEPTANCE.md` §52 的语义一致：sing-box 下由内核按策略选，Xray 下只是静态副本。
+- **连接页不编数**：`traffic_sample` 的 `up_total`/`down_total` 是**累计字节**，速率由壳用相邻两次采样差分算（`Δt < 0.05s` 或计数回退显示「—」）；内核没跑时 core 返回 `null`，界面就显示「—」并说明原因，不显示「0 B/s」冒充正常。
+- **日志的游标是字节不是行**：`engine_log_delta` 返回 `size`（字节）与 `reset`（文件变短要重读），所以「实时追尾」按字节游标取增量；「刷新一次」才是整屏替换。
+
+### 坑
+
+1. **不 DPI-aware 的截图会伪造「裁剪」**：这是本节最大的教训。150% 缩放机器上，Windows 给不感知 DPI 的进程返回**虚拟化**坐标（837×720），而窗口实际是 1255×1080 px。按虚拟坐标截 837×720，得到的是窗口左上角那一块——卡片右圆角、notice 条、URL 全「不见」，跟真的被裁一模一样。以后所有截图/UIA 脚本第一行都要 `SetProcessDPIAware()`（C# `[DllImport("user32.dll")] SetProcessDPIAware()`），并报出 `window rect` 与 `screen` 两个数，让读数自证。
+2. **任务书又写错了七处**（子代理照 core 改的，我把 core 的事实记在这里）：① `GroupKind` 是四个 kebab-case 值，不是 `fallback/balance`；② `group_delay` 只收 `{id}`、只回**一个** `u32`（整组一个延迟，不逐成员）；③ 没有 `/engine/connections`，连接表在 `traffic_sample.connections` 里；④ `select_group_member` 字段是 `nodeId`（`#[serde(rename_all="camelCase")]`）；⑤ `traffic_sample` 的 `up_total`/`down_total` 是累计字节不是速率；⑥ `LogDelta.size` 是字节游标、`reset=true` 表示文件变短；⑦ 这些命令全是 `POST`，任务书误写成 GET。
+3. **同名「删除」有两个**：组卡片的行内「删除」与确认框里的「删除」同名，按索引会点到被遮住的按钮。取最后一个可用的。
+4. **日志文件路径**：非服务模式是 `%APPDATA%\com.xmatrix.client\logs\xray.log`，服务模式是 `%ProgramData%\X-Matrix\xray.log`（§61）。写测试行必须写到当前引擎对应的那一份，否则页面读不到。
+5. **`cleanup.sh` 会删 home 下 `*.ps1/*.png`**：驱动与截图每轮重推/先拉。
+
+### 一句实话
+
+三页都点通了，而且组的选择/停用/删除都拿 core 的 JSON 对过。**但内核没跑时的「有数据」分支没验**：连接表真实行、`断开`、`断开全部`、真实速率、`group_delay` 的真数值、`实时追尾`连续跑十分钟，都要一台有内核在跑的机器才能看（P4 按 §49–§65 重跑时一起做）。I-07 撤回这件事也说明：**这一轮里凡是「看起来坏了」的结论，都要先用两个独立工具复核**（这次是截图 vs UIA vs 换算），否则会把测量误差写进验收文档。

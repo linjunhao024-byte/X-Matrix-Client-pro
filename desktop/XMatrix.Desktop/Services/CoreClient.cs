@@ -598,6 +598,220 @@ public sealed class CoreClient : IDisposable
         return await ReadItemAsync<GeoUpdate>(response, cancellationToken);
     }
 
+    // ---- proxy groups -----------------------------------------------------
+
+    public async Task<List<ProxyGroup>> GetGroupsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "group/list_groups",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<ProxyGroup>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Create or replace a group. `selected` must be null or one of the ids in
+    /// `members`; the core rejects anything else with "选中的节点不在成员里".
+    /// The wire key is `group` (a plain struct, no camelCase rename).
+    /// </summary>
+    public async Task<List<ProxyGroup>> UpsertGroupAsync(
+        ProxyGroup group,
+        CancellationToken cancellationToken = default)
+    {
+        object payload = new
+        {
+            group = new
+            {
+                id = group.Id,
+                name = group.Name,
+                enabled = group.Enabled,
+                kind = group.Kind,
+                members = group.Members,
+                selected = group.Selected,
+            },
+        };
+        using var response = await _http.PostAsync(
+            "group/upsert_group",
+            JsonBody(payload),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<ProxyGroup>(response, cancellationToken);
+    }
+
+    public async Task<List<ProxyGroup>> DeleteGroupAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "group/delete_group",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<ProxyGroup>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Pick the member a Select group uses. The wire key is <c>nodeId</c>: the
+    /// argument struct is `#[serde(rename_all = "camelCase")]`, so `node_id`
+    /// would be rejected with "missing field `nodeId`".
+    /// </summary>
+    public async Task<List<ProxyGroup>> SelectGroupMemberAsync(
+        string id,
+        string nodeId,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "group/select_group_member",
+            JsonBody(new { id, nodeId }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<ProxyGroup>(response, cancellationToken);
+    }
+
+    public async Task<List<ProxyGroup>> ToggleGroupAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "group/toggle_group",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<ProxyGroup>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Real delay of one whole strategy group, measured by a running sing-box.
+    /// The core returns a single <c>u32</c> milliseconds value for the group's
+    /// outbound — not one number per member — so this is an <c>int</c>.
+    /// </summary>
+    public async Task<int> GroupDelayAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/group_delay",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<int>(JsonOptions, cancellationToken);
+    }
+
+    // ---- connections & traffic -------------------------------------------
+
+    /// <summary>
+    /// One cumulative traffic snapshot plus the live connection table. Returns
+    /// null when the core answered JSON <c>null</c> — that is how it says "no
+    /// kernel is running", which is different from "a kernel with no traffic".
+    /// </summary>
+    public async Task<TrafficSample?> GetTrafficSampleAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/traffic_sample",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<TrafficSample?>(JsonOptions, cancellationToken);
+    }
+
+    public async Task<List<TrafficPoint>> GetTrafficHistoryAsync(
+        double minutes,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/traffic_history",
+            JsonBody(new { minutes }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<TrafficPoint>(response, cancellationToken);
+    }
+
+    /// <summary>Wipe the minute-by-minute history file. Answers null on success.</summary>
+    public async Task ClearTrafficHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/traffic_clear_history",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task CloseConnectionAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/close_connection",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task CloseConnectionsAsync(
+        IReadOnlyList<string> ids,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/close_connections",
+            JsonBody(new { ids }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    // ---- engine logs ------------------------------------------------------
+
+    /// <summary>
+    /// The last <paramref name="lines"/> lines of the kernel log. The core reads
+    /// the tail of `xray.log` / `sing-box.log` and clamps lines to 2000; a
+    /// missing file is an empty string, not an error.
+    /// </summary>
+    public async Task<string> GetLogTailAsync(
+        string kind,
+        int lines,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/engine_log_tail",
+            JsonBody(new { kind, lines }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<string>(JsonOptions, cancellationToken) ?? string.Empty;
+    }
+
+    /// <summary>
+    /// The bytes written since <paramref name="since"/> (a byte cursor). Pass 0
+    /// on the first call; then feed back the returned <c>size</c>. A <c>reset</c>
+    /// result means the file shrank, so the caller must start over at 0.
+    /// </summary>
+    public async Task<LogDelta> GetLogDeltaAsync(
+        string kind,
+        double since,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/engine_log_delta",
+            JsonBody(new { kind, since }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<LogDelta>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Truncate the kernel log. A missing file is fine; in service mode the log
+    /// is written by SYSTEM and the core answers the exact permission sentence.
+    /// </summary>
+    public async Task ClearLogAsync(
+        string kind,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "engine/engine_log_clear",
+            JsonBody(new { kind }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     // ---- profile merge overlay -------------------------------------------
 
     /// <summary>

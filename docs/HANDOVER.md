@@ -664,3 +664,9 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - 窄窗：`Converters/ClampWidthConverter.cs` 修好首页/节点页；列表页仍有 I-07。
 - 真机结论 `docs/ACCEPTANCE.md` §73。
 
+## §0.30 P2 切片 4（策略组 / 连接 / 日志），I-07 撤回
+
+- 新页：`desktop/XMatrix.Desktop/Views/GroupsView.axaml(.cs)`、`Views/TrafficPage.axaml(.cs)`、`Views/LogsView.axaml(.cs)`、`Models/{ProxyGroupItem,TrafficItem}.cs`；`Services/CoreClient.cs` +214 行（组/流量/日志 11 条通道）；`MainWindow.axaml.cs` +505 行接线。
+- I-07 撤回：窗口 1255×1080 在 1266×1192 屏内，完整；「右沿被裁」是不 DPI-aware 的截图伪影。**所有截图/UIA 脚本第一行必须 `SetProcessDPIAware()`**。
+- 组类型四种：`select` / `url-test` / `fallback` / `load-balance`；`group_delay` 整组一个数；连接表在 `traffic_sample.connections`；`traffic_sample` 总量是累计字节；`LogDelta.size` 是字节游标；全是 POST。
+- 真机结论 `docs/ACCEPTANCE.md` §74（判据 13 行；未验内核在跑时的真实连接/速率）。
