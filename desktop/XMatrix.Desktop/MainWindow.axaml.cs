@@ -218,6 +218,7 @@ public partial class MainWindow : Window
         _subscriptionsView.RefreshDueRequested += async (_, _) => await RefreshDueSubscriptionsAsync();
         _subscriptionsView.SaveRequested += async (_, args) => await SaveSubscriptionAsync(args.Draft, args.IsNew);
         _subscriptionsView.UpdateRequested += async (_, item) => await RefreshSubscriptionAsync(item.Id);
+        _subscriptionsView.ToggleRequested += async (_, item) => await ToggleSubscriptionAsync(item);
         _subscriptionsView.DeleteRequested += async (_, item) => await DeleteSubscriptionAsync(item);
 
         _profilesView = new ProfilesView();
@@ -2586,6 +2587,42 @@ public partial class MainWindow : Window
             return;
         }
         _subscriptionsView.ShowNotice(string.Join("\n", lines), anyFailure);
+    }
+
+    /// <summary>
+    /// 停用/启用 one subscription. The core exposes toggles for rules and rule
+    /// sets but not for subscriptions, so this is a whole-row upsert with
+    /// `enabled` flipped: the row came from `list_subscriptions`, so quota,
+    /// node_count, last_error, prefix, regexes and interval travel untouched.
+    /// A rejected write leaves the row as it was (the store is unchanged).
+    /// </summary>
+    private async Task ToggleSubscriptionAsync(SubscriptionItem item)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _subscriptionsView.ShowNotice("core 未连接，无法切换订阅。", true);
+            return;
+        }
+        bool wanted = !item.Enabled;
+        item.Enabled = wanted;
+        try
+        {
+            await client.UpsertSubscriptionAsync(item);
+        }
+        catch (Exception error)
+        {
+            item.Enabled = !wanted;
+            Log($"切换订阅状态失败 {item.Name}：{error.GetType().Name}: {error.Message}");
+            _subscriptionsView.ShowNotice($"切换失败：{error.Message}", true);
+            return;
+        }
+        await RefreshAsync();
+        _subscriptionsView.ShowNotice(
+            wanted
+                ? $"已启用订阅「{item.Name}」。"
+                : $"已停用订阅「{item.Name}」；已经导入的节点保持不变。",
+            false);
     }
 
     private async Task RefreshSubscriptionAsync(string id)

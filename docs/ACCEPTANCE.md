@@ -3406,3 +3406,51 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 5. **`Add-Content` 每轮约 120 ms**：说是 15 ms 轮询，实际采样间隔比一次闪窗（约 60 ms）还粗，所以"某一次没闪"不能当证据，只能看"整轮 0 次"。
 
 **一句实话**：判据 4/5 是采样证据，不是逐帧录像——旧 core 的 4 次调用里有 1 次（`xray-2`）没采到窗口，新 core 的 0 次是 65/83 个样本下的结果，配合静态改动与守卫测试才成立。`elevate.rs` 的 `ShellExecuteExW`（提权重启自身）与 SCM 拉起服务不在 `hidden()` 覆盖内，本片没动；并发首次探测仍可能重复 spawn 一次（没有 in-flight 去重）；`mtime` 拿不到且长度恰好相同时会保留旧版本号。
+
+---
+
+## §87 J2：每行一个可访问 id（I-12）与勾选框矩形（I-13），I-06 撤回
+
+**验法**（2026-11-30 03:44，cloudpc-test `100.115.220.67`，`bash /d/tmp/shots/j2-accept.sh a8 j2`）
+`dotnet publish -r win-x64 --self-contained` 219 文件（`/d/tmp/j2pub`）→ 推 core（`x-matrix.exe` 10,987,520 B md5 `8c7eac4d3ba3039b12a5a549071bae24`）与 payload 到 `C:\j2` → 种子 `store-j2.json`（3 个节点、`system_proxy=false`、`mode=rule`）→ 驱动先经通道造一行订阅 / 一条规则 / 一个规则集 / 一个策略组（保证 wire 形状由 core 自己校验）→ 逐页用 UIA 的 `AutomationId` 计数、按 id 点勾选框、批量删除 → 截图。驱动 `D:/tmp/shots/gen_j2.py` → `j2-e2e.ps1`（BOM+CRLF，第一行 `SetProcessDPIAware()`）。
+
+**判据（12 行，实测）**
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | `dotnet build -c Release` 0 警告 0 错误 | ✅ 0/0（11.35 s） |
+| 2 | 节点页每行 `node-edit-<id>` 数量等于行数 | ✅ `3 -> node-edit-vless-18ea2e7eabfffa7c-0,node-edit-vless-demo-hk-1,node-edit-vless-j2third-0` |
+| 3 | 节点页每行 `node-select-<id>` 数量等于行数 | ✅ 3（同上按 id 展开） |
+| 4 | 批量删除按钮与逐行删除不撞名 | ✅ 前缀计数 4 = `node-delete-selected` + 3 个 `node-delete-<id>` |
+| 5 | 每行 `node-move-up-<id>` 数量等于行数 | ✅ 3 |
+| 6 | 两行勾选框各点一次即选中 | ✅ `setselect … try1 -> On` ×2，`c2 checked: 2` |
+| 7 | 工具栏计数跟着走 | ✅ `c3 toolbar: 删除勾选（2）` |
+| 8 | 批量删除真的删两个 | ✅ `c4 notice: 已删除 2 个节点。`、截图里剩 1 张卡「共 1 个节点」 |
+| 9 | 订阅行四个动作 id 带行主键 | ✅ `sub-edit-…`/`sub-toggle-…`/`sub-refresh-…`/`sub-delete-sub-18ec9b9c41a965b81` |
+| 10 | 路由行五个动作 id 带行主键 | ✅ `rule-{toggle,move-up,move-down,edit,delete}-j2-rule-1` |
+| 11 | 规则集/策略组/配置行 id 带主键 | ✅ `ruleset-*` ×5、`group-select-j2-group-1-<节点>` + `group-{delay,toggle,edit,delete}-j2-group-1`、`profile-*` ×4 |
+| 12 | 窗口完整在屏内 | ✅ `5,139 1325x900`，屏幕 `1336x1228` |
+
+**设计理由**
+
+1. **id 在模型侧算，不用 XAML `StringFormat`**：Avalonia 的 UIA 不展开字符串格式化（`{Binding Id, StringFormat=node-edit-{0}}` 出来是空串），只能在模型上暴露 `$"node-edit-{Id}"` 这样的只读属性再 `{Binding …}`。`NodeItem` 的 `Id` setter 逐个 `OnPropertyChanged`，避免容器复用时把上一行的 id 留下来。
+2. **`node-speed-<id>` 是改名，不是新增**：原来叫 `node-tcp-`，与「连通延迟」这个按钮的语义对不上；仓库里没有脚本引用旧名（grep 过 `scripts/`、`docs/`），改名是安全的。
+3. **勾选框把尺寸钉死而不是外面套 Border**：Avalonia 11.3 的 `ControlAutomationPeer.GetBoundingRectangleCore()` 返回的是**控件自身 Bounds**，套一层普通 `Border` 得到的是 `NoneAutomationPeer`（`IsControlElement`/`IsContentElement` 都是 false），UIA 的 Control/Content 视图可能根本枚举不到。所以 `CheckBox` 上 `Width=20 Height=32 MinHeight=0 Padding=0`，把 Fluent 模板的 20×20 方框与 32 高的居中行对齐，控件 Bounds 就等于方框那一块。
+4. **订阅「启用/停用」是新增控件**：修复前订阅行根本没有这个动作，任务书要求「缺哪个补哪个」，于是补了按钮 + `ToggleSubscriptionAsync`（整行 `upsert_subscription`，失败回滚并如实提示）。core 没有单独的 toggle 端点，整行 upsert 是唯一不新增契约的做法。
+
+**坑（这一轮真踩到的）**
+
+1. **设备重置**：`cloudpc-test` 被重置，Tailscale 地址由 `100.106.121.0` 变为 **`100.115.220.67`**（`tailscale status` 里节点名 `cloud-pc-test`，主机名仍是 `0cadhjae-vm2vX2`）；SSH 的 `authorized_keys` 仍在（key 能登），但 `DefaultShell` 变成 PowerShell，`&` 直接报 `AmpersandNotAllowed`。改回 `HKLM\SOFTWARE\OpenSSH` 的 `DefaultShell = C:\Windows\System32\cmd.exe` 之后所有 cmd 语义脚本恢复可用。
+2. 重置后**没有任何内核与 .NET 运行时**（`dotnet --list-runtimes` 不存在、`C:\engines` 不存在）。内核从本机 `D:/tmp/old-xray/xray.exe`（34,555,392 B）与 `D:/tmp/old-sb/sing-box-1.14.3-windows-amd64/sing-box.exe`（81,987,584 B）重新上传到 `C:\engines`；桌面用自包含发布（219 文件），不依赖机器上的运行时。
+3. **导航必须按 `AutomationId`，不能按名字**：按名字 `节点` 会匹配到页面标题那块 Text（点 `1147,796`，什么都没发生），于是第一版驱动整轮「节点页 0 行」。改成 `nav-nodes`/`nav-subscriptions`/`nav-routing`/`nav-rulesets`/`nav-groups`/`nav-profiles` 才全通。
+4. **PowerShell 字符串里的 `$id:` 会被当驱动器变量**：`"setselect $id: MISSING"` 解析期就死（`无效的变量引用`），要写 `${id}`。
+5. **首点唤醒**：`schtasks` 起的窗口在后台，注入的第一个鼠标事件只把窗口拉到前台。判据里两次勾选因此要「点一次、读状态、不对再点一次」循环（`SetSelect`），不能假设一次点击必中。
+6. 截图与 UIA 必须 `SetProcessDPIAware()`（I-07 的教训）；本机 125% 缩放下 20×32 DIP 的勾选框在 UIA 里报 `25×40` px。
+
+**I-06 撤回（同 I-07，是截图伪影）**
+复核依据：`docs/ISSUES.md` 里 I-06 的现场「837×720」其实是**DIP**（1255×1080 px ÷ 1.5），当时的截图进程不 DPI-aware，只截到左上 558×480 DIP 的一块，于是 notice 条右段、卡片错误整句、居中确认框的右半都「跑出」了边缘。静态布局也不可能横向溢出：`MainWindow.axaml` 侧栏固定 208 DIP、内容区 `Margin="26,0,26,16"`，两个列表页的 `ListBox` 都 `HorizontalScrollBarVisibility="Disabled"`（行宽 = 视口宽），notice/摘要/空态都 `TextWrapping="Wrap"`，弹层只有 `MaxWidth` 没有 `Width`。本轮**没有为 I-06 改任何布局代码**，`MeasureDipFactor()` 留作防御。
+
+**一句实话**
+- 没验：订阅「启用/停用」这条新动作在真机上的**回滚分支**（core 拒绝时界面是否回到原状态）——本轮只验了按钮 id 与存在性；其余页面的行内动作只验了「id 存在且带主键」，没有逐个点。
+- 没验：`group-select-<groupId>-<memberId>` 的双键在同一个组里成员重名时的稳定性（成员 id 是节点 id，理论上唯一）。
+- 已知遗留：状态栏在删除完成后仍显示「正在删除 2 个节点…」而 notice 已经写「已删除 2 个节点。」（截图 `del/j2-a8-j2-nodes.png` 可见），登记为 **I-14**。

@@ -68,12 +68,13 @@
 - **原因**：Avalonia 的 `Screen.WorkingArea`（1920×1140 @1.5）、`GetSystemMetrics`（1280×800）、截图实际（844×795）三套数字不一致，收缩量按哪一套算都会差几像素到十几像素。
 - **状态**：未修。P2 改响应式布局（`Grid` 的 `MinWidth` 随窗口走、工具栏换行）时一并解决，不做像素级修补。
 
-## I-06 窄窗口下列表页（订阅 / 配置）横向溢出，弹层有一半在屏外
+## I-06 ~~窄窗口下列表页（订阅 / 配置）横向溢出~~（2026-11-30 撤回：截图伪影，同 I-07）
 
 - **现象**：cloudpc-test 上窗口 837×720 物理像素（150% 缩放，≈520 DIP）时，首页正常；订阅页的 notice 条、卡片里的错误整句、配置页的「删除配置」确认框都画到窗口右沿之外，文字被切、确认按钮点不到。
 - **判据**：`p2b-b5-ui-03-subs-created.png`、`p2b-b5-ui-08-delete-current.png`（`docs/ACCEPTANCE.md` §72 判据 7 因此只验到 core 的 400 原话）。
 - **原因（待查实）**：带 `ListBox` 的两页整页被按比视口更宽的宽度测量，`Border.notice` 与卡片一起溢出；首页（`WrapPanel`，无 `ListBox`）不复现。
-- **状态**：未修。P2 响应式那一轮处理：先量出 `ListBox` 的实际测量宽度，再决定是限制 `ItemsPresenter` 的可用宽度还是给页面根加 `ClipToBounds` + 让文本按视口换行。修完要重跑 §72 判据 7 的 UI 那一步。
+- **撤回（2026-11-30，§87）**：与 I-07 同一原因——`837×720` 是 **DIP**（1255×1080 px ÷ 1.5），当时截图进程不 DPI-aware，只截到左上 558×480 DIP 的一块，于是 notice 右段/错误整句/居中确认框的右半「跑出」边缘。静态布局也不可能溢出：侧栏固定 208 DIP、内容区 `Margin="26,0,26,16"`，两个 `ListBox` 都 `HorizontalScrollBarVisibility="Disabled"`（行宽 = 视口宽），notice/摘要/空态全 `TextWrapping="Wrap"`，弹层只有 `MaxWidth`。**没有为 I-06 改任何布局代码**，`MeasureDipFactor()` 留作防御。
+- **原状态**：未修。P2 响应式那一轮处理：先量出 `ListBox` 的实际测量宽度，再决定是限制 `ItemsPresenter` 的可用宽度还是给页面根加 `ClipToBounds` + 让文本按视口换行。修完要重跑 §72 判据 7 的 UI 那一步。
 
 ## I-07 ~~列表页在 837 px 窗口下右沿仍被裁~~（2026-11-29 撤回：不是产品缺陷）
 
@@ -123,11 +124,24 @@
 - **现象**：节点页有三张卡片，每张都有「链接」「二维码」「编辑」按钮；UIA 树里 `node-link` / `node-qr` / `node-edit` 各只出现 **1** 个元素（`AllId "node-qr"` → 1），自动化只能操作第一张卡。视觉与鼠标操作都正常，读屏与自动化点不到第 2、3 张。
 - **原因**：`ItemsControl` 里每张卡用同一个常量 `AutomationProperties.AutomationId`，Avalonia 把它们当成同一可访问对象处理（不是我们的驱动 bug，换 UIA 客户端也一样）。
 - **处置**：`desktop/XMatrix.Desktop/Models/NodeItem.cs` 加 `LinkAutomationId => $"node-link-{Id}"`、`QrAutomationId => $"node-qr-{Id}"`，`NodesView.axaml` 两个按钮改绑定；真机 `node-qr-ss-s4tls-0`、`node-link-vless-18ea2e7eabfffa7c-0` 都能点到（§83）。
-- **仍待做**：`node-edit` / `node-start` / `node-speed` / `node-move-up` / `node-move-down` / `node-delete` / `node-tag` 还是常量 id，自动化仍只能点到第一张卡。修法同上（用 `Id` 拼 id），工作量小但要同步改驱动；留给切片 11 与勾选框精度一起处理。
+- **全部修完（2026-11-30，§87）**：`node-{select,speed,real,offline,start,move-up,move-down,edit,tag,delete,link,qr}-<id>`、`sub-{edit,toggle,refresh,delete}-<id>`、`rule-{toggle,move-up,move-down,edit,delete}-<id>`、`ruleset-{toggle,refresh,edit-body,rename,delete}-<id>`、`group-select-<groupId>-<memberId>` 与 `group-{delay,toggle,edit,delete}-<id>`、`profile-{merge,use,rename,delete}-<id>` 全部按行主键生成（模型侧算，XAML 只绑定；`ItemsControl` 里常量 id 会被折叠成同一个元素）。
+- **复核（§87）**：节点 3 行 → 三类 id 各 3 个；两行勾选 `try1 -> On` ×2、`删除勾选（2）`、`已删除 2 个节点。`；订阅 4、路由 5、规则集 5、策略组 5、配置 4 个行内 id 均带主键。
+- **顺带新增**：订阅行的「启用/停用」按钮（`sub-toggle-<id>`），走整行 `upsert_subscription`。
+- **状态**：`已修并复核`
 
-## I-13 勾选框的 UIA 矩形比真实方框高约 45 px（未修 2026-11-29，§83）
+## I-13 勾选框的 UIA 矩形比真实方框高约 45 px（已修并复核 2026-11-30，§87）
 
 - **现象**：`node-select-0` / `node-select-1` 的 UIA 矩形中心比画面上的方框高约 45 px；驱动连点两次只勾上一个，批量删除变成「删 1 个」（提示如实写「已删除 1 个节点。」）。
 - **原因**：勾选框在卡片顶部，Avalonia 报的可访问矩形把整行标题算进去了；页面刚重排时偏差更大。
 - **影响**：只影响自动化与读屏定位，鼠标点选正常（真机手点两个都勾得上）。
-- **处置**：驱动改为先 `ScrollIntoView` 再按「矩形底边 − 12 px」点击；或给勾选框套一层带 `AutomationProperties.Name` 的 Border 让矩形收敛。留切片 11。
+- **修法**：Avalonia 11.3 的 `ControlAutomationPeer.GetBoundingRectangleCore()` 返回控件**自身** Bounds，所以把 `CheckBox` 的 `Width=20 Height=32 MinHeight=0 Padding=0` 钉死（Fluent 模板的 20×20 方框在 32 高的行里竖直居中），控件矩形就等于方框那一块；不采用「外套 Border」是因为普通控件是 `NoneAutomationPeer`，UIA 的 Control/Content 视图可能枚举不到它。
+- **复核（§87）**：真机 UIA 报 `node-select-*` 矩形 `25×40`（125% 缩放），三张卡各点一次即 `On`（`setselect … try1 -> On` ×2 + `checked: 2` + `已删除 2 个节点。`）。
+- **状态**：`已修并复核`
+
+## I-14 批量删除完成后，状态栏仍停在「正在删除 N 个节点…」（未修 2026-11-30，§87）
+
+- **现象**：节点页勾两行 → 「删除勾选（2）」→ 确认后，列表与提示都对（「已删除 2 个节点。」、只剩 1 张卡），但底部状态栏仍写着「正在删除 2 个节点…」。
+- **判据**：截图 `del/j2-a8-j2-nodes.png`（`docs/ACCEPTANCE.md` §87 判据 8）。
+- **影响**：只影响观感与「刚才到底做完了没」的判断，数据是对的。
+- **待查**：`MainWindow.axaml.cs` 的忙碌文案是否在 `RefreshAsync()` 之后被重新写回（与 P0 里「错误行被刷新抹掉」正好相反的一条），还是只在成功分支清了 notice 没清 status。
+- **状态**：未修。

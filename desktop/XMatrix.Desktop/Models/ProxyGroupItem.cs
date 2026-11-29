@@ -57,6 +57,12 @@ public sealed class GroupMember
     public bool IsCurrent { get; init; }
 
     public bool ShowCurrent => IsCurrent;
+
+    /// <summary>
+    /// UIA id for the member's 「选它」 button (J2 I-12). A member is only unique
+    /// within its group, so the id carries both keys: group-select-&lt;group&gt;-&lt;node&gt;.
+    /// </summary>
+    public string SelectAutomationId => $"group-select-{GroupId}-{Id}";
 }
 
 /// <summary>
@@ -107,6 +113,15 @@ public sealed class GroupRow
     public string SelectionHint => Group.Kind == "select"
         ? "「选它」挑一个固定出口。"
         : $"这个组的出口由内核按「{KindLabel}」自动决定；「选它」只改手动选中项。";
+
+    // UIA ids for the card's buttons (J2 I-12), derived from the group's primary key.
+    public string ToggleAutomationId => $"group-toggle-{Id}";
+
+    public string EditAutomationId => $"group-edit-{Id}";
+
+    public string DeleteAutomationId => $"group-delete-{Id}";
+
+    public string DelayAutomationId => $"group-delay-{Id}";
 }
 
 /// <summary>What the editor submits, for both create (new id) and edit (existing id).</summary>

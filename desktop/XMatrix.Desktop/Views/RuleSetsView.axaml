@@ -59,17 +59,22 @@
 
                   <WrapPanel Orientation="Horizontal">
                     <Button Classes="btn sm" Content="{Binding ToggleLabel}"
+                            AutomationProperties.AutomationId="{Binding ToggleAutomationId}"
                             Margin="0,0,6,6" Click="OnToggle" />
                     <Button Classes="btn sm" Content="刷新"
+                            AutomationProperties.AutomationId="{Binding RefreshAutomationId}"
                             Margin="0,0,6,6" Click="OnRefreshRow" />
                     <!-- Only a local set's body is maintained here; a remote
                          one's body comes from its URL and is refreshed instead. -->
                     <Button Classes="btn sm" Content="编辑正文"
+                            AutomationProperties.AutomationId="{Binding EditBodyAutomationId}"
                             IsVisible="{Binding IsLocal}"
                             Margin="0,0,6,6" Click="OnEditBody" />
                     <Button Classes="btn sm" Content="改名"
+                            AutomationProperties.AutomationId="{Binding RenameAutomationId}"
                             Margin="0,0,6,6" Click="OnRename" />
                     <Button Classes="danger sm" Content="删除"
+                            AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                             Margin="0,0,0,6" Click="OnDelete" />
                   </WrapPanel>
 

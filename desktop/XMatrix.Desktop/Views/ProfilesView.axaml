@@ -44,13 +44,18 @@
                   <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
                              Margin="0,2,0,0">
                     <Button Classes="btn sm" Content="合并覆盖" Margin="0,0,8,0"
+                            AutomationProperties.AutomationId="{Binding MergeAutomationId}"
                             Click="OnMergeOpen" />
                     <Button Classes="primary sm" Content="使用"
+                            AutomationProperties.AutomationId="{Binding UseAutomationId}"
                             IsEnabled="{Binding CanSwitch}" Margin="0,0,8,0"
                             Click="OnSwitch" />
                     <Button Classes="btn sm" Content="改名" Margin="0,0,8,0"
+                            AutomationProperties.AutomationId="{Binding RenameAutomationId}"
                             Click="OnRename" />
-                    <Button Classes="danger sm" Content="删除" Click="OnDelete" />
+                    <Button Classes="danger sm" Content="删除"
+                            AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
+                            Click="OnDelete" />
                   </WrapPanel>
 
                 </StackPanel>

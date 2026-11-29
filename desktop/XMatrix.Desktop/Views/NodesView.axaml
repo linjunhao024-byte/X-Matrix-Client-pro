@@ -78,8 +78,16 @@
                       Width="{ReflectionBinding $parent[ListBox].Bounds.Width, Converter={x:Static conv:ClampWidthConverter.Instance}, ConverterParameter='308,20'}">
                 <StackPanel Spacing="10">
                   <Grid ColumnDefinitions="Auto,*,Auto">
+                    <!-- J2 I-13: the UIA BoundingRectangle is the control's own Bounds
+                         (ControlAutomationPeer.GetBoundingRectangleCore), so pin the
+                         CheckBox to exactly the box column: Width 20 kills the Fluent
+                         Padding 8,0,0,0 + content column, Height 32 keeps the theme's
+                         vertical centring (box drawn at y 6..26), so the control centre
+                         (10,16) is the box centre. MinHeight cleared so no extra height. -->
                     <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
                               VerticalAlignment="Top"
+                              Width="20" Height="32"
+                              MinHeight="0" Padding="0"
                               AutomationProperties.AutomationId="{Binding SelectAutomationId}"
                               AutomationProperties.Name="勾选这个节点"
                               ToolTip.Tip="勾选后可以批量删除、批量打标签"
@@ -119,7 +127,7 @@
                     <WrapPanel Grid.Column="1" Orientation="Horizontal"
                                HorizontalAlignment="Right">
                       <Button Classes="primary sm" Content="启动" Margin="6,0,0,6"
-                              AutomationProperties.AutomationId="node-start"
+                              AutomationProperties.AutomationId="{Binding StartAutomationId}"
                               Click="OnStartOne" IsEnabled="{Binding CanStart}" />
                       <Button Classes="btn sm" Content="连通延迟" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding TcpAutomationId}"
@@ -142,19 +150,19 @@
                               ToolTip.Tip="把分享链接画成二维码"
                               Click="OnQrOne" />
                       <Button Classes="btn sm" Content="上移" Margin="6,0,0,6"
-                              AutomationProperties.AutomationId="node-up"
+                              AutomationProperties.AutomationId="{Binding MoveUpAutomationId}"
                               Click="OnMoveUp" />
                       <Button Classes="btn sm" Content="下移" Margin="6,0,0,6"
-                              AutomationProperties.AutomationId="node-down"
+                              AutomationProperties.AutomationId="{Binding MoveDownAutomationId}"
                               Click="OnMoveDown" />
                       <Button Classes="btn sm" Content="编辑" Margin="6,0,0,6"
-                              AutomationProperties.AutomationId="node-edit"
+                              AutomationProperties.AutomationId="{Binding EditAutomationId}"
                               Click="OnEdit" />
                       <Button Classes="btn sm" Content="标签" Margin="6,0,0,6"
-                              AutomationProperties.AutomationId="node-tag"
+                              AutomationProperties.AutomationId="{Binding TagAutomationId}"
                               Click="OnTagOne" />
                       <Button Classes="danger sm" Content="删除" Margin="6,0,0,6"
-                              AutomationProperties.AutomationId="node-delete"
+                              AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                               Click="OnDeleteOne" />
                     </WrapPanel>
                   </Grid>

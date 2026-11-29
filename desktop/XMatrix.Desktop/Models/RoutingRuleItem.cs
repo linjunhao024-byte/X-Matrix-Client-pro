@@ -160,6 +160,20 @@ public sealed class RoutingRuleRow
     public bool CanMoveUp => Index > 0;
 
     public bool CanMoveDown => Index < Count - 1;
+
+    // UIA ids for the row's buttons (J2 I-12). A constant id inside an ItemsControl
+    // collapses to one UIA element, so each row carries its rule id. These rows are
+    // rebuilt on every render (RoutingView.Render creates a new list), so there is no
+    // stale-container case that would need PropertyChanged here.
+    public string ToggleAutomationId => $"rule-toggle-{Id}";
+
+    public string MoveUpAutomationId => $"rule-move-up-{Id}";
+
+    public string MoveDownAutomationId => $"rule-move-down-{Id}";
+
+    public string EditAutomationId => $"rule-edit-{Id}";
+
+    public string DeleteAutomationId => $"rule-delete-{Id}";
 }
 
 /// <summary>One selectable matcher kind: the wire `kind`, its Chinese label and a value hint.</summary>

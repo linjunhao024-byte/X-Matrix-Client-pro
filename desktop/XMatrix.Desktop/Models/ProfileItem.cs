@@ -44,6 +44,15 @@ public sealed class ProfileItem
         ? $"合并覆盖：有（{MergeLineCount} 行）"
         : "合并覆盖：无";
 
+    // UIA ids for the row's buttons (J2 I-12). Rows are re-created on each render.
+    public string MergeAutomationId => $"profile-merge-{Id}";
+
+    public string UseAutomationId => $"profile-use-{Id}";
+
+    public string RenameAutomationId => $"profile-rename-{Id}";
+
+    public string DeleteAutomationId => $"profile-delete-{Id}";
+
     public override string ToString() => Name;
 }
 

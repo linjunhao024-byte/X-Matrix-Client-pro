@@ -44,11 +44,21 @@ public sealed class NodeItem : INotifyPropertyChanged
         {
             if (SetField(ref _id, value))
             {
+                // Every per-card UIA id is derived from Id, so all of them have to be
+                // re-announced when Id changes; a recycled container otherwise keeps
+                // showing the previous row's id (P3 §83 / J2 I-12).
                 OnPropertyChanged(nameof(LinkAutomationId));
                 OnPropertyChanged(nameof(QrAutomationId));
                 OnPropertyChanged(nameof(TcpAutomationId));
                 OnPropertyChanged(nameof(RealAutomationId));
                 OnPropertyChanged(nameof(OfflineAutomationId));
+                OnPropertyChanged(nameof(SelectAutomationId));
+                OnPropertyChanged(nameof(StartAutomationId));
+                OnPropertyChanged(nameof(MoveUpAutomationId));
+                OnPropertyChanged(nameof(MoveDownAutomationId));
+                OnPropertyChanged(nameof(EditAutomationId));
+                OnPropertyChanged(nameof(TagAutomationId));
+                OnPropertyChanged(nameof(DeleteAutomationId));
             }
         }
     }
@@ -145,20 +155,18 @@ public sealed class NodeItem : INotifyPropertyChanged
 
     public bool SelectedBadgeVisible => IsSelected;
 
-    /// <summary>Position in the filtered list; only used to build node-select-N.</summary>
+    /// <summary>Position in the filtered list. UIA ids use Id (the primary key), not this.</summary>
     public int Index
     {
         get => _index;
-        set
-        {
-            if (SetField(ref _index, value))
-            {
-                OnPropertyChanged(nameof(SelectAutomationId));
-            }
-        }
+        set => SetField(ref _index, value);
     }
 
-    public string SelectAutomationId => $"node-select-{Index}";
+    /// <summary>
+    /// UIA id for the card's checkbox. Derived from Id, not Index: J2 I-12 asks for the
+    /// row's primary key, and an index changes whenever the filter renumbers the list.
+    /// </summary>
+    public string SelectAutomationId => $"node-select-{Id}";
 
     /// <summary>
     /// Per-card ids for the two export buttons. Duplicate AutomationIds inside an
@@ -170,15 +178,29 @@ public sealed class NodeItem : INotifyPropertyChanged
     public string QrAutomationId => $"node-qr-{Id}";
 
     /// <summary>
-    /// The three latency buttons, one id each. Same reason as the export pair:
+    /// The latency button ids, one id each. Same reason as the export pair:
     /// a constant id inside an ItemsControl collapses to a single UIA element,
-    /// so three nodes would look like one button (P3 §83).
+    /// so three nodes would look like one button (P3 §83). The TCP button is the
+    /// "连通延迟" probe, so its id is node-speed-&lt;id&gt; per J2 I-12.
     /// </summary>
-    public string TcpAutomationId => $"node-tcp-{Id}";
+    public string TcpAutomationId => $"node-speed-{Id}";
 
     public string RealAutomationId => $"node-real-{Id}";
 
     public string OfflineAutomationId => $"node-offline-{Id}";
+
+    /// <summary>Card actions that used to carry constant ids (J2 I-12).</summary>
+    public string StartAutomationId => $"node-start-{Id}";
+
+    public string MoveUpAutomationId => $"node-move-up-{Id}";
+
+    public string MoveDownAutomationId => $"node-move-down-{Id}";
+
+    public string EditAutomationId => $"node-edit-{Id}";
+
+    public string TagAutomationId => $"node-tag-{Id}";
+
+    public string DeleteAutomationId => $"node-delete-{Id}";
 
     /// <summary>Round-trip latency in milliseconds, null until a probe succeeds.</summary>
     public int? LatencyMs

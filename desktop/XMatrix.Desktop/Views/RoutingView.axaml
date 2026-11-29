@@ -80,18 +80,23 @@
 
                   <WrapPanel Orientation="Horizontal">
                     <Button Classes="btn sm" Content="{Binding ToggleLabel}"
+                            AutomationProperties.AutomationId="{Binding ToggleAutomationId}"
                             Margin="0,0,6,6" Click="OnToggle" />
                     <!-- At either end the arrow is disabled instead of failing
                          after the click. -->
                     <Button Classes="btn sm" Content="上移"
+                            AutomationProperties.AutomationId="{Binding MoveUpAutomationId}"
                             IsEnabled="{Binding CanMoveUp}" Margin="0,0,6,6"
                             Click="OnMoveUp" />
                     <Button Classes="btn sm" Content="下移"
+                            AutomationProperties.AutomationId="{Binding MoveDownAutomationId}"
                             IsEnabled="{Binding CanMoveDown}" Margin="0,0,6,6"
                             Click="OnMoveDown" />
                     <Button Classes="btn sm" Content="编辑"
+                            AutomationProperties.AutomationId="{Binding EditAutomationId}"
                             Margin="0,0,6,6" Click="OnEdit" />
                     <Button Classes="danger sm" Content="删除"
+                            AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                             Margin="0,0,0,6" Click="OnDelete" />
                   </WrapPanel>
 

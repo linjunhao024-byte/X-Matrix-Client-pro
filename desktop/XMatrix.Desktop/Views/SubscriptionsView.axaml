@@ -71,10 +71,19 @@
                     <Button Classes="btn sm" Content="编辑" Margin="0,0,8,0"
                             AutomationProperties.AutomationId="{Binding EditAutomationId}"
                             Click="OnEdit" />
+                    <!-- J2 I-12: the core has no subscription toggle endpoint, so this
+                         is a whole-row upsert with `enabled` flipped (见 MainWindow). -->
+                    <Button Classes="btn sm" Content="{Binding ToggleLabel}" Margin="0,0,8,0"
+                            AutomationProperties.AutomationId="{Binding ToggleAutomationId}"
+                            ToolTip.Tip="停用后这条订阅不再参与自动更新；已经导入的节点保持不变"
+                            Click="OnToggle" />
                     <Button Classes="btn sm" Content="{Binding UpdateLabel}"
+                            AutomationProperties.AutomationId="{Binding RefreshAutomationId}"
                             IsEnabled="{Binding CanUpdate}" Margin="0,0,8,0"
                             Click="OnUpdate" />
-                    <Button Classes="danger sm" Content="删除" Click="OnDelete" />
+                    <Button Classes="danger sm" Content="删除"
+                            AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
+                            Click="OnDelete" />
                   </WrapPanel>
 
                 </StackPanel>

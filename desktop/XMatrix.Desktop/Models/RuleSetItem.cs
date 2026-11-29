@@ -64,6 +64,18 @@ public sealed class RuleSet
         : "还没更新过";
 
     public string MetaText => $"{SourceText} · {EntryText} · {UpdatedText}";
+
+    // UIA ids for the row's buttons (J2 I-12). The rows are re-created from the
+    // core's list on every render, so the id never survives a stale container.
+    public string ToggleAutomationId => $"ruleset-toggle-{Id}";
+
+    public string RefreshAutomationId => $"ruleset-refresh-{Id}";
+
+    public string EditBodyAutomationId => $"ruleset-edit-body-{Id}";
+
+    public string RenameAutomationId => $"ruleset-rename-{Id}";
+
+    public string DeleteAutomationId => $"ruleset-delete-{Id}";
 }
 
 /// <summary>

@@ -65,6 +65,7 @@
                               <TextBlock Text="当前" />
                             </Border>
                             <Button Classes="btn sm" Content="选它"
+                                    AutomationProperties.AutomationId="{Binding SelectAutomationId}"
                                     Click="OnSelectMember" />
                           </StackPanel>
                         </Grid>
@@ -77,12 +78,16 @@
 
                   <WrapPanel Orientation="Horizontal">
                     <Button Classes="btn sm" Content="测整组延迟"
+                            AutomationProperties.AutomationId="{Binding DelayAutomationId}"
                             Margin="0,0,6,6" Click="OnDelay" />
                     <Button Classes="btn sm" Content="{Binding ToggleLabel}"
+                            AutomationProperties.AutomationId="{Binding ToggleAutomationId}"
                             Margin="0,0,6,6" Click="OnToggle" />
                     <Button Classes="btn sm" Content="编辑"
+                            AutomationProperties.AutomationId="{Binding EditAutomationId}"
                             Margin="0,0,6,6" Click="OnEdit" />
                     <Button Classes="danger sm" Content="删除"
+                            AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                             Margin="0,0,0,6" Click="OnDelete" />
                   </WrapPanel>
 

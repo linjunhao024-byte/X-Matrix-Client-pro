@@ -42,6 +42,10 @@ public partial class SubscriptionsView : UserControl
 
     public event EventHandler<SubscriptionItem>? UpdateRequested;
 
+    /// <summary>Raised by 停用/启用. The core has no subscription toggle endpoint,
+    /// so MainWindow flips `enabled` and upserts the whole row.</summary>
+    public event EventHandler<SubscriptionItem>? ToggleRequested;
+
     public event EventHandler<SubscriptionItem>? DeleteRequested;
 
     public void Render(bool connected, IReadOnlyList<SubscriptionItem> items)
@@ -220,6 +224,14 @@ public partial class SubscriptionsView : UserControl
         if (sender is Button { DataContext: SubscriptionItem item })
         {
             UpdateRequested?.Invoke(this, item);
+        }
+    }
+
+    private void OnToggle(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: SubscriptionItem item })
+        {
+            ToggleRequested?.Invoke(this, item);
         }
     }
 

@@ -158,8 +158,17 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
 
     public bool CanUpdate => !IsBusy;
 
-    /// <summary>UIA id for the row's 编辑 button; the task book requires `sub-edit-&lt;id&gt;`.</summary>
+    /// <summary>UIA ids for the row's buttons; the task book requires `sub-&lt;verb&gt;-&lt;id&gt;`.</summary>
     public string EditAutomationId => $"sub-edit-{Id}";
+
+    public string DeleteAutomationId => $"sub-delete-{Id}";
+
+    public string RefreshAutomationId => $"sub-refresh-{Id}";
+
+    public string ToggleAutomationId => $"sub-toggle-{Id}";
+
+    /// <summary>The row's 停用/启用 button text; mirrors Enabled so one button can flip it.</summary>
+    public string ToggleLabel => Enabled ? "停用" : "启用";
 
     public string UpdateLabel => IsBusy ? "更新中…" : "更新";
 
@@ -325,6 +334,8 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
         nameof(ShowDisabledBadge), nameof(CanUpdate), nameof(UpdateLabel),
         nameof(NodesText), nameof(IntervalText), nameof(UpdatedText), nameof(MetaText),
         nameof(ErrorText), nameof(ExtraText), nameof(EditAutomationId),
+        nameof(DeleteAutomationId), nameof(RefreshAutomationId),
+        nameof(ToggleAutomationId), nameof(ToggleLabel),
         nameof(DisabledNoteText),
     ];
 

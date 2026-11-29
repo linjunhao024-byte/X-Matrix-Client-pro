@@ -560,13 +560,15 @@ awk '/collect_commands!/,/^];/' src-tauri/src/ipc.rs | grep -o "commands::[a-z_]
 ```bash
 SSH="C:/Windows/System32/OpenSSH/ssh.exe"
 KEY="-i C:/Users/83611/.ssh/id_ed25519_cpc -o StrictHostKeyChecking=no -o BatchMode=yes"
-"$SSH" $KEY Administrator@100.106.121.0 "cmd 命令"
-scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121.0:C:/Users/Administrator/
+"$SSH" $KEY Administrator@100.115.220.67 "cmd 命令"
+scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220.67:C:/Users/Administrator/
 ```
 
 - 本地路径给 `D:/tmp/...`（**不要写 `/d/tmp/...`**）。
 - cmd 里用 `&` 串命令；**cmd 嵌套 `for` 在 ssh 下会挂住**，清理用平铺 `&` 或 `cleanup.sh`。
 - 远端应用数据在 `C:\Users\Administrator\AppData\Roaming\com.xmatrix.client\`（`store.json`、`configs/`、`logs/`、`traffic.jsonl`）。
+
+- **2026-11-30 机器被重置**（`Cloud-PC-Template` 重建）：地址 `100.106.121.0` → **`100.115.220.67`**，tailnet 名 `cloud-pc-test`；`C:\engines`、已装应用、用户数据全没了，`.NET` 运行时也没有（所以桌面只能用**自包含发布** `-r win-x64 --self-contained`，219 个文件）。机器默认 shell 是 PowerShell（`&` 会报 `AmpersandNotAllowed`），我把 `HKLM\SOFTWARE\OpenSSH` 的 `DefaultShell` 改回了 `cmd.exe`，本手册和所有脚本仍按 cmd 语义；要还原就删这个值。内核二进制已重传到 `C:\engines`（`xray.exe` 34,555,392 B / `sing-box.exe` 81,987,584 B）。
 
 **现成脚本（都在 `D:\tmp\shots\`，直接 `bash` 调）**：
 
@@ -697,6 +699,15 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 **真机**（§86）：旧 core 4 次读版本采到 4 条可见控制台窗口；新 core 同 4 次 0 条；`xray` 第二次 43 ms（首次 832 ms）、`sing-box` 130 ms（814 ms）。`cargo test --lib` **651 → 654**，`npm run check` 全绿（contract 真跑过）。
 
 **计数**：IPC 98、Rust **654**、vitest 136、i18n 873。
+
+## §0.43 J2：每行一个可访问 id、勾选框矩形与 I-06 撤回（2026-11-30）
+
+**做了什么**：把 `ItemsControl` 里所有「每行一个」的按钮/勾选框改成按行主键生成 `AutomationId`（模型侧算属性、XAML 只绑定）：节点 12 个（`node-{select,speed,real,offline,start,move-up,move-down,edit,tag,delete,link,qr}-<id>`）、订阅 4 个（`sub-{edit,toggle,refresh,delete}-<id>`，其中「启用/停用」是新加的控件，走整行 `upsert_subscription`）、路由 5、规则集 5、策略组 5（成员是 `group-select-<groupId>-<memberId>`）、配置 4。勾选框改成 `Width=20 Height=32 MinHeight=0 Padding=0`，让 UIA 矩形等于方框本身（Avalonia 的 `GetBoundingRectangleCore()` 返回控件自身 Bounds；套 Border 会拿到 `NoneAutomationPeer`，UIA 可能枚举不到）。
+
+**真机**（§87，重置后的 `cloudpc-test` `100.115.220.67`）：节点 3 行 → 三类 id 各 3 个；两行勾选各 `try1 -> On`、`删除勾选（2）`、`已删除 2 个节点。`；订阅 4 / 路由 5 / 规则集 5 / 策略组 5 / 配置 4 个行内 id 均带主键；窗口 `5,139 1325x900`、屏 `1336x1228`。I-06 撤回（与 I-07 同一个 DPI-unaware 截图伪影，未改布局代码）；新登记 I-14（删除完成后状态栏仍写「正在删除…」）。
+
+**计数**：IPC 98、Rust **654**、vitest 136、i18n 873（J2 只改 `desktop/**`，数字不动）。
+
 
 
 ## §0.29 P2 切片 3（路由 / 规则集 / 合并覆盖）
