@@ -13,7 +13,7 @@
           <Button Classes="btn" Content="刷新" Margin="0,0,0,8" Click="OnRefresh" />
         </WrapPanel>
         <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
-        <TextBlock Text="切换会让 core 按这套节点重启；正在使用的配置不能删除。合并覆盖（merge）的编辑在切片 3。"
+        <TextBlock Text="切换会让 core 按这套节点重启；正在使用的配置不能删除。合并覆盖（merge）是一段 YAML，会并到内核配置的顶层。"
                    Classes="muted" TextWrapping="Wrap" />
       </StackPanel>
 
@@ -43,6 +43,8 @@
 
                   <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
                              Margin="0,2,0,0">
+                    <Button Classes="btn sm" Content="合并覆盖" Margin="0,0,8,0"
+                            Click="OnMergeOpen" />
                     <Button Classes="primary sm" Content="使用"
                             IsEnabled="{Binding CanSwitch}" Margin="0,0,8,0"
                             Click="OnSwitch" />
@@ -102,6 +104,32 @@
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
               <Button Classes="ghost" Content="取消" Click="OnConfirmCancel" />
               <Button x:Name="ConfirmDelete" Classes="danger" Content="删除" Click="OnConfirmDelete" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Merge overlay. Not JSON: a YAML fragment merged into the kernel
+         config's top level. Prefilled from the row because the core does send
+         `merge` back in profiles_list, so this is an edit and not a blind
+         one-way write. Monospace, because the content is read as code. -->
+    <Grid x:Name="MergeLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="MergeCard" Classes="dialog" MaxWidth="520" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Classes="form">
+            <TextBlock x:Name="MergeTitle" Text="合并覆盖" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="这不是 JSON，是 YAML 片段：会并到内核配置的顶层（和顶层 dns:、routing: 同级）。"
+                       Classes="muted" TextWrapping="Wrap" />
+            <TextBox x:Name="MergeBox" Classes="area" MinHeight="160"
+                     Watermark="dns:&#x0a;  enable: true" />
+            <TextBlock Text="清空后保存等于去掉覆盖。" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock x:Name="MergeError" Classes="field-error" IsVisible="False" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Classes="ghost" Content="取消" Click="OnMergeCancel" />
+              <Button x:Name="MergeSubmit" Classes="primary" Content="保存" Click="OnMergeSubmit" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>

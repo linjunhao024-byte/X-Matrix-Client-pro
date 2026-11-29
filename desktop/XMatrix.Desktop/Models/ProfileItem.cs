@@ -5,8 +5,8 @@ namespace XMatrix.Desktop.Models;
 /// <summary>
 /// One row of `POST /profile/profiles_list`. `nodes` is the number of nodes the
 /// profile resolves to, `active` says the core is currently running on it.
-/// `merge` is raw YAML; this slice only reports whether it is set, the editor
-/// lands in slice 3.
+/// `merge` is raw YAML that gets merged into the kernel config's top level; the
+/// core sends it back, so the editor can prefill instead of blind-writing.
 /// </summary>
 public sealed class ProfileItem
 {
@@ -33,11 +33,16 @@ public sealed class ProfileItem
 
     public string SwitchLabel => Active ? "使用中" : "使用";
 
-    public bool HasMerge => !string.IsNullOrEmpty(Merge);
+    public bool HasMerge => MergeLineCount > 0;
+
+    /// <summary>Non-blank lines; a trailing newline from the text box is not a line.</summary>
+    public int MergeLineCount => string.IsNullOrEmpty(Merge)
+        ? 0
+        : Merge.Split('\n').Count(line => line.Trim().Length > 0);
 
     public string MergeText => HasMerge
-        ? "合并覆盖：有自定义 YAML（编辑在切片 3）"
-        : "合并覆盖：无（编辑在切片 3）";
+        ? $"合并覆盖：有（{MergeLineCount} 行）"
+        : "合并覆盖：无";
 
     public override string ToString() => Name;
 }

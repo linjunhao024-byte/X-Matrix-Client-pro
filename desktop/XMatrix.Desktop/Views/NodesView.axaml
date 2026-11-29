@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:models="using:XMatrix.Desktop.Models"
+             xmlns:conv="using:XMatrix.Desktop.Converters"
              x:Class="XMatrix.Desktop.Views.NodesView">
 
   <Grid RowDefinitions="Auto,*">
@@ -38,7 +39,10 @@
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="models:NodeItem">
-            <Border Classes="nodecard" Width="308" Padding="16" Margin="0,0,12,12">
+            <!-- 308 is the design width; on a narrow window the card shrinks to
+                 the list's width instead of being clipped (I-06). -->
+            <Border Classes="nodecard" Padding="16" Margin="0,0,12,12"
+                    Width="{ReflectionBinding $parent[ListBox].Bounds.Width, Converter={x:Static conv:ClampWidthConverter.Instance}, ConverterParameter='308,20'}">
               <StackPanel Spacing="10">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="3">

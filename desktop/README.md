@@ -56,7 +56,7 @@ dotnet build desktop\XMatrix.Desktop\XMatrix.Desktop.csproj -c Debug
   内核拉起、端口占用检查、系统代理开关全部在 core 内完成。本机 dev 上不要用它
   起内核（硬规则）。
 - **不读注册表**：系统代理状态来自 core 的 `/status`，不是界面自己查。
-- **订阅/设置等页面**：订阅与配置在 P2 切片 2 已是真页面，其余 7 页仍是占位（文案「P2 之后接入」），没有可点的假开关；真页面按后续切片逐个接入。
+- **订阅/设置等页面**：订阅、配置（切片 2）、路由、规则集（切片 3）已是真页面，其余 5 页（策略组/连接/日志/设置/关于）仍是占位（文案「P2 之后接入」），没有可点的假开关；真页面按后续切片逐个接入。
 - 端点文件名带 `.endpoint`，不叫 `.json`：它不是用户配置，是进程间握手的临时
   凭证，删掉只会让界面显示「未连接」。
 
@@ -129,3 +129,97 @@ D:\tmp\p2core\x-matrix.exe --serve --port 47100
 
 - **`APPDATA` 环境变量对壳无效**：.NET 的 `Environment.GetFolderPath(ApplicationData)` 走 `SHGetKnownFolderPath`，不读 `APPDATA`，所以用 `APPDATA=...` 隔离数据只对 Rust core 有效，壳永远读真实 `%APPDATA%\com.xmatrix.client\`。本机自测时临时把真实 `core.endpoint` 指向隔离 core（先备份、测完还原），**没有**改 `store.json`。
 - 窗口截图用 `PrintWindow(hwnd, hdc, 2)` 比 `CopyFromScreen` 稳：被别的窗口挡住或没抢到前台时，屏幕拷贝会把别人的窗口截进来。
+## P2 切片 3：路由 / 规则集 / 合并覆盖，外加窄窗溢出修复
+
+三件事：把「路由」「规则集」两页从占位换成真页面（侧栏 11 个入口里现在是 4 真 5 占位），配置页补上 `profile_merge_set` 的编辑，并修掉 I-06（窄窗下列表页卡片画到窗口外）。
+
+### 一、窄窗布局约定（I-06 的修法与以后写页面要守的规矩）
+
+I-06 的现象是窗口窄到约 520 DIP 时，页面上有些卡片被画到窗口右沿之外、左右各裁一截（节点页标题显示成「ne-One-Line-in-US」，首页「当前节点」左侧被切）。根因不是 ListBox，而是**固定宽度的卡片**：内容区只有 260 DIP（520 − 侧栏 208 − 页面边距 26×2），而首页两张卡写死 `Width/MinWidth=300`、节点卡写死 `Width=308`，比视口还宽。
+
+修法（最小改动，不用 `ClipToBounds` 掩盖）：
+
+- **新增 `Converters/ClampWidthConverter`**：`Convert(value, "max,reserve")` 返回 `min(max, 可用宽度 − reserve)`，下限 120，可用宽度非法/为 0 时回退到 max（首帧不闪成 0）。绑定源是**容器的实测宽度**而不是窗口宽度，所以侧栏、边距、滚动条都被算进去。
+- **卡片宽度改成绑容器**：首页 `Width="{ReflectionBinding #HomeScroll.Bounds.Width, Converter=…, ConverterParameter='300,20'}"`，节点卡 `Width="{ReflectionBinding $parent[ListBox].Bounds.Width, …, '308,20'}"`。用 `ReflectionBinding` 是因为工程开了 `AvaloniaUseCompiledBindingsByDefault`，编译绑定解不了控件属性路径。
+- **以后写页面的三条规矩**：
+  1. 页面根用 `ScrollViewer`（垂直 Auto、水平 Disabled）+ `Grid`，列宽写 `*`，**不写死宽度**；
+  2. 卡片里的文字区不要用 `HorizontalAlignment="Stretch"` 配 `MaxWidth`（会居中或溢出），要换行就给 `TextWrapping="Wrap"`，要单行就给 `TextTrimming`；
+  3. 工具栏用 `WrapPanel`（按钮按窗口宽度自动换行），弹层用页内覆盖层 + `MaxHeight` 按页高算（`SizeDialogs()`），不新开 Window。
+
+证据：`desktop/screenshots/` 下 `narrow-home.png` / `narrow-subscriptions.png` / `narrow-profiles.png` / `narrow-nodes.png`，四张都是窗口 520 DIP 宽（125% 缩放下 650 物理像素，高 700 DIP）。四页都没有横向裁切：notice 条整句换行，卡片右缘在滚动条左侧。
+
+### 二、路由页 `Views/RoutingView`
+
+数据来自 `POST /routing/list_rules`（**裸数组**，不是 `{"rules":[…]}`）。写操作返回的也是整张表（`move_rule`/`toggle_rule` 成功后直接拿返回值重画列表，不再多发一次 list）。
+
+| 命令 | 请求体字段 | 返回 | 壳里的用法 |
+| --- | --- | --- | --- |
+| `list_rules` | 无 | `RoutingRule[]` | 进页面/刷新 |
+| `upsert_rule` | `{"rule":{…}}` | `RoutingRule[]` | 新建 + 编辑共用；**id 由壳生成**（`Guid.NewGuid()`），core 不会替你造 |
+| `delete_rule` | `{"id":…}` | `RoutingRule[]` | 先弹确认，确认后删 |
+| `move_rule` | `{"id":…,"delta":-1\|1}` | `RoutingRule[]` | 上移/下移；到端点时 core 原样返回列表，壳自己把按钮置灰并提示「已经是最上面一条了」 |
+| `toggle_rule` | `{"id":…}` | `RoutingRule[]` | 「停用/启用」按钮（不是 CheckBox） |
+| `test_domain` | `{"domain":…}` | `RuleTest{rule,action,skipped}` | 试域名，原话写到信息条：命中的是**规则名**不是 id；`skipped` 是只看域名判不了的条数（geoip/端口/进程） |
+
+`RoutingRule` 的字段（`Models/RoutingRuleItem.cs` 里一一对应）：`id`（string）、`name`、`enabled`（bool）、`matcher`、`action`。`matcher` 是 `{"kind":…,"value":…}`，`kind` 取值与壳里的中文：
+
+| kind | 中文 | 值 |
+| --- | --- | --- |
+| `domain_suffix` | 域名后缀 | 域名 |
+| `domain_keyword` | 域名关键词 | 关键字 |
+| `domain_full` | 完整域名 | 域名 |
+| `domain_regex` | 域名正则 | 正则 |
+| `geosite` | 域名分类 | 分类名 |
+| `ip_cidr` | IP 段 | CIDR |
+| `geoip` | 地区 | 地区码 |
+| `port` | 端口 | **数字**（壳按 1–65535 校验后写成 JSON number，不是字符串） |
+| `process` | 进程 | 进程名 |
+| `rule_set` | 规则集 | 规则集 id |
+
+**与任务书不一致的三处（照 core 改的）**：① core 没有 `{"kind":"domain"}`，最接近的是 `domain_full`（完整域名），另外多一个任务书没列的 `rule_set`；② action 只有三种可选（`proxy` / `direct` / `block`），策略组走的是 `{"kind":"group","group_id":"…"}` 而不是任务书写的 `{"kind":"proxy-group","group":"g-load"}`——本片不暴露选组，读到 group 规则的行动作显示「策略组 {id}」，一编辑就会提示会改掉它；③ 所有响应都是裸 JSON 数组，不是带信封的对象。
+
+### 三、规则集页 `Views/RuleSetsView`
+
+| 命令 | 请求体字段 | 返回 | 壳里的用法 |
+| --- | --- | --- | --- |
+| `list_rule_sets` | 无 | `RuleSet[]`（裸数组） | 进页面/刷新 |
+| `create_rule_set` | `{"name","url"}` | `RuleSet[]` | 新建；**id 由 core 生成**（`rs-…`），url 空串 = 本地集 |
+| `upsert_rule_set` | `{"ruleSet":{…}}` | `RuleSet[]` | 只用于「改名」——core 没有更窄的改名通道，所以整行回写 |
+| `delete_rule_set` | `{"id"}` | `RuleSet[]` | 先确认，文案写明「引用它的规则会因此匹配不到东西」 |
+| `toggle_rule_set` | `{"id"}` | `RuleSet[]` | 停用/启用 |
+| `set_rule_set_text` | `{"id","text"}` | `RuleSet`（单条） | 本地集正文；**正文为空或一行都认不出时 core 400**，原话「这份列表里没有任何能识别的规则」直接显示在弹层里 |
+| `refresh_rule_set` | `{"id"}` | `RuleSet` | 远程集按 url 重新下载；走 200s 超时的慢通道池 |
+| `geo_assets` | 无 | `GeoAsset[]`（裸数组） | Geo 数据区 6 行 → 本机 core 实际只返回 2 行（`geoip.dat` / `geosite.dat`），壳按返回画，不写死 6 |
+| `update_geo_assets` | 无 | `GeoUpdate{lines,updated,restart_needed}` | 「更新资产」按钮，会下几十 MB；点一次就置灰，跑完把 lines 拼成一句话写进 notice |
+
+⚠️ **`upsert_rule_set` 的字段名是 camelCase `ruleSet`**：这个参数结构体上挂了 `#[serde(rename_all="camelCase")]`，传 `{"rule_set":…}` 会 400 `missing field ruleSet`。其余所有命令都是 snake_case，唯独这一条不是。
+
+`RuleSet` 字段：`id`、`name`、`enabled`、`source`（`local` / `remote`）、`url`、`update_interval_minutes`、`updated_at_ms`、`entry_count`、`last_error`。壳里的显示：来源徽章（本地/远程）、`N 条`、`上次更新 MM-dd HH:mm` / `还没更新过`、`last_error` 独行红字。
+
+**text 没有读回通道**：`RuleSet` 里只有 `entry_count`，没有正文。所以「编辑正文」的弹层从空白开始，并明确写「core 不提供读回正文的通道，所以这里从空白开始；保存会把当前正文整份替换掉，不是追加」——按钮叫「整份替换」而不是「保存」。
+
+### 四、配置页的合并覆盖
+
+配置行的 `merge` 字段（`ProfileView.merge`，空串=没有）现在可以编辑：行动作区有「合并覆盖」按钮，弹层是多行等宽文本框（`TextBox.area`），保存调 `POST /profile/profile_merge_set {"id","text"}`，返回的 `ProfileView` 里的 `merge` 就是回显源。行上显示「合并覆盖：无」或「合并覆盖：有（N 行）」（N = 非空行数）。弹层里写明**这不是 JSON，是 YAML 片段，会并到内核配置的顶层（和顶层 `dns:`、`routing:` 同级）**；清空后保存等于去掉覆盖。
+
+### 五、自测（真机，520 DIP 窄窗）
+
+core 用 `--serve` 副本跑（端口 47101），壳是 Release 构建。走过的流程与看到的：
+
+- 路由：新建「示例域名直连」（域名后缀 `example.com` → 直连）→ 列表出现 `01`，`/routing/list_rules` 里确认 `id` 是新 GUID；试 `a.example.com` → 信息条 `a.example.com → 命中「示例域名直连」→ 直连`；再建一条 `test.org` → 拦截，上移/下移两次（core 侧顺序跟着变）、端点行按钮置灰、停用（核心里 `enabled:false`、行上「已停用」徽章）、删除（确认框「「示例域名直连」：域名后缀 example.com → 直连」后核心里只剩一条）。
+- 规则集：新建本地集 `C-LOCAL`（url 留空）→ 行上「本地 · 0 条 · 还没更新过」；「编辑正文」贴三行 → 保存后 `entry_count:3`、行上「本地 · 3 条 · 上次更新 11-29 07:42」；删除 → 列表空。失败路径：正文填 `###!!!` → 弹层里红字「这份列表里没有任何能识别的规则」（core 原话）；下载地址填 `not-a-url` → 壳本地先拦下「下载地址必须 http:// 或 https:// 开头；地址留空才是本地集」，不去打扰 core。
+- 合并覆盖：给「默认」写 `dns:\n  enable: true` → 行上「合并覆盖：有（2 行）」、notice「已保存「默认」的合并覆盖（2 行）」；关掉再点开弹层，文本框里就是刚保存的两行（说明读回的是 core 的 `merge`，不是壳自己记的）。
+
+### 这一片刻意不做
+
+- **策略组（`group` / `group_id`）的选择**：路由规则的动作只给 代理/直连/拦截 三选一，因为策略组页还是占位；选组等策略组页落地再接，读到 group 规则时如实显示「策略组 {id}」。
+- **规则排序的拖拽**：只有上移/下移按钮，没有拖拽重排（拖拽在窄窗里容易误触，也让键盘不可达）。
+- **远程规则集的源码查看**：只能看到条数与更新时间，正文要向 url 自己取；core 没有读回通道，不假装能看。
+- **Geo 资产的路径/时间编辑**：只读展示 `path` / `exists` / 体积，只有「更新资产」一个动作。
+
+### 踩到的坑
+
+- **`upsert_rule_set` 的 `ruleSet` camelCase**（见上）：这条最容易踩，因为其余 14 条命令全是 snake_case。
+- **`upsert_rule` 不生成 id**：Vue 前端用 `crypto.randomUUID()`，桌面壳必须自己 `Guid.NewGuid()`；漏了会写进一条 `id:""` 的规则。
+- **`move_rule` 到端点不报错**：core 原样返回列表，所以「上移/下移」的置灰只能壳自己按行号判断（第一/最后一行），不能靠 core 报错。
+- **弹层里的 TextBox 是 `AcceptsReturn` 多行**：默认的 `TextBox.input` 样式按单行算高，多行正文另加了 `TextBox.area`（等宽字体、`MinHeight=120`、换行），否则 YAML 一贴就变成横向滚动的一条。

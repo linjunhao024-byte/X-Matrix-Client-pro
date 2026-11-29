@@ -14,6 +14,7 @@ public partial class ProfilesView : UserControl
 {
     private ProfileItem? _renaming;
     private ProfileItem? _pendingDelete;
+    private ProfileItem? _mergeTarget;
 
     public ProfilesView()
     {
@@ -29,6 +30,9 @@ public partial class ProfilesView : UserControl
     public event EventHandler<ProfileItem>? DeleteRequested;
 
     public event EventHandler<ProfileItem>? SwitchRequested;
+
+    /// <summary>The core echoes <c>merge</c> back, so this is an edit round-trip.</summary>
+    public event EventHandler<(ProfileItem Item, string Text)>? MergeRequested;
 
     public void Render(bool connected, IReadOnlyList<ProfileItem> items)
     {
@@ -79,6 +83,22 @@ public partial class ProfilesView : UserControl
         ConfirmLayer.IsVisible = false;
         ConfirmDelete.IsEnabled = true;
         _pendingDelete = null;
+    }
+
+    /// <summary>The core's sentence, printed in the merge overlay instead of the form.</summary>
+    public void ShowMergeError(string message)
+    {
+        MergeError.Text = message;
+        MergeError.IsVisible = true;
+        MergeSubmit.IsEnabled = true;
+    }
+
+    public void CloseMerge()
+    {
+        MergeLayer.IsVisible = false;
+        MergeSubmit.IsEnabled = true;
+        MergeError.IsVisible = false;
+        _mergeTarget = null;
     }
 
     private void OnRefresh(object? sender, RoutedEventArgs e)
@@ -146,6 +166,38 @@ public partial class ProfilesView : UserControl
         }
     }
 
+    private void OnMergeOpen(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ProfileItem item })
+        {
+            return;
+        }
+        _mergeTarget = item;
+        MergeTitle.Text = $"合并覆盖 · {item.Name}";
+        MergeBox.Text = item.Merge ?? string.Empty;
+        MergeError.IsVisible = false;
+        MergeSubmit.IsEnabled = true;
+        MergeLayer.IsVisible = true;
+        SizeDialogs();
+        MergeBox.Focus();
+    }
+
+    private void OnMergeCancel(object? sender, RoutedEventArgs e) => CloseMerge();
+
+    private void OnMergeSubmit(object? sender, RoutedEventArgs e)
+    {
+        if (_mergeTarget is not { } item)
+        {
+            CloseMerge();
+            return;
+        }
+        // Empty text is a legitimate write: it clears the override. The core
+        // decides the rest; its sentence comes back verbatim if the YAML is bad.
+        MergeError.IsVisible = false;
+        MergeSubmit.IsEnabled = false;
+        MergeRequested?.Invoke(this, (item, MergeBox.Text ?? string.Empty));
+    }
+
     private void OnDelete(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: ProfileItem item })
@@ -180,12 +232,13 @@ public partial class ProfilesView : UserControl
 
     private void SizeDialogs()
     {
-        if (FormCard is null || ConfirmCard is null)
+        if (FormCard is null || ConfirmCard is null || MergeCard is null)
         {
             return;
         }
         double max = Math.Max(180, Bounds.Height - 32);
         FormCard.MaxHeight = max;
         ConfirmCard.MaxHeight = max;
+        MergeCard.MaxHeight = max;
     }
 }

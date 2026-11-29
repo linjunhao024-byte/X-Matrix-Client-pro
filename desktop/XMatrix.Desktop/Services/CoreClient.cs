@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
@@ -61,6 +62,7 @@ public sealed record NodeLatency(string Id, int? Ms, string? Error);
 public sealed class CoreClient : IDisposable
 {
     private readonly HttpClient _http;
+    private HttpClient? _slow;
 
     // Matches the snake_case payloads. PropertyNameCaseInsensitive is not
     // enough on its own (it does not fold `_`), but the new models carry
@@ -354,6 +356,289 @@ public sealed class CoreClient : IDisposable
         return report ?? throw new CoreException("bad_response", "core 没有返回切换结果");
     }
 
+    // ---- routing ----------------------------------------------------------
+    //
+    // Every mutating route answers the *whole* table (a bare JSON array), so
+    // the caller never has to apply a delta itself. `test_domain` answers one
+    // bare object; the sentence it implies is composed in the view.
+
+    public async Task<List<RoutingRule>> GetRulesAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "routing/list_rules",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RoutingRule>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Create or replace one rule. The core keys `upsert` on `id` and does not
+    /// mint one: a new rule must carry an id the caller made (the Vue frontend
+    /// used <c>crypto.randomUUID()</c>, so this does <see cref="Guid"/>).
+    /// </summary>
+    public async Task<List<RoutingRule>> UpsertRuleAsync(
+        RoutingRule rule,
+        CancellationToken cancellationToken = default)
+    {
+        // `matcher.value` is a JSON number for port and a string otherwise;
+        // serialising the model would send a string for both.
+        object matcher = rule.Matcher.Kind == "port"
+            ? new { kind = "port", value = ParsePort(rule.Matcher.ValueText) }
+            : new { kind = rule.Matcher.Kind, value = rule.Matcher.ValueText };
+        object action = rule.Action.Kind == "group"
+            ? new { kind = "group", group_id = rule.Action.GroupId ?? string.Empty }
+            : new { kind = rule.Action.Kind };
+        var payload = new Dictionary<string, object?>
+        {
+            ["rule"] = new Dictionary<string, object?>
+            {
+                ["id"] = rule.Id,
+                ["name"] = rule.Name,
+                ["enabled"] = rule.Enabled,
+                ["matcher"] = matcher,
+                ["action"] = action,
+            },
+        };
+        using var response = await _http.PostAsync(
+            "routing/upsert_rule",
+            JsonBody(payload),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RoutingRule>(response, cancellationToken);
+    }
+
+    /// <summary>0 is passed through on purpose: the core answers "端口必须大于 0".</summary>
+    private static int ParsePort(string text)
+        => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) ? port : 0;
+
+    public async Task<List<RoutingRule>> DeleteRuleAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "routing/delete_rule",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RoutingRule>(response, cancellationToken);
+    }
+
+    /// <summary>One position up (-1) or down (+1); at an end the core answers "no change".</summary>
+    public async Task<List<RoutingRule>> MoveRuleAsync(
+        string id,
+        int delta,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "routing/move_rule",
+            JsonBody(new { id, delta }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RoutingRule>(response, cancellationToken);
+    }
+
+    public async Task<List<RoutingRule>> ToggleRuleAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "routing/toggle_rule",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RoutingRule>(response, cancellationToken);
+    }
+
+    public async Task<RuleTestResult> TestDomainAsync(
+        string domain,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "routing/test_domain",
+            JsonBody(new { domain }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<RuleTestResult>(response, cancellationToken);
+    }
+
+    // ---- rule sets --------------------------------------------------------
+
+    public async Task<List<RuleSet>> GetRuleSetsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "ruleset/list_rule_sets",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RuleSet>(response, cancellationToken);
+    }
+
+    /// <summary>An empty <paramref name="url"/> makes a local set (body maintained here).</summary>
+    public async Task<List<RuleSet>> CreateRuleSetAsync(
+        string name,
+        string url,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "ruleset/create_rule_set",
+            JsonBody(new { name, url }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RuleSet>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Replace a whole set. The wire key is <c>ruleSet</c>: the core's argument
+    /// struct is `#[serde(rename_all = "camelCase")]`, so `{"rule_set": …}` is
+    /// rejected with "missing field `ruleSet`" (verified against the live core).
+    /// </summary>
+    public async Task<List<RuleSet>> UpsertRuleSetAsync(
+        RuleSet set,
+        CancellationToken cancellationToken = default)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["ruleSet"] = new Dictionary<string, object?>
+            {
+                ["id"] = set.Id,
+                ["name"] = set.Name,
+                ["enabled"] = set.Enabled,
+                ["source"] = set.Source,
+                ["url"] = set.Url,
+                ["update_interval_minutes"] = set.UpdateIntervalMinutes,
+                ["updated_at_ms"] = set.UpdatedAtMs,
+                ["entry_count"] = set.EntryCount,
+                ["last_error"] = set.LastError,
+            },
+        };
+        using var response = await _http.PostAsync(
+            "ruleset/upsert_rule_set",
+            JsonBody(payload),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RuleSet>(response, cancellationToken);
+    }
+
+    public async Task<List<RuleSet>> DeleteRuleSetAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "ruleset/delete_rule_set",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RuleSet>(response, cancellationToken);
+    }
+
+    public async Task<List<RuleSet>> ToggleRuleSetAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "ruleset/toggle_rule_set",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<RuleSet>(response, cancellationToken);
+    }
+
+    /// <summary>Replace a set's whole body; the core answers the updated row.</summary>
+    public async Task<RuleSet> SetRuleSetTextAsync(
+        string id,
+        string text,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "ruleset/set_rule_set_text",
+            JsonBody(new { id, text }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<RuleSet>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Refetch a remote set (or re-parse a local one). A slow mirror can
+    /// outlive the ordinary 5-second budget, so this uses the long pool.
+    /// </summary>
+    public async Task<RuleSet> RefreshRuleSetAsync(
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await SlowHttp().PostAsync(
+            "ruleset/refresh_rule_set",
+            JsonBody(new { id }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<RuleSet>(response, cancellationToken);
+    }
+
+    public async Task<List<GeoAsset>> GetGeoAssetsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "ruleset/geo_assets",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<GeoAsset>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// Download both geo files. The core allows itself 180 s and tries several
+    /// mirrors, so this waits up to 200 s — the longest single call in the app.
+    /// </summary>
+    public async Task<GeoUpdate> UpdateGeoAssetsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SlowHttp().PostAsync(
+            "ruleset/update_geo_assets",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<GeoUpdate>(response, cancellationToken);
+    }
+
+    // ---- profile merge overlay -------------------------------------------
+
+    /// <summary>
+    /// Store the YAML fragment that is merged into the kernel config's top
+    /// level. The read-back is the `merge` field of `profiles_list`.
+    /// </summary>
+    public async Task<ProfileItem> SetProfileMergeAsync(
+        string id,
+        string text,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "profile/profile_merge_set",
+            JsonBody(new { id, text }),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadItemAsync<ProfileItem>(response, cancellationToken);
+    }
+
+    /// <summary>
+    /// A second pool for the two calls that outlive the ordinary budget. Kept
+    /// separate rather than raising <c>_http.Timeout</c>: a fast call racing a
+    /// 200-second one would otherwise inherit that budget.
+    /// </summary>
+    private HttpClient SlowHttp()
+    {
+        if (_slow is not null)
+        {
+            return _slow;
+        }
+        var handler = new HttpClientHandler { UseProxy = false };
+        _slow = new HttpClient(handler)
+        {
+            BaseAddress = _http.BaseAddress,
+            Timeout = TimeSpan.FromSeconds(200),
+        };
+        _slow.DefaultRequestHeaders.Add("X-Core-Token", Endpoint.Token);
+        _slow.DefaultRequestHeaders.ConnectionClose = true;
+        return _slow;
+    }
+
     private static StringContent JsonBody(object payload)
         => new(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
@@ -418,5 +703,11 @@ public sealed class CoreClient : IDisposable
         throw new CoreException(code, message);
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose()
+    {
+        _http.Dispose();
+        // The slow pool only exists once a geo/refresh call has run, so this is
+        // null on the common path.
+        _slow?.Dispose();
+    }
 }

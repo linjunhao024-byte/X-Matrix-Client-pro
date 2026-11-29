@@ -2704,3 +2704,54 @@ DOTNET_ROOT=D:\CODE.config\dotnet D:\CODE.config\dotnet\dotnet.exe \
 ### 一句实话
 
 订阅与配置这两页的功能面是真跑通的（建/拉/显示原话、建/切/切回、主题记住），但**窗口窄到 837 px 时这两页的右半边会画到屏幕外**（I-06），所以「删除当前配置被拒」的 UI 那一步我只验到 core 的原话（400），没能在界面上点到确认框；`合并覆盖` 的编辑、订阅的间隔/启用编辑、流量统计都还没做（切片 3 与后续）。英/繁两套文案这一片没另看。
+
+## §73 P2 切片 3：路由、规则集两页做真，配置页加合并覆盖（I-06 修一半）
+
+**为什么有这一节。** 到切片 2 为止，11 个页面只有壳、首页、节点、订阅、配置是真的；「路由」和「规则集」还是占位。这两页是分流的核心：用户在这里决定哪个域名/IP 走哪个出口，以及用哪些域名名单。切片 1 留下的窄窗裁切（I-06）也在这一片一起处理——它影响后面每一页。
+
+### 验法
+
+1. 本机 `dotnet publish desktop/XMatrix.Desktop -c Release -r win-x64 --self-contained true -o /d/tmp/p2cpub` → 219 个文件；`dotnet build` 0 警告 0 错误。
+2. `D:/tmp/shots/p2c-accept.sh c3`：推 payload + core（md5 `b96a83527e42af76ef1771ae059a03df`）+ 两颗种子节点到 cloudpc-test 的 `C:\p2c`，清 `%APPDATA%\com.xmatrix.client` 写种子 store，`schtasks /it` 起 `run-p2c.bat`（先 `x-matrix.exe --serve`，再壳），驱动 `p2c-e2e.ps1 -Phase ui3` 在真窗口里点。
+3. 驱动每次操作后**同时**读界面文本和 core 的 `/routing/list_rules`、`/ruleset/list_rule_sets`、`/ruleset/geo_assets`、`/profile/profiles_list`（用 `x-core-token` 头）——不靠界面自证。
+4. 收尾 `/shutdown`、杀进程、删任务，核对 `ProxyEnable`。
+
+### 判据（2026-11-29 08:03 实测，`p2c-c3`）
+
+| # | 判据 | 结果 |
+|---|---|---|
+| 1 | `dotnet build` 0 警告 0 错误 / publish 219 文件 | ✅ |
+| 2 | 空态文案「还没有分流规则」 | ✅ |
+| 3 | 新建规则（域名后缀 example.com → 直连）后列表出现、条件显示人话「域名后缀 example.com」 | ✅ |
+| 4 | core 收到同一条：`{"action":{"kind":"direct"},"enabled":true,"matcher":{"kind":"domain_suffix","value":"example.com"},"name":"R3-直连"}` | ✅ id 由壳生成 GUID |
+| 5 | 「测试域名」`a.example.com` → 「命中「R3-直连」→ 直连」 | ✅ |
+| 6 | 再建一条（拦截）后「上移」真的改了顺序：core 列表里 `ads.example.net` 到第一位 | ✅ |
+| 7 | 「停用」后 `enabled:false` 且行上出现「已停用」 | ✅ |
+| 8 | 「删除」走确认框，确认后 core 只剩 1 条 | ✅ |
+| 9 | 新建本地规则集 `C3-LOCAL`（地址留空）→ `source:"local"`、`entry_count:0`、界面「本地 · 0 条 · 还没更新过」 | ✅ |
+| 10 | 「编辑正文」贴 `example.com` / `1.2.3.0/24` → 「整份替换」→ core `entry_count:2` + `updated_at_ms`，界面「共 2 条」 | ✅ |
+| 11 | geo 资产区按 core 返回画（本机只有 geoip.dat / geosite.dat 两行，`exists:false`），**没有点**「更新资产」 | ✅（避开几十 MB 下载） |
+| 12 | 配置页「合并覆盖」写 `dns:` + `enable: true` → core `merge: "dns:\r\n enable: true"` | ✅ |
+| 13 | 837×720 窗口（屏幕 844×795）下 UIA 报「越出右沿的元素 0 个」 | ✅（但见 I-07：截图仍显示列表页右沿被裁） |
+| 14 | 收尾 `{"ok":true}`、无 `xmp2c*` 任务、无残留进程 | ✅ |
+
+### 设计理由
+
+- **id 在壳里生成**：`upsert_rule` 不生成 id（Vue 侧一直用 `crypto.randomUUID()`），桌面用 `Guid.NewGuid().ToString()`，这样与 Tauri 版行为一致，也避免 core 里出现 `id:""` 的规则。
+- **规则顺序就是优先级**：界面的序号是数组下标，上移/下移走 `move_rule` 的 `delta`；到端点时 core 不报错（原样返回），所以首/末行的按钮由壳自己置灰。
+- **测试域名照 core 的原话**：命中原话是「`a.example.com` → 命中「规则名」→ 直连」，没命中是「没有命中任何规则，走默认出口」；`skipped` 只统计 geoip/端口/进程这类光看域名判不了的条目。
+- **规则集正文只能整份替换**：core 没有「读正文」的通道（`RuleSet` 里只有 `entry_count`），所以编辑弹层空白打开并写明「整份替换，不是追加」，不假装能把旧内容读出来。
+- **合并覆盖是 YAML 不是 JSON**：`profile_merge_set` 的 `text` 会并到内核配置顶层；读回字段叫 `merge`。弹层里写清这一点，并给等宽字体。
+
+### 坑
+
+1. **任务书写错了三处通道形状，按 core 的来**（子代理纠正我）：① 这些命令返回**裸数组/裸对象**，没有 `{"rules":[…]}` 信封（`src/services/bindings.ts:269` `listRules: () => typedError<RoutingRule[], …>` 就是裸数组）；② `upsert_rule_set` 的请求键是 **camelCase `ruleSet`**（该结构上挂了 `#[serde(rename_all="camelCase")]`），其余 14 条是 snake_case，传错 400 `missing field ruleSet`；③ matcher 里没有 `domain`，是 `domain_full`（另有 `rule_set`）；action 的策略组是 `{"kind":"group","group_id":…}`，不是 `proxy-group`。
+2. **I-06 的真凶不是 `ListBox`**：订阅/配置页本来就不溢出；溢出的是**首页和节点页写死宽度的卡片**（300 / 308 DIP，内容区只有 260 DIP），节点标题被裁成「ne-One-Line-in-US」。改法是 `Converters/ClampWidthConverter.cs` 把卡片宽度绑到容器 `Bounds.Width`（`Width="{ReflectionBinding #HomeScroll.Bounds.Width, …, '300,20'}"`，因为工程开了 `AvaloniaUseCompiledBindingsByDefault`，编译绑定解不了控件属性路径）。没有用 `ClipToBounds` 掩盖。
+3. **UIA 说没越界，肉眼说越界**：837 px 窗口里 UIA 报「越出右沿 0 个」，但截图显示规则集/订阅页的 notice 条和空态文字仍被右沿切（见 I-07）。UIA 的 `BoundingRectangle` 在被裁剪的元素上会报裁剪后的矩形，所以**不能用它证「没裁」**——这条教训要带到后面每一页。
+4. **确认框里有多个同名「删除」**：行内每行一个「删除」，弹层里还有一个。按索引取会点到被遮住的行内按钮（点了没反应）。正确做法是取**最后一个可用的同名按钮**。
+5. **弹层打开后编辑框顺序包含页面上的搜索框**：路由页顶部有「测试域名」输入框，弹层打开时 `EditBoxes` 返回 3 个，前两个才是「规则名/条件值」——要么按 `x:Name` 的 `AutomationId` 找，要么跳过最上面那个。
+6. **`cleanup.sh` 会删 home 下 `*.ps1/*.png`**：驱动每轮重推，截图先拉回本机（本轮 15 张）。
+
+### 一句实话
+
+路由页六条通道、规则集页九条通道的主路径都在真窗口里点通了，而且每一步都拿 core 的 JSON 对过；**但列表页（订阅/配置/路由/规则集）在 837 px 窗口下右沿仍被裁一截**（I-07，UIA 量不出来，截图能看出来），这一片只把首页与节点页的卡片宽度修对了。`update_geo_assets`（几十 MB 下载）没点；规则集的「改名」「刷新远端集」没点；路由的 `rule_set` / `process` / `port` / `geosite` / `geoip` 五种条件只做了字段与下拉，没有逐个建规则验匹配。

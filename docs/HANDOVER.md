@@ -655,3 +655,12 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - 验收文档：`docs/ACCEPTANCE.md` §71。
 
 **计数**：IPC 98、Rust 647、vitest 136、i18n 873（本片只动桌面工程，均未变）。
+
+## §0.29 P2 切片 3（路由 / 规则集 / 合并覆盖）
+
+- 路由页：`desktop/XMatrix.Desktop/Views/RoutingView.axaml(.cs)`、`Models/RoutingRuleItem.cs`；10 种 matcher，id 由壳生成 GUID，上移/下移/停用/删除/试域名全走 core。
+- 规则集页：`Views/RuleSetsView.axaml(.cs)`、`Models/RuleSetItem.cs`；本地集正文「整份替换」（core 无读回通道）、geo 资产按返回画、`upsert_rule_set` 的键是 camelCase `ruleSet`。
+- 合并覆盖：配置卡片 → `profile_merge_set {"id","text"}`，读回字段 `merge`。
+- 窄窗：`Converters/ClampWidthConverter.cs` 修好首页/节点页；列表页仍有 I-07。
+- 真机结论 `docs/ACCEPTANCE.md` §73。
+

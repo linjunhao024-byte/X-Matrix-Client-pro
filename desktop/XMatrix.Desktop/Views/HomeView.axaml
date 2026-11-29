@@ -1,14 +1,20 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="using:XMatrix.Desktop.Converters"
              x:Class="XMatrix.Desktop.Views.HomeView">
 
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <!-- Named so the two wide cards can clamp themselves to the viewport (I-06):
+       a fixed 300-DIP card is wider than the 260-DIP content column at 520 DIP
+       and used to be clipped on both sides. -->
+  <ScrollViewer x:Name="HomeScroll"
+                VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="16" Margin="0,0,4,8">
 
       <!-- Current node + quick start/stop. A WrapPanel so a narrow window
            pushes the quick-start card onto its own line instead of clipping it. -->
       <WrapPanel Orientation="Horizontal">
-        <Border Classes="card" Padding="22" MinWidth="300" Margin="0,0,16,0">
+        <Border Classes="card" Padding="22" Margin="0,0,16,0"
+                Width="{ReflectionBinding #HomeScroll.Bounds.Width, Converter={x:Static conv:ClampWidthConverter.Instance}, ConverterParameter='300,20'}">
           <StackPanel Spacing="14">
             <StackPanel Spacing="6">
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -41,7 +47,8 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="card" Padding="20" Width="300" VerticalAlignment="Top">
+        <Border Classes="card" Padding="20" VerticalAlignment="Top"
+                Width="{ReflectionBinding #HomeScroll.Bounds.Width, Converter={x:Static conv:ClampWidthConverter.Instance}, ConverterParameter='300,20'}">
           <StackPanel Spacing="12">
             <TextBlock Text="快速启停" Classes="card-title" />
             <TextBlock Text="启动使用节点页选中的节点；停止会释放系统代理。"

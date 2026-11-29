@@ -1,0 +1,143 @@
+using System.Text.Json.Serialization;
+
+namespace XMatrix.Desktop.Models;
+
+/// <summary>
+/// One row of `POST /ruleset/list_rule_sets`, mirroring the Rust `RuleSet`.
+/// `source` is "local" or "remote": a local set's body is edited in this app, a
+/// remote set is fetched from `url`. The core never returns the body — only
+/// `entry_count` — so the editor opens empty and says the save replaces it.
+/// </summary>
+public sealed class RuleSet
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; } = true;
+
+    [JsonPropertyName("source")]
+    public string Source { get; set; } = "local";
+
+    [JsonPropertyName("url")]
+    public string Url { get; set; } = string.Empty;
+
+    [JsonPropertyName("update_interval_minutes")]
+    public int UpdateIntervalMinutes { get; set; }
+
+    [JsonPropertyName("updated_at_ms")]
+    public double? UpdatedAtMs { get; set; }
+
+    [JsonPropertyName("entry_count")]
+    public int EntryCount { get; set; }
+
+    [JsonPropertyName("last_error")]
+    public string? LastError { get; set; }
+
+    public override string ToString() => Name;
+
+    public bool IsLocal => Source == "local";
+
+    public bool IsRemote => Source == "remote";
+
+    public string SourceText => IsLocal ? "本地" : "远程";
+
+    public string EntryText => $"{EntryCount} 条";
+
+    public string UrlText => IsRemote
+        ? Url
+        : "正文由本地维护（没有下载地址）";
+
+    public bool HasError => !string.IsNullOrEmpty(LastError);
+
+    public string ErrorText => LastError ?? string.Empty;
+
+    public bool DisabledBadgeVisible => !Enabled;
+
+    public string ToggleLabel => Enabled ? "停用" : "启用";
+
+    public string UpdatedText => UpdatedAtMs is double milliseconds
+        ? $"上次更新 {DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds).ToLocalTime():MM-dd HH:mm}"
+        : "还没更新过";
+
+    public string MetaText => $"{SourceText} · {EntryText} · {UpdatedText}";
+}
+
+/// <summary>
+/// One of the six geo files `POST /ruleset/geo_assets` reports. A missing file
+/// is a normal state (a fresh install has none) and is shown as 缺失, not as an
+/// error.
+/// </summary>
+public sealed class GeoAsset
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("path")]
+    public string Path { get; set; } = string.Empty;
+
+    [JsonPropertyName("exists")]
+    public bool Exists { get; set; }
+
+    /// <summary>The inverse of <see cref="Exists"/>, for the "缺失" badge.</summary>
+    public bool Missing => !Exists;
+
+    [JsonPropertyName("bytes")]
+    public double Bytes { get; set; }
+
+    [JsonPropertyName("modified")]
+    public double? Modified { get; set; }
+
+    public string ExistsLabel => Exists ? "已就绪" : "缺失";
+
+    public string SizeText => Exists ? FormatBytes(Bytes) : string.Empty;
+
+    public string DetailText => Exists
+        ? $"{Name} · {SizeText}" + (Modified is double ms
+            ? $" · {DateTimeOffset.FromUnixTimeMilliseconds((long)ms).ToLocalTime():MM-dd HH:mm}"
+            : string.Empty)
+        : Name;
+
+    internal static string FormatBytes(double bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB"];
+        double value = bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+        return unit == 0 ? $"{value:0} {units[unit]}" : $"{value:0.0} {units[unit]}";
+    }
+}
+
+/// <summary>
+/// What `POST /ruleset/update_geo_assets` reports: the downloader's own log
+/// lines, how many files landed, and whether the running core needs a restart.
+/// </summary>
+public sealed class GeoUpdate
+{
+    [JsonPropertyName("lines")]
+    public List<string> Lines { get; set; } = [];
+
+    [JsonPropertyName("updated")]
+    public int Updated { get; set; }
+
+    [JsonPropertyName("restart_needed")]
+    public bool RestartNeeded { get; set; }
+
+    /// <summary>One sentence for the notice bar; the raw lines go to the log.</summary>
+    public string Summary()
+    {
+        string head = $"已更新 {Updated} 个 geo 文件";
+        if (RestartNeeded)
+        {
+            head += "；正在跑的内核要重启后才用得上新数据";
+        }
+        return Lines.Count == 0 ? head : $"{head} · {string.Join("；", Lines)}";
+    }
+}

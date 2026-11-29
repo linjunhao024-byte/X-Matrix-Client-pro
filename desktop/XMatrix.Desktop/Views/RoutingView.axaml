@@ -1,0 +1,193 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:XMatrix.Desktop.Models"
+             x:Class="XMatrix.Desktop.Views.RoutingView">
+
+  <Grid>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+
+      <!-- Two wrapping toolbars: what to do with the list, then the domain
+           tester. Nothing has a fixed width, so a 260-DIP page wraps instead of
+           pushing a control past the edge. -->
+      <StackPanel Spacing="8">
+        <WrapPanel Orientation="Horizontal">
+          <Button x:Name="CreateButton" Classes="primary" Content="新建规则"
+                  Margin="0,0,8,8" Click="OnCreateOpen" />
+          <Button x:Name="RefreshButton" Classes="btn" Content="刷新"
+                  Margin="0,0,0,8" Click="OnRefresh" />
+        </WrapPanel>
+        <WrapPanel Orientation="Horizontal">
+          <TextBox x:Name="TestBox" Classes="input" Width="190"
+                   Watermark="a.example.com" Margin="0,0,8,8" />
+          <Button x:Name="TestButton" Classes="btn" Content="测试域名"
+                  Margin="0,0,0,8" Click="OnTest" />
+        </WrapPanel>
+        <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
+        <!-- The tester's answer, in the core's own terms: which rule matched
+             and where it sends the domain, or that nothing matched. -->
+        <Border x:Name="TestBar" Classes="notice info" IsVisible="False">
+          <TextBlock x:Name="TestText" />
+        </Border>
+      </StackPanel>
+
+      <Border x:Name="NoticeBar" Grid.Row="1" Classes="notice" IsVisible="False">
+        <TextBlock x:Name="NoticeText" />
+      </Border>
+
+      <Grid Grid.Row="2">
+        <ListBox x:Name="RuleList" Classes="transparent"
+                 SelectionMode="Single"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="models:RoutingRuleRow">
+              <Border Classes="panel" Padding="14" Margin="0,0,0,10">
+                <StackPanel Spacing="8">
+
+                  <Grid ColumnDefinitions="Auto,*">
+                    <TextBlock Text="{Binding Ordinal}" Classes="mono"
+                               VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" Classes="card-title"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                  </Grid>
+
+                  <!-- "域名后缀 example.com", i.e. the condition in words. -->
+                  <TextBlock Text="{Binding ConditionText}" Classes="muted"
+                             TextWrapping="Wrap" />
+
+                  <WrapPanel Orientation="Horizontal">
+                    <Border Classes="badge accent" IsVisible="{Binding Action.IsProxy}"
+                            Margin="0,0,6,0">
+                      <TextBlock Text="代理" />
+                    </Border>
+                    <Border Classes="badge success" IsVisible="{Binding Action.IsDirect}"
+                            Margin="0,0,6,0">
+                      <TextBlock Text="直连" />
+                    </Border>
+                    <Border Classes="badge danger" IsVisible="{Binding Action.IsBlock}"
+                            Margin="0,0,6,0">
+                      <TextBlock Text="拦截" />
+                    </Border>
+                    <Border Classes="badge" IsVisible="{Binding Action.IsGroup}"
+                            Margin="0,0,6,0">
+                      <TextBlock Text="{Binding ActionText}" />
+                    </Border>
+                    <Border Classes="badge warning" IsVisible="{Binding DisabledBadgeVisible}">
+                      <TextBlock Text="已停用" />
+                    </Border>
+                  </WrapPanel>
+
+                  <WrapPanel Orientation="Horizontal">
+                    <Button Classes="btn sm" Content="{Binding ToggleLabel}"
+                            Margin="0,0,6,6" Click="OnToggle" />
+                    <!-- At either end the arrow is disabled instead of failing
+                         after the click. -->
+                    <Button Classes="btn sm" Content="上移"
+                            IsEnabled="{Binding CanMoveUp}" Margin="0,0,6,6"
+                            Click="OnMoveUp" />
+                    <Button Classes="btn sm" Content="下移"
+                            IsEnabled="{Binding CanMoveDown}" Margin="0,0,6,6"
+                            Click="OnMoveDown" />
+                    <Button Classes="btn sm" Content="编辑"
+                            Margin="0,0,6,6" Click="OnEdit" />
+                    <Button Classes="danger sm" Content="删除"
+                            Margin="0,0,0,6" Click="OnDelete" />
+                  </WrapPanel>
+
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
+          <TextBlock Text="还没有分流规则" Classes="card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="新建一条，比如「域名后缀 example.com → 直连」。"
+                     Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+        </StackPanel>
+      </Grid>
+
+    </Grid>
+
+    <!-- Create / edit. One overlay, two entry points: an id carried in _editing
+         decides whether the save creates or replaces. -->
+    <Grid x:Name="FormLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="FormCard" Classes="dialog" MaxWidth="460" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Classes="form">
+
+            <TextBlock x:Name="FormTitle" Text="新建规则" FontSize="16"
+                       FontWeight="SemiBold" />
+            <TextBlock Text="规则按列表顺序从上往下匹配，第一条命中的决定出口。"
+                       Classes="muted" TextWrapping="Wrap" />
+
+            <StackPanel>
+              <TextBlock Text="规则名" Classes="field-label" />
+              <TextBox x:Name="FormName" Classes="input" Watermark="例如 公司内网直连" />
+            </StackPanel>
+
+            <StackPanel>
+              <TextBlock Text="条件类型" Classes="field-label" />
+              <ComboBox x:Name="FormKind" Classes="input" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="models:MatcherKind">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel>
+              <TextBlock Text="条件值" Classes="field-label" />
+              <TextBox x:Name="FormValue" Classes="input" Watermark="example.com" />
+              <TextBlock x:Name="FormValueHint" Classes="muted" Margin="0,4,0,0"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel>
+              <TextBlock Text="动作" Classes="field-label" />
+              <Border Classes="seg" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="SegProxy" Content="代理" Click="OnActionPick" />
+                  <Button x:Name="SegDirect" Content="直连" Click="OnActionPick" />
+                  <Button x:Name="SegBlock" Content="拦截" Click="OnActionPick" />
+                </StackPanel>
+              </Border>
+              <TextBlock x:Name="FormActionHint" Classes="muted" Margin="0,4,0,0"
+                         TextWrapping="Wrap" IsVisible="False" />
+            </StackPanel>
+
+            <TextBlock x:Name="FormError" Classes="field-error" IsVisible="False" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+              <Button Classes="btn" Content="取消" Click="OnFormCancel" />
+              <Button x:Name="FormSubmit" Classes="primary" Content="保存" Click="OnFormSubmit" />
+            </StackPanel>
+
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Delete confirmation: the row's name and condition, so the wrong row is
+         visible before it goes. -->
+    <Grid x:Name="ConfirmLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="ConfirmCard" Classes="dialog" MaxWidth="420" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Classes="form">
+          <TextBlock Text="删除这条规则？" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock x:Name="ConfirmText" Classes="muted" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="btn" Content="取消" Click="OnConfirmCancel" />
+            <Button x:Name="ConfirmDelete" Classes="danger" Content="删除"
+                    Click="OnConfirmDelete" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+  </Grid>
+</UserControl>

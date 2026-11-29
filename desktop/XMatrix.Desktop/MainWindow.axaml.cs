@@ -19,12 +19,17 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<NodeItem> _nodes = [];
     private readonly ObservableCollection<SubscriptionItem> _subscriptions = [];
     private readonly ObservableCollection<ProfileItem> _profiles = [];
+    private readonly ObservableCollection<RoutingRule> _rules = [];
+    private readonly ObservableCollection<RuleSet> _ruleSets = [];
+    private readonly ObservableCollection<GeoAsset> _geoAssets = [];
     private readonly Dictionary<string, Control> _pages = [];
     private Button[] _navButtons = [];
     private HomeView _homeView = null!;
     private NodesView _nodesView = null!;
     private SubscriptionsView _subscriptionsView = null!;
     private ProfilesView _profilesView = null!;
+    private RoutingView _routingView = null!;
+    private RuleSetsView _ruleSetsView = null!;
     private CoreClient? _client;
     private CoreStatus? _status;
     private string? _mode;
@@ -35,14 +40,12 @@ public partial class MainWindow : Window
     /// <summary>
     /// The pages still waiting for their slice. Title/subtitle come from the
     /// Vue router's zh strings; the note says what lands there and nothing here
-    /// pretends to be a working control. Profiles and subscriptions graduated
-    /// to real views in slice 2 and are built separately in BuildPages.
+    /// pretends to be a working control. Profiles/subscriptions graduated in
+    /// slice 2, routing/ruleSets in slice 3 and are built in BuildPages.
     /// </summary>
     private static readonly Dictionary<string, (string Title, string Subtitle, string Note)> Placeholders = new()
     {
-        ["routing"] = ("路由", "分流规则", "规则编辑要等 P2 之后接入。"),
         ["groups"] = ("策略组", "把几个节点打包成一个出口", "策略组编辑要等 P2 之后接入。"),
-        ["ruleSets"] = ("规则集", "远程域名与 IP 列表", "规则集管理要等 P2 之后接入。"),
         ["connections"] = ("连接", "实时连接与流量", "连接列表要等 P2 之后接入。"),
         ["logs"] = ("日志", "内核自己写下的每一行", "日志流要等 P2 之后接入。"),
         ["settings"] = ("设置", "端口、模式与系统集成", "设置编辑要等 P2 之后接入；这里现在只读地显示 core 端点。"),
@@ -142,11 +145,32 @@ public partial class MainWindow : Window
         _profilesView.RenameRequested += async (_, args) => await RenameProfileAsync(args.Item, args.Name);
         _profilesView.DeleteRequested += async (_, item) => await DeleteProfileAsync(item);
         _profilesView.SwitchRequested += async (_, item) => await SwitchProfileAsync(item);
+        _profilesView.MergeRequested += async (_, args) => await SetProfileMergeAsync(args.Item, args.Text);
+
+        _routingView = new RoutingView();
+        _routingView.RefreshRequested += async (_, _) => await RefreshAsync();
+        _routingView.SaveRequested += async (_, rule) => await SaveRuleAsync(rule);
+        _routingView.TestRequested += async (_, domain) => await TestDomainAsync(domain);
+        _routingView.MoveRequested += async (_, args) => await MoveRuleAsync(args.Id, args.Delta);
+        _routingView.ToggleRequested += async (_, id) => await ToggleRuleAsync(id);
+        _routingView.DeleteRequested += async (_, rule) => await DeleteRuleAsync(rule);
+
+        _ruleSetsView = new RuleSetsView();
+        _ruleSetsView.RefreshRequested += async (_, _) => await RefreshAsync();
+        _ruleSetsView.CreateRequested += async (_, args) => await CreateRuleSetAsync(args.Name, args.Url);
+        _ruleSetsView.ToggleRequested += async (_, id) => await ToggleRuleSetAsync(id);
+        _ruleSetsView.RefreshSetRequested += async (_, id) => await RefreshRuleSetAsync(id);
+        _ruleSetsView.SetTextRequested += async (_, args) => await SetRuleSetTextAsync(args.Id, args.Text);
+        _ruleSetsView.RenameRequested += async (_, args) => await RenameRuleSetAsync(args.Set, args.Name, args.Url);
+        _ruleSetsView.DeleteRequested += async (_, set) => await DeleteRuleSetAsync(set);
+        _ruleSetsView.UpdateGeoRequested += async (_, _) => await UpdateGeoAssetsAsync();
 
         _pages["home"] = _homeView;
         _pages["nodes"] = _nodesView;
         _pages["subscriptions"] = _subscriptionsView;
         _pages["profiles"] = _profilesView;
+        _pages["routing"] = _routingView;
+        _pages["ruleSets"] = _ruleSetsView;
 
         foreach (var (page, meta) in Placeholders)
         {
@@ -442,6 +466,8 @@ public partial class MainWindow : Window
             "nodes" => ("节点", "节点、策略组与延迟"),
             "subscriptions" => ("订阅", "机场链接与自动更新"),
             "profiles" => ("配置", "一套节点与规则叫一个配置"),
+            "routing" => ("路由", "分流规则的顺序与出口"),
+            "ruleSets" => ("规则集", "域名与 IP 列表、Geo 数据"),
             _ => Placeholders.TryGetValue(page, out var meta)
                 ? (meta.Title, meta.Subtitle)
                 : (page, string.Empty),
@@ -495,6 +521,21 @@ public partial class MainWindow : Window
             // successful call and an empty other page would be half true.
             ReplaceAll(_subscriptions, await _client.GetSubscriptionsAsync());
             ReplaceAll(_profiles, await _client.GetProfilesAsync());
+
+            // Slice 3. Rules and rule sets ride the same channel and are part of
+            // the same snapshot; the geo files only back the rule-set page's
+            // bottom section, so a failure there must not empty the page.
+            ReplaceAll(_rules, await _client.GetRulesAsync());
+            ReplaceAll(_ruleSets, await _client.GetRuleSetsAsync());
+            try
+            {
+                ReplaceAll(_geoAssets, await _client.GetGeoAssetsAsync());
+            }
+            catch (Exception error)
+            {
+                Note(error);
+                _geoAssets.Clear();
+            }
 
             RenderConnected(endpoint, status);
         }
@@ -571,6 +612,8 @@ public partial class MainWindow : Window
         _nodesView.Render(status, _nodes);
         _subscriptionsView.Render(true, _subscriptions);
         _profilesView.Render(true, _profiles);
+        _routingView.Render(true, _rules);
+        _ruleSetsView.Render(true, _ruleSets, _geoAssets);
     }
 
     private void ShowCoreDown(string message)
@@ -582,6 +625,9 @@ public partial class MainWindow : Window
         _nodes.Clear();
         _subscriptions.Clear();
         _profiles.Clear();
+        _rules.Clear();
+        _ruleSets.Clear();
+        _geoAssets.Clear();
 
         StatusPill.Classes.Set("accent", false);
         StatusPill.Classes.Set("danger", true);
@@ -598,6 +644,8 @@ public partial class MainWindow : Window
         _nodesView.Render(null, _nodes);
         _subscriptionsView.Render(false, _subscriptions);
         _profilesView.Render(false, _profiles);
+        _routingView.Render(false, _rules);
+        _ruleSetsView.Render(false, _ruleSets, _geoAssets);
     }
 
     private async Task StartSelectedAsync()
@@ -863,6 +911,382 @@ public partial class MainWindow : Window
             Log($"切换配置失败 {item.Name}：{error.GetType().Name}: {error.Message}");
             _profilesView.ShowNotice($"切换失败：{error.Message}", true);
             StatusText.Text = $"切换失败：{error.Message}";
+        }
+    }
+
+    /// <summary>
+    /// The merge text is written verbatim: the core parses the YAML, and its own
+    /// sentence about the bad line comes back inside the overlay so the text can
+    /// be fixed where it was typed. An empty box clears the override.
+    /// </summary>
+    private async Task SetProfileMergeAsync(ProfileItem item, string text)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _profilesView.ShowMergeError("core 未连接，先点刷新。");
+            return;
+        }
+        try
+        {
+            var updated = await client.SetProfileMergeAsync(item.Id, text);
+            _profilesView.CloseMerge();
+            await RefreshAsync();
+            _profilesView.ShowNotice(updated.HasMerge
+                ? $"已保存「{item.Name}」的合并覆盖（{updated.MergeLineCount} 行）。"
+                : $"已清空「{item.Name}」的合并覆盖。", false);
+        }
+        catch (Exception error)
+        {
+            Log($"保存合并覆盖失败 {item.Id}：{error.GetType().Name}: {error.Message}");
+            _profilesView.ShowMergeError(error.Message);
+        }
+    }
+
+    // ---- routing -----------------------------------------------------------
+
+    /// <summary>
+    /// Upsert answers the whole table. The form stays open on failure (the core
+    /// names the field), and a new rule's id was minted in the view because the
+    /// core keys on it and never generates one.
+    /// </summary>
+    private async Task SaveRuleAsync(RoutingRule rule)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _routingView.ShowFormError("core 未连接，先点刷新。");
+            return;
+        }
+        _routingView.SetBusy(true);
+        try
+        {
+            await client.UpsertRuleAsync(rule);
+        }
+        catch (Exception error)
+        {
+            Log($"保存规则失败 {rule.Name}：{error.GetType().Name}: {error.Message}");
+            _routingView.SetBusy(false);
+            _routingView.ShowFormError(error.Message);
+            return;
+        }
+        _routingView.SetBusy(false);
+        _routingView.CloseForm();
+        await RefreshAsync();
+        _routingView.ShowNotice($"已保存规则「{rule.Name}」。", false);
+    }
+
+    private async Task TestDomainAsync(string domain)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _routingView.ShowNotice("core 未连接，无法测试域名。", true);
+            return;
+        }
+        _routingView.SetBusy(true);
+        try
+        {
+            var result = await client.TestDomainAsync(domain);
+            _routingView.ShowTestResult(domain, result);
+        }
+        catch (Exception error)
+        {
+            Log($"测试域名失败 {domain}：{error.GetType().Name}: {error.Message}");
+            _routingView.ShowNotice($"测试失败：{error.Message}", true);
+        }
+        finally
+        {
+            _routingView.SetBusy(false);
+        }
+    }
+
+    private async Task MoveRuleAsync(string id, int delta)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _routingView.ShowNotice("core 未连接，无法调整顺序。", true);
+            return;
+        }
+        try
+        {
+            // The move route answers the reordered table; rendering it avoids a
+            // full refresh for one swapped pair.
+            ReplaceAll(_rules, await client.MoveRuleAsync(id, delta));
+            _routingView.Render(true, _rules);
+        }
+        catch (Exception error)
+        {
+            Log($"调整规则顺序失败 {id}：{error.GetType().Name}: {error.Message}");
+            _routingView.ShowNotice($"调整顺序失败：{error.Message}", true);
+        }
+    }
+
+    private async Task ToggleRuleAsync(string id)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _routingView.ShowNotice("core 未连接，无法停用规则。", true);
+            return;
+        }
+        try
+        {
+            ReplaceAll(_rules, await client.ToggleRuleAsync(id));
+            _routingView.Render(true, _rules);
+        }
+        catch (Exception error)
+        {
+            Log($"切换规则启用状态失败 {id}：{error.GetType().Name}: {error.Message}");
+            _routingView.ShowNotice($"切换失败：{error.Message}", true);
+        }
+    }
+
+    private async Task DeleteRuleAsync(RoutingRule rule)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _routingView.CloseConfirm();
+            _routingView.ShowNotice("core 未连接，无法删除规则。", true);
+            return;
+        }
+        try
+        {
+            await client.DeleteRuleAsync(rule.Id);
+            _routingView.CloseConfirm();
+            await RefreshAsync();
+            _routingView.ShowNotice($"已删除规则「{rule.Name}」。", false);
+        }
+        catch (Exception error)
+        {
+            _routingView.CloseConfirm();
+            _routingView.ShowNotice($"删除失败：{error.Message}", true);
+        }
+    }
+
+    // ---- rule sets ---------------------------------------------------------
+
+    private async Task CreateRuleSetAsync(string name, string url)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _ruleSetsView.ShowCreateError("core 未连接，先点刷新。");
+            return;
+        }
+        _ruleSetsView.SetBusy(true);
+        try
+        {
+            await client.CreateRuleSetAsync(name, url);
+        }
+        catch (Exception error)
+        {
+            Log($"新建规则集失败 {name}：{error.GetType().Name}: {error.Message}");
+            _ruleSetsView.SetBusy(false);
+            _ruleSetsView.ShowCreateError(error.Message);
+            return;
+        }
+        _ruleSetsView.SetBusy(false);
+        _ruleSetsView.CloseCreate();
+        await RefreshAsync();
+        _ruleSetsView.ShowNotice(string.IsNullOrWhiteSpace(url)
+            ? $"已新建本地集「{name}」：用「编辑正文」往里填域名或 IP。"
+            : $"已新建远程集「{name}」：点「刷新」把列表拉下来。", false);
+    }
+
+    private async Task ToggleRuleSetAsync(string id)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _ruleSetsView.ShowNotice("core 未连接，无法停用规则集。", true);
+            return;
+        }
+        try
+        {
+            ReplaceAll(_ruleSets, await client.ToggleRuleSetAsync(id));
+            _ruleSetsView.Render(true, _ruleSets, _geoAssets);
+        }
+        catch (Exception error)
+        {
+            Log($"切换规则集启用状态失败 {id}：{error.GetType().Name}: {error.Message}");
+            _ruleSetsView.ShowNotice($"切换失败：{error.Message}", true);
+        }
+    }
+
+    /// <summary>
+    /// Network work: the core downloads the list, so this takes as long as the
+    /// remote server does. The whole page is disabled meanwhile — a second click
+    /// would race the first download.
+    /// </summary>
+    private async Task RefreshRuleSetAsync(string id)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _ruleSetsView.ShowNotice("core 未连接，无法更新规则集。", true);
+            return;
+        }
+        var set = _ruleSets.FirstOrDefault(item => item.Id == id);
+        _ruleSetsView.SetBusy(true);
+        StatusText.Text = $"正在拉取「{set?.Name}」的列表…";
+        try
+        {
+            var updated = await client.RefreshRuleSetAsync(id);
+            await RefreshAsync();
+            string done = $"已更新「{updated.Name}」：{updated.EntryText} · {updated.UpdatedText}";
+            if (!string.IsNullOrEmpty(updated.LastError))
+            {
+                done += $"（core 记录了：{updated.LastError}）";
+            }
+            _ruleSetsView.ShowNotice(done, false);
+            StatusText.Text = done;
+        }
+        catch (Exception error)
+        {
+            Log($"更新规则集失败 {id}：{error.GetType().Name}: {error.Message}");
+            _ruleSetsView.ShowNotice($"更新失败：{error.Message}", true);
+            StatusText.Text = $"更新规则集失败：{error.Message}";
+        }
+        finally
+        {
+            _ruleSetsView.SetBusy(false);
+        }
+    }
+
+    private async Task SetRuleSetTextAsync(string id, string text)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _ruleSetsView.ShowTextError("core 未连接，先点刷新。");
+            return;
+        }
+        _ruleSetsView.SetBusy(true);
+        try
+        {
+            var updated = await client.SetRuleSetTextAsync(id, text);
+            _ruleSetsView.SetBusy(false);
+            _ruleSetsView.CloseText();
+            await RefreshAsync();
+            _ruleSetsView.ShowNotice($"已整份替换「{updated.Name}」的正文：现在 {updated.EntryCount} 条。", false);
+        }
+        catch (Exception error)
+        {
+            // An unparseable line comes back as the core's 400 sentence; the
+            // overlay stays open so the text can be corrected.
+            Log($"写入规则集正文失败 {id}：{error.GetType().Name}: {error.Message}");
+            _ruleSetsView.SetBusy(false);
+            _ruleSetsView.ShowTextError(error.Message);
+        }
+    }
+
+    /// <summary>
+    /// Rename is an upsert of the same row: the core has no narrower route, so
+    /// every other field is sent back unchanged. `source` follows the URL — a
+    /// local set given an address becomes a remote one.
+    /// </summary>
+    private async Task RenameRuleSetAsync(RuleSet set, string name, string url)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _ruleSetsView.ShowRenameError("core 未连接，先点刷新。");
+            return;
+        }
+        string trimmed = (url ?? string.Empty).Trim();
+        var payload = new RuleSet
+        {
+            Id = set.Id,
+            Name = name,
+            Enabled = set.Enabled,
+            Source = trimmed.Length == 0 ? "local" : "remote",
+            Url = trimmed,
+            UpdateIntervalMinutes = set.UpdateIntervalMinutes,
+            UpdatedAtMs = set.UpdatedAtMs,
+            EntryCount = set.EntryCount,
+            LastError = set.LastError,
+        };
+        _ruleSetsView.SetBusy(true);
+        try
+        {
+            await client.UpsertRuleSetAsync(payload);
+        }
+        catch (Exception error)
+        {
+            Log($"改名规则集失败 {set.Id}：{error.GetType().Name}: {error.Message}");
+            _ruleSetsView.SetBusy(false);
+            _ruleSetsView.ShowRenameError(error.Message);
+            return;
+        }
+        _ruleSetsView.SetBusy(false);
+        _ruleSetsView.CloseRename();
+        await RefreshAsync();
+        _ruleSetsView.ShowNotice($"已把规则集「{set.Name}」改成「{name}」。", false);
+    }
+
+    private async Task DeleteRuleSetAsync(RuleSet set)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _ruleSetsView.CloseConfirm();
+            _ruleSetsView.ShowNotice("core 未连接，无法删除规则集。", true);
+            return;
+        }
+        try
+        {
+            await client.DeleteRuleSetAsync(set.Id);
+            _ruleSetsView.CloseConfirm();
+            await RefreshAsync();
+            _ruleSetsView.ShowNotice($"已删除规则集「{set.Name}」。", false);
+        }
+        catch (Exception error)
+        {
+            _ruleSetsView.CloseConfirm();
+            _ruleSetsView.ShowNotice($"删除失败：{error.Message}", true);
+        }
+    }
+
+    /// <summary>
+    /// Downloads tens of MB from GitHub. The 5-second client would time out
+    /// mid-write, so CoreClient sends this one on its slow pool; here the page
+    /// stays disabled and the status bar says what is happening.
+    /// </summary>
+    private async Task UpdateGeoAssetsAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _ruleSetsView.ShowNotice("core 未连接，无法更新 geo 文件。", true);
+            return;
+        }
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        _ruleSetsView.SetBusy(true);
+        StatusText.Text = "正在更新 Geo 数据文件（要联网下载，可能几分钟）…";
+        try
+        {
+            var result = await client.UpdateGeoAssetsAsync();
+            await RefreshAsync();
+            _ruleSetsView.ShowNotice(result.Summary(), false);
+            StatusText.Text = result.Summary();
+        }
+        catch (Exception error)
+        {
+            Log($"更新 geo 文件失败：{error.GetType().Name}: {error.Message}");
+            _ruleSetsView.ShowNotice($"更新失败：{error.Message}", true);
+            StatusText.Text = $"更新 geo 文件失败：{error.Message}";
+        }
+        finally
+        {
+            _busy = false;
+            _ruleSetsView.SetBusy(false);
         }
     }
 
