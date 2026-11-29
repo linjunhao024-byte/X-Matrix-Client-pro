@@ -60,6 +60,28 @@ public sealed record NodeLatency(string Id, int? Ms, string? Error);
 public sealed record NodeProbe(int? DelayMs, long At, string Kind);
 
 /// <summary>
+/// Answer of <c>POST /import/import_preview</c>: what the core could parse.
+/// Nothing here has been written yet; the dialog shows these four counts.
+/// </summary>
+public sealed record ImportPreviewResult(
+    IReadOnlyList<NodeDocument> Nodes,
+    IReadOnlyList<string> Skipped,
+    IReadOnlyList<string> Groups,
+    IReadOnlyList<string> Rules);
+
+/// <summary>
+/// Answer of <c>POST /import/import_nodes</c>: what the core actually wrote.
+/// <see cref="Nodes"/> is the full list after the write, in server order.
+/// </summary>
+public sealed record ImportOutcome(
+    int Imported,
+    int Duplicates,
+    int Groups,
+    int Rules,
+    IReadOnlyList<string> Skipped,
+    IReadOnlyList<NodeDocument> Nodes);
+
+/// <summary>
 /// The five routes from the P0 task, typed for the window. One instance per
 /// core endpoint; disposing it releases the loopback connection pool.
 /// </summary>
@@ -144,6 +166,84 @@ public sealed class CoreClient : IDisposable
         await EnsureSuccessAsync(response, cancellationToken);
         return NodeDocument.ParseList(await response.Content.ReadAsStringAsync(cancellationToken));
     }
+
+    /// <summary>
+    /// Parse the typed text without writing anything. The core decides whether
+    /// it is a line-per-link list or a whole Clash / sing-box document; the
+    /// window must not guess, so the raw string is sent unchanged.
+    /// </summary>
+    public async Task<ImportPreviewResult> ImportPreviewAsync(
+        string text,
+        CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { text });
+        using var response = await _http.PostAsync("import/import_preview", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var json = await response.Content.ReadAsStringAsync(cancellationToken);
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        return new ImportPreviewResult(
+            ParseNodeArray(root, "nodes"),
+            ReadStringArray(root, "skipped"),
+            ReadStringArray(root, "groups"),
+            ReadStringArray(root, "rules"));
+    }
+
+    /// <summary>
+    /// Write what <see cref="ImportPreviewAsync"/> saw. The core de-duplicates
+    /// by name + server + port, so <see cref="ImportOutcome.Imported"/> can be
+    /// smaller than the preview count — the dialog reports both numbers.
+    /// </summary>
+    public async Task<ImportOutcome> ImportNodesAsync(
+        string text,
+        CancellationToken cancellationToken = default)
+    {
+        using var body = JsonBody(new { text });
+        using var response = await _http.PostAsync("import/import_nodes", body, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var json = await response.Content.ReadAsStringAsync(cancellationToken);
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        return new ImportOutcome(
+            ReadCount(root, "imported"),
+            ReadCount(root, "duplicates"),
+            ReadCount(root, "groups"),
+            ReadCount(root, "rules"),
+            ReadStringArray(root, "skipped"),
+            ParseNodeArray(root, "nodes"));
+    }
+
+    private static List<NodeDocument> ParseNodeArray(JsonElement root, string name)
+        => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
+            ? NodeDocument.ParseList(value.GetRawText())
+            : [];
+
+    private static List<string> ReadStringArray(JsonElement root, string name)
+    {
+        var items = new List<string>();
+        if (!root.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Array)
+        {
+            return items;
+        }
+
+        foreach (var element in value.EnumerateArray())
+        {
+            if (element.ValueKind == JsonValueKind.String)
+            {
+                items.Add(element.GetString() ?? string.Empty);
+            }
+        }
+
+        return items;
+    }
+
+    /// <summary>The core counts with f64 on the wire; the window only shows whole numbers.</summary>
+    private static int ReadCount(JsonElement root, string name)
+        => root.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.Number
+            && value.TryGetDouble(out var number)
+            ? (int)Math.Round(number)
+            : 0;
 
     public async Task<List<NodeDocument>> DeleteNodesAsync(
         IReadOnlyList<string> ids,

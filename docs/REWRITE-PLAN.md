@@ -99,3 +99,4 @@
 | 2026-11-29 | **P3 切片 4：三语基础设施 + 外壳文案** | 新 `Services/Loc.cs`（`Current/T/Changed/SetLanguage`，查不到→zh→键名）、`Services/LocUi.cs`、`desktop/tools/gen_i18n.py`（从 `scripts/i18n-pairs.json` 生成三份 873 键 json，字节稳定）、`Resources/i18n/{zh,en,tw}.json`（EmbeddedResource）、`Services/ShellUi.cs` 加 `Language`、`MainWindow.axaml` 11 个导航按钮补 `AutomationId=nav-*` 并本地化侧栏/页头/底栏 | 云电脑实测（§79，12 条判据）：`English` → 侧栏 `Home/Nodes/…/About`、`shell-ui.json` `{"language":"en"}`；`繁體中文` → `首頁/節點/…/關於`、`language:tw`；**杀掉壳重开仍是繁体**；切回简体正常；每轮 `ProxyEnable=0x0`。当场修掉字典缺陷：`nav.profiles` 与 `nav.settings` 的繁体都是「設定」→ 改成「設定檔」并重生成两版字典。未验：页面正文（大部分仍中文）、分组标题、英文/繁体窄窗排版 |
 | P4 切片 1 | 代理模式 / 保存闭环 / stale / 还原系统代理 | ✅ 2026-11-29（§80） |
 | P4 切片 2 | 节点页的增/改/删/排序/标签/探测 | ✅ 2026-11-29（§81） |
+| P4 切片 3 | 节点导入（粘贴 / 剪贴板 / 文件 → 预览 → 写入） | ✅ 2026-11-29（§82） |

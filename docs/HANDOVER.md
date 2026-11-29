@@ -1,4 +1,9 @@
-# 交接清单（X-Matrix Client Pro）
+### §0.38 P4 切片 3：节点导入（预览 → 写入）
+
+- 交付：节点页工具栏「导入」(`node-import`) 打开对话框，多行文本框 (`import-text`)、`import-paste`（Avalonia `TopLevel.Clipboard`）、`import-file`（`StorageProvider.OpenFilePickerAsync`，UTF-8）、`import-preview`/`import-confirm`/`import-cancel`/`import-preview-box`/`import-error`；预览四行（可导入 N / 跳过逐行 / 组名 / 规则逐条），0 节点时写「没有解析出节点」并列出跳过原文；确认后按 `imported/duplicates/groups/rules` 拼一句结果并用返回列表重画。
+- 通道：`/import/import_preview`、`/import/import_nodes`（`TextArgs{text}`；`ImportOutcome{imported,duplicates,groups,rules,skipped,nodes}`）。
+- 真机 11 条判据全过（一条合法+一行垃圾 → 1/1；重复导入 0 新增 1 跳过；整份 Clash 出 2 节点 1 组 1 规则；`hello world` → 没有解析出节点且确认按钮禁用），见 `docs/ACCEPTANCE.md` §82。
+- 已知：预览框限高 160 内部滚动，规则行可能被切半行；core 在存档已有规则时会整段跳过规则（界面暂未提示）；对话框文案纯中文（S13 补三语）。# 交接清单（X-Matrix Client Pro）
 
 > 写于 2026-11-23 11:20（Asia/Shanghai），交接时的真实状态。工作区：`D:\GitHub-Warehouse\X-Matrix-Client-Pro`
 > 目标（用户原话，长期有效）：**功能与前端设计追平 V2RayN / Clash**，做得比它们更干净。

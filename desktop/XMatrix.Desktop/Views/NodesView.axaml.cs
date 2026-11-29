@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
+using System.Text;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using XMatrix.Desktop.Models;
 using XMatrix.Desktop.Services;
 
@@ -18,6 +22,12 @@ public sealed record NodeTagRequest(IReadOnlyList<string> Ids, string Tag, bool 
 /// <summary>Asks the host to upsert the parsed document (empty id = new node).</summary>
 public sealed record NodeSaveRequest(NodeDocument Node);
 
+/// <summary>Asks the host to parse the import text without writing anything.</summary>
+public sealed record NodeImportPreviewRequest(string Text);
+
+/// <summary>Asks the host to import the text for real.</summary>
+public sealed record NodeImportRequest(string Text);
+
 public partial class NodesView : UserControl
 {
     private readonly ObservableCollection<NodeItem> _visible = [];
@@ -27,12 +37,17 @@ public partial class NodesView : UserControl
     private string _engineKind = "xray";
     private IReadOnlyList<string>? _pendingDelete;
 
+    // The last successful preview of ImportText. Confirm is only allowed while
+    // this describes exactly the text in the box; any edit drops it.
+    private ImportPreviewResult? _importPreview;
+
     public NodesView()
     {
         InitializeComponent();
 
         NodeList.ItemsSource = _visible;
         SearchBox.TextChanged += (_, _) => ApplyFilter();
+        ImportText.TextChanged += OnImportTextChanged;
         _ready = true;
     }
 
@@ -57,6 +72,10 @@ public partial class NodesView : UserControl
     public event EventHandler<NodeTagRequest>? TagRequested;
 
     public event EventHandler<NodeSaveRequest>? SaveRequested;
+
+    public event EventHandler<NodeImportPreviewRequest>? ImportPreviewRequested;
+
+    public event EventHandler<NodeImportRequest>? ImportRequested;
 
     /// <summary>Which kernel the user wants this list driven by ("xray" / "sing-box").</summary>
     public string EngineKind
@@ -114,6 +133,14 @@ public partial class NodesView : UserControl
         ClearProbesButton.IsEnabled = !busy;
         NodeList.IsEnabled = !busy;
         FormSave.IsEnabled = !busy;
+        // The import dialog's controls follow the same lock, but confirm also
+        // needs a live preview of the current text.
+        ImportText.IsEnabled = !busy;
+        ImportPaste.IsEnabled = !busy;
+        ImportFile.IsEnabled = !busy;
+        ImportPreviewButton.IsEnabled = !busy;
+        ImportCancelButton.IsEnabled = !busy;
+        ImportConfirmButton.IsEnabled = !busy && _importPreview is { Nodes.Count: > 0 };
         UpdateBatchState();
     }
 
@@ -175,6 +202,100 @@ public partial class NodesView : UserControl
         TagRemove.IsEnabled = true;
     }
 
+    public void OpenImport()
+    {
+        ImportText.Text = string.Empty;
+        _importPreview = null;
+        ImportPreviewBox.IsVisible = false;
+        ImportPreviewText.Text = string.Empty;
+        ImportError.Text = string.Empty;
+        ImportError.IsVisible = false;
+        ImportConfirmButton.IsEnabled = false;
+        ImportLayer.IsVisible = true;
+        SizeDialogs();
+        ImportText.Focus();
+    }
+
+    public void CloseImport()
+    {
+        ImportLayer.IsVisible = false;
+        _importPreview = null;
+        ImportText.Text = string.Empty;
+        ImportPreviewBox.IsVisible = false;
+        ImportPreviewText.Text = string.Empty;
+        ImportError.Text = string.Empty;
+        ImportError.IsVisible = false;
+        ImportConfirmButton.IsEnabled = false;
+    }
+
+    /// <summary>
+    /// Paint the four-line preview the core returned. <c>null</c> clears it.
+    /// A zero-node answer is valid but not writable: the box says the core
+    /// parsed nothing, and confirm stays disabled so a stray click writes
+    /// nothing (P4S3 criterion 6).
+    /// </summary>
+    public void ShowImportPreview(ImportPreviewResult? preview)
+    {
+        _importPreview = preview;
+        if (preview is null)
+        {
+            ImportPreviewBox.IsVisible = false;
+            ImportPreviewText.Text = string.Empty;
+            ImportConfirmButton.IsEnabled = false;
+            return;
+        }
+
+        var lines = new List<string>
+        {
+            preview.Nodes.Count == 0 ? "没有解析出节点" : $"可导入 {preview.Nodes.Count} 个节点",
+        };
+
+        if (preview.Skipped.Count > 0)
+        {
+            lines.Add($"跳过 {preview.Skipped.Count} 行");
+            lines.AddRange(preview.Skipped.Select(line => $"  · {line}"));
+        }
+        else
+        {
+            lines.Add("跳过 0 行");
+        }
+
+        if (preview.Groups.Count > 0)
+        {
+            lines.Add($"组 {preview.Groups.Count} 个");
+            lines.AddRange(preview.Groups.Select(name => $"  · {name}"));
+        }
+        else
+        {
+            lines.Add("组 0 个");
+        }
+
+        if (preview.Rules.Count > 0)
+        {
+            lines.Add($"规则 {preview.Rules.Count} 条");
+            lines.AddRange(preview.Rules.Select(rule => $"  · {rule}"));
+        }
+        else
+        {
+            lines.Add("规则 0 条");
+        }
+
+        ImportPreviewText.Text = string.Join(Environment.NewLine, lines);
+        ImportPreviewBox.IsVisible = true;
+        ImportError.Text = string.Empty;
+        ImportError.IsVisible = false;
+        ImportConfirmButton.IsEnabled = !_busy && preview.Nodes.Count > 0;
+    }
+
+    /// <summary>Show a failure verbatim. A failed preview invalidates what was on screen.</summary>
+    public void ShowImportError(string message)
+    {
+        ImportError.Text = message;
+        ImportError.IsVisible = !string.IsNullOrEmpty(message);
+        _importPreview = null;
+        ImportConfirmButton.IsEnabled = false;
+    }
+
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
@@ -195,6 +316,7 @@ public partial class NodesView : UserControl
         EditorCard.MaxHeight = max;
         ConfirmCard.MaxHeight = max;
         TagCard.MaxHeight = max;
+        ImportCard.MaxHeight = max;
     }
 
     private void UpdateSegments()
@@ -293,6 +415,162 @@ public partial class NodesView : UserControl
         }
 
         OpenNewEditor();
+    }
+
+    private void OnImportOpen(object? sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        OpenImport();
+    }
+
+    private void OnImportTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        // An edit after a preview means the preview no longer describes what
+        // would be written; drop it instead of letting confirm ship stale text.
+        if (_importPreview is null)
+        {
+            return;
+        }
+
+        _importPreview = null;
+        ImportPreviewBox.IsVisible = false;
+        ImportPreviewText.Text = string.Empty;
+        ImportConfirmButton.IsEnabled = false;
+    }
+
+    private async void OnImportPaste(object? sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null)
+        {
+            ShowImportError("这个窗口拿不到剪贴板。");
+            return;
+        }
+
+        try
+        {
+            // Avalonia 11.3 obsolete IClipboard.GetTextAsync in favour of this
+            // extension (it returns null instead of throwing on an empty board).
+            var text = await clipboard.TryGetTextAsync();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                ShowImportError("剪贴板里没有文本。");
+                return;
+            }
+
+            ImportText.Text = text;
+            ImportText.Focus();
+        }
+        catch (Exception error)
+        {
+            ShowImportError(error.Message);
+        }
+    }
+
+    private async void OnImportFile(object? sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null)
+        {
+            ShowImportError("这个窗口拿不到文件选择器。");
+            return;
+        }
+
+        try
+        {
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "选择要导入的配置文件",
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("配置文件")
+                    {
+                        Patterns = ["*.yaml", "*.yml", "*.json", "*.txt", "*.conf"],
+                    },
+                ],
+            });
+            if (files.Count == 0)
+            {
+                return;
+            }
+
+            await using var stream = await files[0].OpenReadAsync();
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            var text = await reader.ReadToEndAsync();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                ShowImportError("文件是空的。");
+                return;
+            }
+
+            ImportText.Text = text;
+            ImportText.Focus();
+        }
+        catch (Exception error)
+        {
+            // The exception's own sentence, not a rewritten one.
+            ShowImportError(error.Message);
+        }
+    }
+
+    private void OnImportPreview(object? sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        var text = ImportText.Text ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            ShowImportError("请先粘贴、输入或选择要导入的内容。");
+            return;
+        }
+
+        ShowImportError(string.Empty);
+        ImportPreviewRequested?.Invoke(this, new NodeImportPreviewRequest(text));
+    }
+
+    private void OnImportConfirm(object? sender, RoutedEventArgs e)
+    {
+        if (_busy || _importPreview is not { Nodes.Count: > 0 })
+        {
+            return;
+        }
+
+        var text = ImportText.Text ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            ShowImportError("请先粘贴、输入或选择要导入的内容。");
+            return;
+        }
+
+        ImportRequested?.Invoke(this, new NodeImportRequest(text));
+    }
+
+    private void OnImportCancel(object? sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        CloseImport();
     }
 
     private void OnRefresh(object? sender, RoutedEventArgs e)

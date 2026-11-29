@@ -15,6 +15,10 @@
         <WrapPanel Orientation="Horizontal">
           <Button x:Name="AddButton" AutomationProperties.AutomationId="node-add"
                   Classes="primary" Content="新建节点" Margin="0,0,8,8" Click="OnAddOpen" />
+          <!-- Import sits next to New because both add nodes; it takes a whole
+               list at once instead of one form. -->
+          <Button x:Name="ImportButton" AutomationProperties.AutomationId="node-import"
+                  Classes="btn" Content="导入" Margin="0,0,8,8" Click="OnImportOpen" />
           <Button x:Name="RefreshButton" AutomationProperties.AutomationId="node-refresh"
                   Classes="btn" Content="刷新" Margin="0,0,8,8" Click="OnRefresh" />
           <Button x:Name="TestAllButton" AutomationProperties.AutomationId="node-test-all"
@@ -449,6 +453,65 @@
                     Click="OnTagAdd" />
           </StackPanel>
         </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Import: one big text box (share links or a whole Clash / sing-box
+         document) → preview → write. Preview and confirm are separate so a
+         typo cannot write: confirm stays disabled until the core has parsed
+         the exact text now in the box. -->
+    <Grid x:Name="ImportLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="ImportCard" Classes="dialog" MaxWidth="560" Margin="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Classes="form">
+            <TextBlock Text="导入节点" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="一行一条分享链接（vless / vmess / ss / trojan / hysteria2 / tuic），或者整段 Clash / sing-box 配置。支持哪些由 core 判断。" />
+
+            <StackPanel Spacing="2">
+              <TextBlock Text="要导入的内容" Classes="field-label" />
+              <TextBox x:Name="ImportText" Classes="area" MinHeight="120" MaxHeight="200"
+                       AcceptsReturn="True" TextWrapping="Wrap"
+                       ScrollViewer.VerticalScrollBarVisibility="Auto"
+                       AutomationProperties.AutomationId="import-text"
+                       Watermark="粘贴分享链接或整段配置…" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="ImportPaste" Classes="btn" Content="从剪贴板粘贴"
+                      AutomationProperties.AutomationId="import-paste" Click="OnImportPaste" />
+              <Button x:Name="ImportFile" Classes="btn" Content="选择文件…"
+                      AutomationProperties.AutomationId="import-file" Click="OnImportFile" />
+            </StackPanel>
+
+            <!-- Bounded so a long skip list cannot push the buttons out of the
+                 card at 800 DIP: the box scrolls, the actions stay put. -->
+            <Border x:Name="ImportPreviewBox" Classes="notice info" IsVisible="False">
+              <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
+                <TextBlock x:Name="ImportPreviewText" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="import-preview-box" />
+              </ScrollViewer>
+            </Border>
+
+            <TextBlock x:Name="ImportError" Classes="field-error" IsVisible="False"
+                       TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="import-error" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button x:Name="ImportCancelButton" Classes="ghost" Content="取消"
+                      AutomationProperties.AutomationId="import-cancel" Click="OnImportCancel" />
+              <Button x:Name="ImportPreviewButton" Classes="btn" Content="预览"
+                      AutomationProperties.AutomationId="import-preview" Click="OnImportPreview" />
+              <!-- Enabled only after a successful preview of the current text. -->
+              <Button x:Name="ImportConfirmButton" Classes="primary" Content="确认导入"
+                      IsEnabled="False"
+                      AutomationProperties.AutomationId="import-confirm" Click="OnImportConfirm" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
       </Border>
     </Grid>
 

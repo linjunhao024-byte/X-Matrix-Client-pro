@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
@@ -202,6 +203,8 @@ public partial class MainWindow : Window
         _nodesView.DeleteRequested += async (_, ids) => await DeleteNodesAsync(ids);
         _nodesView.TagRequested += async (_, request) => await TagNodesAsync(request);
         _nodesView.SaveRequested += async (_, request) => await SaveNodeAsync(request);
+        _nodesView.ImportPreviewRequested += async (_, request) => await PreviewImportAsync(request);
+        _nodesView.ImportRequested += async (_, request) => await ImportNodesAsync(request);
 
         _subscriptionsView = new SubscriptionsView();
         _subscriptionsView.RefreshRequested += async (_, _) => await RefreshAsync();
@@ -3213,8 +3216,109 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task DeleteNodesAsync(IReadOnlyList<string> ids)
+    /// <summary>
+    /// Ask the core what the text parses into; nothing is written here. The
+    /// dialog paints the four counts and only then unlocks 确认导入.
+    /// </summary>
+    private async Task PreviewImportAsync(NodeImportPreviewRequest request)
     {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowImportError("core 未连接，无法预览。");
+            return;
+        }
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _nodesView.SetBusy(true);
+        StatusText.Text = "正在解析导入内容…";
+        try
+        {
+            var preview = await client.ImportPreviewAsync(request.Text);
+            _nodesView.ShowImportPreview(preview);
+            StatusText.Text = preview.Nodes.Count == 0
+                ? "预览完成：没有解析出节点。"
+                : $"预览完成：可导入 {preview.Nodes.Count} 个节点。";
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            // The core's sentence, untouched — it names the offending line.
+            _nodesView.ShowImportError(error.Message);
+            StatusText.Text = "预览失败。";
+        }
+        finally
+        {
+            _busy = false;
+            _nodesView.SetBusy(false);
+        }
+    }
+
+    private async Task ImportNodesAsync(NodeImportRequest request)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _nodesView.ShowImportError("core 未连接，无法导入。");
+            return;
+        }
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _nodesView.SetBusy(true);
+        StatusText.Text = "正在导入节点…";
+        try
+        {
+            var outcome = await client.ImportNodesAsync(request.Text);
+            ApplyNodeList(outcome.Nodes);
+            _nodesView.CloseImport();
+            await SyncNodeStatusAsync();
+
+            // One sentence, built from the core's own four counters. Zero parts
+            // are omitted so "新增 0 个策略组" never appears as noise.
+            var sentence = new StringBuilder($"导入了 {outcome.Imported} 个节点");
+            if (outcome.Duplicates > 0)
+            {
+                sentence.Append($"，跳过 {outcome.Duplicates} 个已存在的");
+            }
+            if (outcome.Groups > 0 && outcome.Rules > 0)
+            {
+                sentence.Append($"，新增 {outcome.Groups} 个策略组、{outcome.Rules} 条规则");
+            }
+            else if (outcome.Groups > 0)
+            {
+                sentence.Append($"，新增 {outcome.Groups} 个策略组");
+            }
+            else if (outcome.Rules > 0)
+            {
+                sentence.Append($"，新增 {outcome.Rules} 条规则");
+            }
+            sentence.Append('。');
+
+            _nodesView.ShowNotice(sentence.ToString(), false);
+            StatusText.Text = sentence.ToString();
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _nodesView.ShowImportError(error.Message);
+            StatusText.Text = "导入失败。";
+        }
+        finally
+        {
+            _busy = false;
+            _nodesView.SetBusy(false);
+        }
+    }
+
+    private async Task DeleteNodesAsync(IReadOnlyList<string> ids)    {
         var client = _client;
         if (client is null)
         {
