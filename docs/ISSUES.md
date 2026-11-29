@@ -18,7 +18,9 @@
 - **影响**：不影响功能，但第一印象很差，像在偷偷起后台命令；而且以管理员身份运行时更容易被注意到（同一登录会话里窗口直接绘制在桌面上）。
 - **修法**：两处 `Command::new(...)` 加 `creation_flags(CREATE_NO_WINDOW)`（做法与 `start()` 完全一致）；再抽一个 `crate::sysproc::hidden(cmd)` 之类的助手，避免以后新增调用点又漏。改完在云电脑上启动应用，用「黑窗口计数」复核：应当 0 个。
 - **补充观察（2026-11-28，用户实测）**：不只是启动那一次——**从侧栏其它页面点回首页时，同样会闪两次**。这印证了根因：`HomeView` 挂载时会为两个内核各读一次版本（`engine.versions`），每次进入首页就重新探一次，于是两闪。修法同上；顺带应把版本缓存到 store（同一进程内不重复 fork），否则每来回切一次都多两次进程创建。
-- **状态**：`未修`
+- **修法（已做，2026-11-29）**：新增 `src-tauri/src/sysproc.rs:25` 的 `hidden(program)`（Windows 下 `creation_flags(0x0800_0000)`），6 个 `Command::new` 调用点全部改走它（`engine/runtime.rs:112`、`engine/runtime.rs:1100`、`engine/temp.rs:139`、`service.rs:621`、`service.rs:723`、`services/kernel.rs:144`），三处重复的 `CREATE_NO_WINDOW` 常量与 `CommandExt` import 删除；再加 `sysproc::tests::every_spawned_program_is_hidden` 扫源码防回潮。
+- **复核**：`docs/ACCEPTANCE.md` §86——旧 core（`C:\p4s6\x-matrix.exe`）4 次读版本采到 4 条可见控制台窗口，新 core 同样 4 次 0 条；`cargo test --lib` 654。
+- **状态**：`已修并复核`
 
 ---
 
@@ -42,7 +44,9 @@
 - **根因**：同 I-01——首页每次挂载都调 `engineVersion()` 两个内核各一次，每次 `Command::output()` 都新开一个控制台。**不是启动特有**。
 - **影响**：只要在首页与其它页之间来回切，就按「2 × 次数」闪。
 - **修法**：① 两处 `Command::new` 加 `CREATE_NO_WINDOW`（同 I-01）；② 把内核版本缓存进 `src/stores/engine.ts`，同一次运行内不重复探测（版本不会中途变），首页只读缓存。
-- **状态**：`未修`
+- **修法（已做，2026-11-29）**：① 同 I-01，全部改走 `sysproc::hidden`；② 版本缓存做在 core 的 `EngineRuntime` 里（`engine/runtime.rs:1033` 的 `version()` → `version_with`，键 = 内核种类 + 路径 + 文件长度 + mtime，`:416` 的 `version_cache`），所以 Tauri 版首页与 Avalonia 壳都吃同一份缓存——留在前端 store 里的第二份缓存反而会与 core 不一致，不做。
+- **复核**：`docs/ACCEPTANCE.md` §86——新 core `xray` 第二次 43 ms（首次 832 ms）、`sing-box` 第二次 130 ms（首次 814 ms），文件长度/mtime 变才重探（单测 `a_second_version_call_does_not_spawn_again`、`a_cache_key_changes_when_the_file_changes`）。
+- **状态**：`已修并复核`
 
 ---
 

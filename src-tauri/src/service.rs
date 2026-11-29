@@ -27,7 +27,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -617,15 +617,11 @@ pub fn uninstall() -> AppResult<()> {
 /// settings page shows it, which is the only place it can be fixed.
 #[cfg(windows)]
 fn grant_users_write(dir: &Path) -> Option<String> {
-    use std::os::windows::process::CommandExt;
-
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const USERS_SID: &str = "*S-1-5-32-545";
-    let result = Command::new("icacls")
+    let result = crate::sysproc::hidden("icacls")
         .arg(dir)
         .arg("/grant")
         .arg(format!("{USERS_SID}:(OI)(CI)M"))
-        .creation_flags(CREATE_NO_WINDOW)
         .output();
     match result {
         Ok(output) if output.status.success() => None,
@@ -724,19 +720,13 @@ impl Service {
         let log_err = log.try_clone().map_err(|e| format!("复制日志句柄失败：{e}"))?;
 
         let args = kind.engine().args(&config_path.to_string_lossy());
-        let mut command = Command::new(&binary);
+        let mut command = crate::sysproc::hidden(&binary);
         command
             .args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::from(log))
             .stderr(Stdio::from(log_err))
             .env("XRAY_LOCATION_ASSET", &engines_dir);
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
         let child = command
             .spawn()
             .map_err(|e| format!("服务启动内核失败：{e}"))?;

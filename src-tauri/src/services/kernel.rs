@@ -22,7 +22,7 @@
 //! blocking thread; the core simply runs it on the request thread.
 
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -30,6 +30,7 @@ use crate::engine::release::{self, ReleaseInfo};
 use crate::engine::{EngineKind, EngineRuntime};
 use crate::error::{AppError, AppResult};
 use crate::net::remote;
+use crate::sysproc;
 use crate::services::engine as svc_engine;
 use crate::state::AppState;
 use crate::sysproxy::ProxyGuard;
@@ -138,7 +139,9 @@ fn fetch_release(kind: EngineKind, proxy: Option<u16>) -> AppResult<ReleaseInfo>
 /// kernel: this is the one check that proves the download is an executable this
 /// machine can actually start.
 fn probe_version(path: &Path) -> AppResult<String> {
-    let output = Command::new(path)
+    // A staged file is still an unknown executable: `version` runs it, so it must
+    // not be able to flash a console window either.
+    let output = sysproc::hidden(path)
         .arg("version")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

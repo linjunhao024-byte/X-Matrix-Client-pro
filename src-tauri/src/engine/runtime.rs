@@ -20,7 +20,7 @@ use std::fs;
 use std::io::Write;
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -37,6 +37,7 @@ use crate::domain::routing::RoutingRule;
 use crate::domain::settings::ProxyMode;
 use crate::domain::settings::LogLevel;
 use crate::error::{AppError, AppResult};
+use crate::sysproc;
 
 /// How long a kernel gets to open its control port.
 const READY_TIMEOUT: Duration = Duration::from_secs(8);
@@ -108,7 +109,7 @@ impl Spawner for SystemSpawner {
         let log = std::fs::File::create(log_path)?;
         let log_err = log.try_clone()?;
 
-        let mut command = Command::new(exe);
+        let mut command = sysproc::hidden(exe);
         command
             .args(args)
             .stdin(Stdio::null())
@@ -123,14 +124,6 @@ impl Spawner for SystemSpawner {
         // there made every `geosite:` / `geoip:` rule fail to load, so the
         // kernel's own folder only wins when it actually carries the files.
         command.env("XRAY_LOCATION_ASSET", asset_dir_for(exe, &self.asset_dir));
-
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            /// `CREATE_NO_WINDOW` — a kernel must never flash a console window.
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
 
         let child = command
             .spawn()
@@ -364,6 +357,39 @@ struct Running {
     via_service: bool,
 }
 
+/// What a cached version is keyed against: which file, how big it is, and when
+/// it last changed. The same path with a different length or modification time
+/// is a different binary, and the cached label would then be a lie.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct BinaryIdentity {
+    path: PathBuf,
+    length: u64,
+    /// `None` when the filesystem will not report one; the length is then the
+    /// only evidence, so a rebuilt binary of the same size keeps its old label.
+    /// That is a rare filesystem, and the alternative — never caching — is what
+    /// I-03 was about.
+    modified: Option<SystemTime>,
+}
+
+impl BinaryIdentity {
+    /// `None` when the file cannot be stat'ed: the probe still runs, it is just
+    /// not cached. Losing the cache is cheaper than inventing a failure.
+    fn read(path: &Path) -> Option<Self> {
+        let metadata = fs::metadata(path).ok()?;
+        Some(Self {
+            path: path.to_path_buf(),
+            length: metadata.len(),
+            modified: metadata.modified().ok(),
+        })
+    }
+}
+
+/// One remembered `version` answer, valid as long as [`BinaryIdentity`] holds.
+struct CachedVersion {
+    identity: BinaryIdentity,
+    version: String,
+}
+
 /// Owns at most one running kernel.
 pub struct EngineRuntime {
     spawner: Box<dyn Spawner>,
@@ -382,6 +408,12 @@ pub struct EngineRuntime {
     /// the exceptions.
     overrides: RwLock<HashMap<EngineKind, PathBuf>>,
     running: Mutex<Option<Running>>,
+    /// Kernel versions already asked for, one per kind. The home screen asks on
+    /// every page switch; without this every ask spawned the kernel again just
+    /// to read a static build line (I-03), and every spawn was a chance to flash
+    /// a console window. In-process only: it dies with this runtime, and a
+    /// replaced binary invalidates its entry through [`BinaryIdentity`].
+    version_cache: Mutex<HashMap<EngineKind, CachedVersion>>,
     last_exit_code: Mutex<Option<i32>>,
     /// Exit code of a kernel that died on its own, waiting to be announced.
     /// [`EngineRuntime::take_unexpected_exit`] drains it, so one crash is one
@@ -428,6 +460,7 @@ impl EngineRuntime {
             log_override: RwLock::new(None),
             overrides: RwLock::new(HashMap::new()),
             running: Mutex::new(None),
+            version_cache: Mutex::new(HashMap::new()),
             last_exit_code: Mutex::new(None),
             unexpected_exit: Mutex::new(None),
             service: RwLock::new(None),
@@ -1009,24 +1042,46 @@ impl EngineRuntime {
                 path.display()
             )));
         }
-        let output = Command::new(&path)
-            .arg("version")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|error| AppError::Io(format!("{} 跑不起来：{error}", path.display())))?;
-        if !output.status.success() {
-            return Err(AppError::Engine(format!(
-                "{} version 退出码 {}",
-                path.display(),
-                output.status.code().unwrap_or(-1)
-            )));
+        self.version_with(kind, &path, run_version)
+    }
+
+    /// The cache half of [`Self::version`], with the probe injectable so a test
+    /// can count how often it actually runs without a kernel on disk.
+    ///
+    /// The lock is taken twice and released before the probe: a `version`
+    /// self-report is a process start, and holding the cache across it would
+    /// serialize every caller behind a spawn.
+    fn version_with(
+        &self,
+        kind: EngineKind,
+        path: &Path,
+        run: impl FnOnce(&Path) -> AppResult<String>,
+    ) -> AppResult<String> {
+        let identity = BinaryIdentity::read(path);
+        if let Some(identity) = &identity {
+            let cache = self.version_cache.lock();
+            if let Some(cached) = cache.get(&kind) {
+                if &cached.identity == identity {
+                    return Ok(cached.version.clone());
+                }
+            }
+            // `cache` is dropped here, before the spawn below.
         }
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        first_line(&stdout).ok_or_else(|| {
-            AppError::Engine(format!("{} version 没有任何输出", path.display()))
-        })
+
+        let version = run(path)?;
+
+        // Errors are never cached: a binary that fails to start now may be
+        // startable a second later (antivirus still scanning it, for one).
+        if let Some(identity) = identity {
+            self.version_cache.lock().insert(
+                kind,
+                CachedVersion {
+                    identity,
+                    version: version.clone(),
+                },
+            );
+        }
+        Ok(version)
     }
 
     pub fn stats_channel(&self) -> Option<StatsChannel> {
@@ -1034,6 +1089,32 @@ impl EngineRuntime {
         let running = guard.as_ref()?;
         Some(running.kind.engine().stats_channel(running.endpoints))
     }
+}
+
+/// Run `<path> version` and reduce it to the kernel's own build line.
+///
+/// Hidden on purpose: the home screen asks for a version and this is a real
+/// process start, so an unmarked spawn here is one of the ways I-01 showed
+/// itself as a black window.
+fn run_version(path: &Path) -> AppResult<String> {
+    let output = sysproc::hidden(path)
+        .arg("version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|error| AppError::Io(format!("{} 跑不起来：{error}", path.display())))?;
+    if !output.status.success() {
+        return Err(AppError::Engine(format!(
+            "{} version 退出码 {}",
+            path.display(),
+            output.status.code().unwrap_or(-1)
+        )));
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    first_line(&stdout).ok_or_else(|| {
+        AppError::Engine(format!("{} version 没有任何输出", path.display()))
+    })
 }
 
 /// The first non-blank line of a kernel's `version` output.
@@ -2073,5 +2154,95 @@ A unified platform"),
         let err = h.runtime.version(EngineKind::Xray).unwrap_err();
         assert!(matches!(err, AppError::NotFound(_)));
         std::fs::remove_dir_all(&h.dir).ok();
+    }
+
+    /// I-03: the home screen asks for a version on every page switch. That
+    /// used to start the kernel again each time; a cached answer must not.
+    ///
+    /// The probe is injected here (the production `version()` passes
+    /// [`run_version`]) because a real kernel binary must never be started on
+    /// the development machine, and the existing `FakeSpawner` does not sit on
+    /// this path — `version()` reads stdout, it does not hand back a handle.
+    #[test]
+    fn a_second_version_call_does_not_spawn_again() {
+        let h = harness(false, false);
+        std::fs::create_dir_all(h.dir.join("engines")).unwrap();
+        let binary = h.dir.join("engines").join("xray.exe");
+        std::fs::write(&binary, b"fake kernel v1").unwrap();
+
+        let spawns = std::sync::atomic::AtomicUsize::new(0);
+        let mut probe = |_path: &Path| {
+            spawns.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok::<String, AppError>("Xray 26.11.9 (fake)".to_string())
+        };
+
+        let first = h
+            .runtime
+            .version_with(EngineKind::Xray, &binary, &mut probe)
+            .unwrap();
+        let second = h
+            .runtime
+            .version_with(EngineKind::Xray, &binary, &mut probe)
+            .unwrap();
+
+        assert_eq!(first, "Xray 26.11.9 (fake)");
+        assert_eq!(second, first);
+        assert_eq!(
+            spawns.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "the second call must reuse the cached line, not start the kernel again"
+        );
+
+        // A replaced binary — a real update changes the length and the mtime —
+        // must not keep the old label.
+        std::fs::write(&binary, b"fake kernel v2, longer").unwrap();
+        let third = h
+            .runtime
+            .version_with(EngineKind::Xray, &binary, &mut |_path: &Path| {
+                spawns.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok("Xray 27.0.0 (fake)".to_string())
+            })
+            .unwrap();
+        assert_eq!(third, "Xray 27.0.0 (fake)");
+        assert_eq!(spawns.load(std::sync::atomic::Ordering::SeqCst), 2);
+
+        std::fs::remove_dir_all(&h.dir).ok();
+    }
+
+    /// The cache key itself: path, length and mtime all have to match.
+    #[test]
+    fn a_cache_key_changes_when_the_file_changes() {
+        let base = BinaryIdentity {
+            path: PathBuf::from(r"C:\engines\xray.exe"),
+            length: 100,
+            modified: Some(UNIX_EPOCH),
+        };
+        let same = base.clone();
+        assert_eq!(base, same);
+
+        // A rebuilt binary of a different size.
+        assert_ne!(
+            base,
+            BinaryIdentity {
+                length: 101,
+                ..base.clone()
+            }
+        );
+        // Same size, new modification time: still different bytes on disk.
+        assert_ne!(
+            base,
+            BinaryIdentity {
+                modified: Some(UNIX_EPOCH + Duration::from_secs(1)),
+                ..base.clone()
+            }
+        );
+        // The override can point the same kind at a different file.
+        assert_ne!(
+            base,
+            BinaryIdentity {
+                path: PathBuf::from(r"C:\elsewhere\xray.exe"),
+                ..base.clone()
+            }
+        );
     }
 }

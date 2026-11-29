@@ -56,7 +56,7 @@
 | 上一版未提交清单（留档） | `src-tauri/src/domain/settings.rs`、`src-tauri/src/engine/{mod,render,runtime,xray}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§39 分片）；再上一版：`src-tauri/src/engine/{mod,runtime}.rs`、`src/services/bindings.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`（§37 统一提示）；再上一版：`src-tauri/src/commands/settings.rs`、`src-tauri/src/commands/sysproxy.rs`、`src/stores/sysproxy.ts`、`src/views/SettingsView.vue`、`src/i18n/{zh,en}.ts`、`scripts/i18n-pairs.json`、`docs/ACCEPTANCE.md`（§36 系统代理即时生效） |
 | 本文档 | 随 `docs: a handover map of what is done, what is half done, and what is next` 提交入库；之后每次收尾都跟着更新 |
 | IPC 命令 | **98**（`README.md:81`/`ARCHITECTURE.md:277` 已同步） |
-| Rust 单测 | **651 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10） |
+| Rust 单测 | **654 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10、P4 S1 +4、J1 +3） |
 | 前端检查 | `npm run check` 全绿：vue-tsc / architecture（70 文件）/ contract / vitest **136**（13 文件） |
 | i18n | **873** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
 | 桌面产物 | 桌面上的旧副本**已不存在**；产物是 `src-tauri/target/release/x-matrix.exe`（11,115,008 B @2026-11-26 15:27，md5 `2b48cd496cca5602f609be5c0d729e25`，含 §62 那处订阅刷新修复），以及安装包 `src-tauri/target/release/bundle/msi/X-Matrix_0.1.0_x64_en-US.msi`（5,156,864 B，md5 `5ded88e8bac04a0d706b446d6fc9916c`）与 `bundle/nsis/X-Matrix_0.1.0_x64-setup.exe`（3,587,292 B）——两个包都是同一次带 bundle 的构建产的，§62 的 E2E 就是用这个 MSI 验的 |
@@ -689,6 +689,15 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.106.121
 - 验收文档：`docs/ACCEPTANCE.md` §71。
 
 **计数**：IPC 98、Rust 647 → **651**（P4 切片 1 补了 4 条代理释放单测）、vitest 136、i18n 873。
+
+## §0.42 J1：黑窗口与版本缓存（2026-11-29）
+
+**做了什么**：`src-tauri/src/sysproc.rs:25` 新增 `hidden()`，6 个 `Command::new` 全部收口（原来 `run_version`、`probe_version` 两处裸奔，就是黑窗来源）；`EngineRuntime` 加进程内版本缓存（键 = 种类 + 路径 + 长度 + mtime），失败不缓存、锁不跨 spawn；新增 3 条单测（含扫源码的 `every_spawned_program_is_hidden`）。
+
+**真机**（§86）：旧 core 4 次读版本采到 4 条可见控制台窗口；新 core 同 4 次 0 条；`xray` 第二次 43 ms（首次 832 ms）、`sing-box` 130 ms（814 ms）。`cargo test --lib` **651 → 654**，`npm run check` 全绿（contract 真跑过）。
+
+**计数**：IPC 98、Rust **654**、vitest 136、i18n 873。
+
 
 ## §0.29 P2 切片 3（路由 / 规则集 / 合并覆盖）
 

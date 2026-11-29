@@ -3371,3 +3371,38 @@ I-10 到此关闭（判据 1–6 与 9–10 都是新行为）。剩余相关缺
 5. **创建是两次写**（create 只收 name+url，再整条 upsert 补前缀/正则/间隔/启用），第二次失败时会把刚建的那行删掉并如实报错——不会留下半条记录。
 
 **一句实话**：判据 6 的"拉取成功"没验（种子地址是 `127.0.0.1:9`，必然失败），只验了失败归因与"没有到期"；流量行只验了"没有流量信息"这一支，有 `traffic_total` 时的换算没造数据验；相对时间不会自己走秒（只在重画时算），没验跨分钟跳变。
+
+## §86 J1：黑窗口（I-01 / I-03）与版本探测缓存
+
+**要证什么**：桌面版拉起内核、读版本、下载后校验内核、装服务时**不再闪黑窗**；同一内核的版本号**只探测一次**，文件变了才重探；版本接口形状与 `bindings.ts` 不变。
+
+**验法**：旧 core（`C:\p4s6\x-matrix.exe`，10,983,936 B，切片 6 那次发布）与新 core（`src-tauri/target/release`，10,987,520 B md5 `8c7eac4d3ba3039b12a5a549071bae24`）各跑一次同一套脚本：`D:/tmp/shots/j1-accept4.sh <label> <phase>`——推二进制到 `C:\j1`、写种子 store（两节点、`system_proxy=false`）、`schtasks /it` 在交互会话起 `x-matrix.exe --serve`，然后**同时**做两件事：① 一个独立的 PowerShell 监视进程每轮枚举 `ConsoleWindowClass` 且可见的顶层窗口、按 `HH:mm:ss.fff` 追加到文件；② 主脚本依次 `POST /engine/engine_version`（xray、xray、sing-box、sing-box），记录每次耗时与窗口区间。跑完按时间戳把每条窗口样本归属到它落在哪次调用里。
+
+**判据（7 条）**
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | `cargo test --lib` 全绿，基线 651 → 654 | `654 passed; 0 failed; 0 ignored` ✔ |
+| 2 | `npm run check` 全绿，且 `check:contract` 真的跑过（不是"契约不可能漂移"的推断） | `architecture ok (70 files checked)`、`contract up to date`、`136 passed (13 files)` ✔ |
+| 3 | 那条防回归测试真的会抓人 | 临时往 `engine/temp.rs` 插一行裸 `Command::new("x")`，单跑即失败：`engine/temp.rs:140 calls Command::new without sysproc::hidden within 8 lines`；删掉后复跑全绿 ✔ |
+| 4 | **旧** core 每次探测版本都会带出一个可见的控制台窗口 | 4 次调用里采到 4 条"我们的 `engines\xray.exe`"标题；其中 2 条落在 `xray-1`（`23:26:25.233`、`.262`），1 条落在 `sb-1`（`23:26:26.923`），1 条落在 `sb-2`（`23:26:27.656`） ✔ |
+| 5 | **新** core 同样 4 次调用，窗口监视一次都没看到我们的内核 | `consoleSamplesWithOurEngine=0 insideAVersionCall=0`（这一轮 65 个样本，上一轮 83 个） ✔ |
+| 6 | 同一内核第二次调用不再 spawn，文件变了才重探 | 新 core：`xray-1 832 ms → xray-2 43 ms`、`sb-1 814 ms → sb-2 130 ms`；旧 core 没有缓存，`xray-1 1254 → xray-2 284`、`sb-1 528 → sb-2 267`（每次都要起子进程，快慢只看进程调度） ✔ |
+| 7 | 测完不留垃圾：代理没被碰、端点文件被自己的 `/shutdown` 删掉、无残留进程 | `proxy ProxyEnable=0`；`shutdown http=200 {"ok":true}`；`endpoint after shutdown exists: False` ✔ |
+
+**设计理由**
+
+1. **一个函数收口，而不是六处补标志**。六处 `Command::new` 里有三处带 `CREATE_NO_WINDOW`、三处裸奔（`run_version`、`probe_version` 就是黑窗的来源），补第四、五、六处只会让第七处再犯。`sysproc::hidden()` 把"这个子进程不许有窗"变成唯一入口，再用 `every_spawned_program_is_hidden()` 扫源码把规矩钉住。
+2. **守卫测试是白名单式的**（扫 `include_str!` 的四个文件），所以新文件写裸 `Command::new` 不会变红——这是明写的取舍：源码扫描只能管到已知文件，真正的兜底是"新代码抄旧代码时抄到 `hidden()`"。
+3. **缓存键用文件身份，不用时间**。内核被替换时长度几乎必然变，mtime 通常也变；`stat` 失败就不缓存（宁可多探一次，也不编一个版本号）。锁只在查表和写回时短暂持有，spawn 不在锁里——否则两个并发请求会把连接线程串起来。
+4. **失败不写缓存**。杀软正在扫新下载的二进制时 `version` 会短暂失败；把失败钉进进程生命周期，用户会一直看到一个"跑不起来"的内核，直到重启应用。
+
+**坑**
+
+1. **PowerShell 5.1 的 `Start-Process -ArgumentList` 会把含空格的参数拆开**：`-H "x-core-token: <token>"` 变成两个 argv，token 丢失 → 每次都是 `401 unauthorized`。改用 `Invoke-WebRequest -Headers @{}` 一次解决。
+2. **`New-Object System.Net.Http.HttpRequestMessage (args)` 在 5.1 里返回 `$null`**：必须写 `-ArgumentList`，并且先 `Add-Type -AssemblyName System.Net.Http`。这次的弯路值得记，因为报错只说"不能对 Null 值表达式调用方法"。
+3. **前后两次数 `conhost.exe` 的差集永远是 0**：conhost 跟着子进程一起退出，等调用返回再数就已经没了。要抓闪窗必须在**调用进行中**采样顶层窗口，而不是事后数进程。
+4. **Python 写 CRLF 文件要 `newline=""`**：默认的换行翻译会把刚写的 `\r\n` 变成 `\r\r\n`，文件行数翻倍、PowerShell 报行号 1649 这种根本不存在的位置；`utf-8-sig` 在已有 BOM 的文件上再写一次会留下第二个 BOM，表现为 `?param` 无法识别。
+5. **`Add-Content` 每轮约 120 ms**：说是 15 ms 轮询，实际采样间隔比一次闪窗（约 60 ms）还粗，所以"某一次没闪"不能当证据，只能看"整轮 0 次"。
+
+**一句实话**：判据 4/5 是采样证据，不是逐帧录像——旧 core 的 4 次调用里有 1 次（`xray-2`）没采到窗口，新 core 的 0 次是 65/83 个样本下的结果，配合静态改动与守卫测试才成立。`elevate.rs` 的 `ShellExecuteExW`（提权重启自身）与 SCM 拉起服务不在 `hidden()` 覆盖内，本片没动；并发首次探测仍可能重复 spawn 一次（没有 in-flight 去重）；`mtime` 拿不到且长度恰好相同时会保留旧版本号。

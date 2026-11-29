@@ -16,7 +16,7 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::runtime::asset_dir_for;
@@ -25,6 +25,7 @@ use crate::domain::node::Node;
 use crate::domain::settings::ProxyMode;
 use crate::error::{AppError, AppResult};
 use crate::net::latency;
+use crate::sysproc;
 
 /// How long one readiness poll waits before trying the port again.
 const POLL: Duration = Duration::from_millis(50);
@@ -132,7 +133,10 @@ pub(crate) fn attempt(
         }
     };
 
-    let mut command = Command::new(&binary);
+    // This runs while the user clicks a row; a console window flashing on
+    // screen would be the only thing they noticed, so it goes through the
+    // hidden constructor like every other spawn.
+    let mut command = sysproc::hidden(&binary);
     command.args(kernel.args(&config_path.to_string_lossy()));
     command.stdin(Stdio::null());
     command.stdout(Stdio::null());
@@ -142,13 +146,6 @@ pub(crate) fn attempt(
     // Same as the real runtime: Xray loads geoip/geosite from beside its
     // executable, and without this it dies before reading a single route.
     command.env("XRAY_LOCATION_ASSET", asset_dir_for(&binary, engines_dir));
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // This runs while the user clicks a row; a console window flashing on
-        // screen would be the only thing they noticed.
-        command.creation_flags(0x0800_0000);
-    }
 
     let child = match command.spawn() {
         Ok(child) => child,

@@ -5,10 +5,38 @@
 //! a picker is noise. [`group`] is the pure half that merges them; [`list`] is
 //! the thin OS half.
 
+use std::ffi::OsStr;
+
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::error::AppResult;
+
+/// A `Command` that must never draw a console window.
+///
+/// This process is a GUI-subsystem executable and owns no console, so Windows
+/// hands every console-subsystem child a fresh console window unless the
+/// parent says otherwise — that is the black window users see when a kernel is
+/// probed or started. `CREATE_NO_WINDOW` suppresses it for that child only.
+///
+/// Every program this crate starts goes through here; a bare `Command::new`
+/// would start flashing windows again (and
+/// `every_spawned_program_is_hidden` fails when one appears).
+pub fn hidden(program: impl AsRef<OsStr>) -> std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let mut command = std::process::Command::new(program);
+        command.creation_flags(CREATE_NO_WINDOW);
+        command
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new(program)
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ProcessInfo {
@@ -186,5 +214,44 @@ mod tests {
         assert!(group(Vec::new()).is_empty());
         // A blank name is dropped rather than becoming an unpickable row.
         assert!(group(vec![(0, String::new())]).is_empty());
+    }
+
+    /// Every program this crate starts must go through [`hidden`].
+    ///
+    /// The six start sites in the task table live in four files (two in
+    /// `engine/runtime.rs`, one each in `engine/temp.rs`, `service.rs` and
+    /// `services/kernel.rs`). The check is source-level on purpose: the real
+    /// failure only shows up as a window flashing on a user's machine, which no
+    /// ordinary unit test can observe. `include_str!` is relative to this file.
+    #[test]
+    fn every_spawned_program_is_hidden() {
+        const SPAWN_SOURCES: [(&str, &str); 4] = [
+            ("engine/runtime.rs", include_str!("engine/runtime.rs")),
+            ("engine/temp.rs", include_str!("engine/temp.rs")),
+            ("service.rs", include_str!("service.rs")),
+            ("services/kernel.rs", include_str!("services/kernel.rs")),
+        ];
+
+        for (name, source) in SPAWN_SOURCES {
+            // A file that lost its call site entirely would trivially satisfy
+            // the per-line check below, so demand the helper is actually used.
+            assert!(
+                source.contains("hidden("),
+                "{name} no longer starts anything through sysproc::hidden"
+            );
+
+            let lines: Vec<&str> = source.lines().collect();
+            for (index, line) in lines.iter().enumerate() {
+                if !line.contains("Command::new(") {
+                    continue;
+                }
+                let window = &lines[index..lines.len().min(index + 9)];
+                assert!(
+                    window.iter().any(|line| line.contains("hidden(")),
+                    "{name}:{} calls Command::new without sysproc::hidden within 8 lines",
+                    index + 1
+                );
+            }
+        }
     }
 }
