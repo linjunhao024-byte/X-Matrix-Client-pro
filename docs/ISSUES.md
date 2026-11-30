@@ -205,3 +205,13 @@
   托盘 `Relocalize()` 没在真实 `TrayIcon` 上跑过；繁中 185/1757 与简中逐字相同（无母语校对）。
 - 补验清单（机器回来后与 I-18 合并一次跑）：`s12-accept.sh` 同款启动 → 切 English 截图五页 →
   切繁體截图五页 → 展开托盘菜单截图 → 重启确认语言保持 → 查 `HKCU ProxyEnable=0x0`。
+
+### I-20 安装包的真机安装/卸载闭环未验
+
+- 现象：`X-Matrix-0.1.0-setup.exe` 已在开发机编译出来并静态核对（220 payload、core 同哈希、无内核），
+  但 **没有在任何机器上真装、真卸载**；`cloud-pc-test` 自 2026-11-30 19:47 离线。
+- 需要的证据：装到 `Program Files\X-Matrix`、开始菜单快捷方式可启动、`/S` 静默装、卸载后
+  `$INSTDIR` 与 `HKLM\…\Uninstall\X-Matrix` 都不在、`%APPDATA%\com.xmatrix.client` 保留、
+  `HKCU ProxyEnable=0`、`taskkill` 日志在 `%TEMP%\X-Matrix-uninstall.log`。
+- 补验方式：机器回来后与 I-18/I-19 合并一次跑（同一次会话说里先验 S12 托盘 + S13 语言，
+  再装/卸安装包）。

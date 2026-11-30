@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -8,6 +8,7 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>XMatrix.Desktop</AssemblyName>
+    <Version>0.1.0</Version>
     <RootNamespace>XMatrix.Desktop</RootNamespace>
     <!-- Compiled bindings catch a typo at build time instead of leaving a
          silently empty label at runtime. -->

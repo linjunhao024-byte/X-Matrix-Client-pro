@@ -1,0 +1,22 @@
+﻿X-Matrix 许可与第三方组件说明
+
+一、本项目自身的许可
+仓库根目录没有 LICENSE 文件，package.json 与发布配置里也没有声明开源许可，
+因此本安装包内的 X-Matrix 程序按「保留所有权利」（All rights reserved）处理：
+未经作者书面许可，不得复制、修改、再分发或用于商业用途。
+
+二、安装包内随附的第三方组件
+- Avalonia UI 11.3.23（Avalonia、Avalonia.Desktop、Avalonia.Themes.Fluent）
+  MIT License — https://github.com/AvaloniaUI/Avalonia
+- .NET Runtime 10.0（自包含发布随附的运行时与基础库）
+  MIT License — https://github.com/dotnet/runtime
+
+以上组件以二进制形式随安装包分发；各组件许可文本以其项目仓库为准。
+
+三、本安装包不包含的内容
+本安装包不包含任何代理内核（xray.exe、sing-box.exe），也不包含任何订阅内容。
+内核由用户自行获取并放入 %APPDATA%\com.xmatrix.client\engines\，
+其许可与使用条款由各个内核项目自行决定。
+
+四、免责声明
+本软件按「现状」提供，不附带任何明示或暗示的担保。

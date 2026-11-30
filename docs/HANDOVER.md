@@ -822,6 +822,16 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - 真机 12 条判据全过（§93）：四条注册、消息钩子、启停 0.2–0.7 s、显隐与前置、模式 `rule→global` 且 PID 变、测速 `delay_ms=30`、坏组合键隔离、`/shutdown` 干净、`ProxyEnable=0`。
 - 未验：真键盘（`PostMessage` 绕过键盘驱动与注册匹配）、1409 被占用时的页面提示、两条热键同值时 core 拒绝后壳的显示。
 
+### §0.56 P5 切片 1：单文件安装包（2026-12-01）
+
+- `desktop/installer/{XMatrix.nsi,build.ps1,README.md,License.txt,.gitignore}`；产物
+  `desktop/installer/out/X-Matrix-0.1.0-setup.exe` **36,623,438 B**、SHA256
+  `9dc7a11de5298383cc17261a9ff3a7190ab946d09b464bf6c191e852491a95b6`（220 个 payload 文件：
+  壳 + core，内核不含）。
+- 版本来源补成单一：`desktop/XMatrix.Desktop/XMatrix.Desktop.csproj` 加 `<Version>0.1.0</Version>`
+  （此前只能回退读 `tauri.conf.json`）。
+- **真机安装/卸载未验**（`cloud-pc-test` 离线），见 §100 与 I-20。
+
 ### §0.55 P4 切片 13：三语推进到页面内部（2026-12-01）
 
 - 新增 `{i18n:Tr key}` 标记扩展（`desktop/XMatrix.Desktop/Services/TrExtension.cs`，弱引用登记 +

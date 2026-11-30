@@ -4184,3 +4184,79 @@ P3 切片 4 只让「侧栏 + 页面标题 + 状态栏 + 少量按钮」跟语�
 菜单真的变了」这一条没有验**——`cloud-pc-test` 从 2026-11-30 19:47 起离线，我拿不到机器。
 繁中只有 10.5% 与简中逐字相同（其余是人工按台湾用词写的），但**没有母语校对**；
 托盘 `Relocalize()` 只有代码级验证，没在真实 `TrayIcon` 上跑过。这些都记在 I-19。
+
+## §100 P5 切片 1：Avalonia 版的单文件安装包（2026-12-01）
+
+### 为什么有这一节
+
+`docs/REWRITE-PLAN.md:55` 的 P3 行原本就写着「打包（单安装包带 core）」。Tauri 版有 MSI
+（§62 验过），但换成 Avalonia 壳之后**没有任何安装包**：用户拿到的是 101 MB 的目录，
+解压再双击 `XMatrix.Desktop.exe`。这一节把「双击装好、开始菜单能打开」这一步补上。
+
+### 验法
+
+1. `desktop/installer/build.ps1`（PowerShell）：`dotnet publish` 壳（`-r win-x64
+   --self-contained true`）→ 把 `src-tauri/target/release/x-matrix.exe` 复制进暂存目录 →
+   `makensis` 编出 `desktop/installer/out/X-Matrix-<ver>-setup.exe` → 打印字节数与 SHA256。
+2. 我用 `build.ps1`（完整路径与 `-SkipBuild` 各跑一遍）复算产物，再用 7-Zip 解包核对清单、
+   逐个比对 `x-matrix.exe` 的 SHA256、`grep` 确认包里没有内核。
+3. 真机安装/卸载 E2E（装到 `Program Files`、开始菜单、`/S` 静默、卸载清干净、`HKCU ProxyEnable=0`）
+   **本轮没做**（见判据 9）。
+
+### 判据（本机实测）
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | `build.ps1` 完整路径能编出安装包 | ✅ `Total size: 36623438 / …`、`Payload: 220 files staged (shell + core)` |
+| 2 | `-SkipBuild` 复用产物，结果与我先跑的完整构建一致 | ✅ 两次完整构建同字节数/SHA256；`-SkipBuild` 从同一暂存目录出包 |
+| 3 | `makensis` 0 error 0 warning | ✅ 日志 28 行，`grep -in 'warning\|error'` 无匹配；`Install: 6 pages, 3 sections`、`Uninstall: 3 pages, 1 section` |
+| 4 | 包里同时有壳与 core，且 core 与 cargo 产物逐字节相同 | ✅ `x-matrix.exe` SHA256 `86385451…` 与 `src-tauri/target/release/x-matrix.exe` 相同；`XMatrix.Desktop.exe` 162,816 B |
+| 5 | 包里**不含**内核二进制 | ✅ 解包清单 `grep -i "xray\|sing-box"` 无匹配；解包后只有 3 个 exe（壳、core、.NET 的 `createdump.exe`） |
+| 6 | 版本单一来源 | ✅ 在 `desktop/XMatrix.Desktop/XMatrix.Desktop.csproj` 补 `<Version>0.1.0</Version>`（此前 csproj 没有 Version，脚本回退读 `tauri.conf.json`）；补齐后重编，产物 36,623,438 B / SHA256 `9dc7a11d…` |
+| 7 | 卸载段与安装段对称 | ✅ 报告里「写/删」对照表：开始菜单 `.lnk`、桌面 `.lnk`、`HKLM\…\Uninstall\X-Matrix` 项、`$INSTDIR` 全在卸载段；`%APPDATA%\com.xmatrix.client` 保留（用户设置不该被卸载删） |
+| 8 | core 缺失时构建失败而不是静默出半成品 | ✅ 假 `-CoreExe` 路径 → `EXIT=1` + 「cargo build --release …」提示 |
+| 9 | 真机安装 → 开始菜单启动 → 卸载清干净、`ProxyEnable` 不变 | ❌ **未验**：`cloud-pc-test` 自 2026-11-30 19:47 离线，本轮只能在开发机编译；登记 I-20 |
+| 10 | 安装包不碰系统代理、不注册服务 | ✅ 静态核对脚本：全文无 `ProxyEnable`/`AutoConfigURL`/`sc create` 写入 |
+
+### 实现要点
+
+- `desktop/installer/XMatrix.nsi`（232 行，UTF-8 **带 BOM**）：6 页向导（欢迎/许可/目录/组件/
+  安装/完成），3 个安装节（主程序、开始菜单、桌面快捷方式），1 个卸载节；`RequestExecutionLevel
+  admin`；支持 `/S` 静默与 `/D=` 目录；完成页勾「立即运行」会 `Exec` 壳。
+- `desktop/installer/build.ps1`（235 行）：`-OutDir`/`-SkipBuild`/`-PublishDir`/`-CoreExe`/
+  `-Makensis`；失败非零退出并打原话；打印字节数与 SHA256 并写 `.sha256` 文件。
+- 卸载：先用 `nsExec::ExecToStack` 对 `XMatrix.Desktop.exe`、`x-matrix.exe` 做 `taskkill`，
+  退出码与原话写 `%TEMP%\X-Matrix-uninstall.log`；删目录前校验 `$INSTDIR\Uninstall.exe` 存在
+  （防止有人手改 `InstallLocation` 把 rmdir 指到别的盘）。
+- 版本来源：`csproj` 的 `<Version>` → 缺则 `src-tauri/tauri.conf.json` → 再缺
+  `package.json`；`nsi` 在没传 `/DAPP_VERSION` 时也按同一顺序读。
+
+### 设计理由
+
+- **壳与 core 装进同一个目录**：壳是按「同目录的 `x-matrix.exe`」找 core 的
+  （`Services/CoreProcess.cs`），分两个目录就要新增配置项与失败分支，得不偿失。
+- **不带内核**：与 Tauri 版 MSI 一致（§62）；内核走「设置 → 内核二进制 → 检查更新」，
+  才能独立升级。代价是首次启动必须联网或手放二进制，安装包的完成页与 README 都写明。
+- **卸载保留 `%APPDATA%\com.xmatrix.client`**：里面有 `store.json`、配置、日志与内核副本，
+  卸载是「拆程序」不是「清用户数据」；要彻底清理由用户自己删。
+- **卸载前只 `taskkill` 不 `/shutdown`**：卸载时壳可能正被用户使用，调 core 优雅退出要解析
+  端点文件与 token，失败分支比 `taskkill` 多得多；`ProxyGuard` 会在下次启动时把遗留接管还原（§80）。
+
+### 坑
+
+1. **`XMatrix.nsi` 与 `License.txt` 必须是 UTF-8 带 BOM**：`makensis` 按 BOM 判编码，无 BOM 会
+   当 ANSI 读，一遇中文就 `Bad text encoding: …:81`；用编辑器存的「UTF-8」会悄悄丢 BOM。
+2. **csproj 原本没有 `<Version>`**：产物里文件版本会是 `1.0.0.0`，安装包却叫 `0.1.0`，两边对不上；
+   补 `<Version>0.1.0</Version>` 之后产物体积变了 8122 字节（版本资源进了壳的 exe），SHA256 也变。
+3. **NSIS 的 `Section` 里引用可选组件要判 `SectionGetFlags`**：直接 `SectionIn` 只是默认勾选，
+   用户取消桌面快捷方式后仍会创建。
+4. **`-SkipBuild` 之后 `obj/stage` 可能残留上一次的文件**：脚本每次先清空再复制，否则会打进去
+   已经被删除的旧文件（本次核对 220 个条目与实际 publish 目录一致，靠的就是先清）。
+
+### 一句实话
+
+安装包**真的编出来了**：`X-Matrix-0.1.0-setup.exe` 36,623,438 B、SHA256 `9dc7a11de5298383cc17261a9ff3a7190ab946d09b464bf6c191e852491a95b6`，
+解包 223 条目、payload 220 文件与 publish 目录一致、core 与 cargo 产物同哈希、包里没有内核；
+但**我没有在真机上装过、也没卸载过它**——`cloud-pc-test` 从 2026-11-30 19:47 起离线。
+安装/卸载闭环、开始菜单快捷方式、`/S` 静默、卸载残留与 `ProxyEnable` 全部登记为 I-20，
+机器回来后与 I-18/I-19 一次跑完。
