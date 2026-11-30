@@ -1,53 +1,85 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.LogsView">
 
   <Grid>
-
     <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
 
+      <!-- Source tabs + shell-side filter + the existing tail/follow/clear
+           controls. The filter and copy run entirely in the shell: the core is
+           never asked to filter, so typing does not spend a request. -->
       <StackPanel Spacing="8">
         <WrapPanel Orientation="Horizontal">
-          <ComboBox x:Name="KindBox" Classes="input" Width="190" Margin="0,0,8,8"
-                    SelectionChanged="OnKindChanged">
-            <ComboBoxItem Content="Xray 日志（xray.log）" Tag="xray" />
-            <ComboBoxItem Content="sing-box 日志（sing-box.log）" Tag="sing-box" />
-          </ComboBox>
-          <ComboBox x:Name="LinesBox" Classes="input" Width="130" Margin="0,0,8,8"
-                    SelectionChanged="OnLinesChanged">
+          <Button x:Name="KindXrayButton" Classes="accent-chip"
+                  AutomationProperties.AutomationId="logs-kind-xray"
+                  Margin="0,0,6,8" Click="OnKindXray" />
+          <Button x:Name="KindSingboxButton" Classes="accent-chip"
+                  AutomationProperties.AutomationId="logs-kind-singbox"
+                  Margin="0,0,12,8" Click="OnKindSingbox" />
+          <TextBox x:Name="FilterBox" Classes="input" Width="230"
+                   AutomationProperties.AutomationId="logs-filter"
+                   Margin="0,0,8,8" TextChanged="OnFilterChanged" />
+          <ComboBox x:Name="LinesBox" Classes="input" Width="126"
+                    AutomationProperties.AutomationId="logs-lines"
+                    Margin="0,0,8,8" SelectionChanged="OnLinesChanged">
             <ComboBoxItem Content="末 200 行" Tag="200" />
             <ComboBoxItem Content="末 500 行" Tag="500" />
             <ComboBoxItem Content="末 1000 行" Tag="1000" />
             <ComboBoxItem Content="末 2000 行" Tag="2000" />
           </ComboBox>
           <Button x:Name="RefreshButton" Classes="primary" Content="刷新一次"
+                  AutomationProperties.AutomationId="logs-refresh"
                   Margin="0,0,8,8" Click="OnRefresh" />
           <CheckBox x:Name="FollowCheck" Content="实时追尾"
+                    AutomationProperties.AutomationId="logs-follow"
                     Margin="0,0,12,8" VerticalAlignment="Center"
                     IsChecked="False" Checked="OnFollowChanged"
                     Unchecked="OnFollowChanged" />
+          <Button x:Name="CopyButton" Classes="btn"
+                  AutomationProperties.AutomationId="logs-copy"
+                  Margin="0,0,8,8" Click="OnCopy" />
           <Button x:Name="ClearButton" Classes="danger" Content="清空日志"
+                  AutomationProperties.AutomationId="logs-clear"
                   Margin="0,0,0,8" Click="OnClear" />
         </WrapPanel>
-        <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
+        <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap"
+                   AutomationProperties.AutomationId="logs-summary" />
       </StackPanel>
 
       <Border x:Name="NoticeBar" Grid.Row="1" Classes="notice" IsVisible="False">
         <TextBlock x:Name="NoticeText" />
       </Border>
 
-      <Border Grid.Row="2" Classes="panel" Padding="8">
-        <TextBox x:Name="LogText" Classes="area" IsReadOnly="True"
-                 AcceptsReturn="True" TextWrapping="NoWrap"
-                 ScrollViewer.VerticalScrollBarVisibility="Auto"
-                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                 MinHeight="120" />
+      <!-- One TextBlock per line: that is what makes logs-line-<n> possible.
+           A single read-only TextBox could not expose per-line automation ids.
+           The list virtualizes, so 3000 retained lines still cost only the
+           visible rows. -->
+      <Border Grid.Row="2" Classes="panel" Padding="6">
+        <Grid>
+          <ListBox x:Name="LogList" Classes="transparent"
+                   AutomationProperties.AutomationId="logs-list"
+                   SelectionMode="Single"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   ScrollViewer.HorizontalScrollBarVisibility="Auto">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="models:LogLineRow">
+                <TextBlock Text="{Binding Text}" Classes="mono"
+                           AutomationProperties.AutomationId="{Binding AutomationId}"
+                           TextWrapping="NoWrap" Padding="6,2" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="LogEmpty" Classes="muted" IsVisible="False"
+                     AutomationProperties.AutomationId="logs-empty"
+                     Margin="14" TextWrapping="Wrap"
+                     HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Grid>
       </Border>
 
       <TextBlock Grid.Row="3" x:Name="FootNote" Classes="muted" TextWrapping="Wrap"
-                 Text="「刷新一次」读文件末尾若干行替换整屏；「实时追尾」先清屏再按字节游标只取新增内容（文件被截短时自动从头再来）。core 只翻末 64 KiB、单页上限 256 KiB，所以超长的老日志不会一次全load 进来。" />
+                 Text="「刷新一次」读文件末尾若干行替换整屏；「实时追尾」先清屏再按字节游标只取新增内容（文件被截短时自动从当前末尾重读）。屏上最多保留 3000 行，超出的从最旧的丢；单行超过 20 万字符时只留末尾。「过滤」与「复制」都在壳侧完成，不会多问内核。" />
 
     </Grid>
-
   </Grid>
 </UserControl>

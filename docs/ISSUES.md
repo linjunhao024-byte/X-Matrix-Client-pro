@@ -169,3 +169,19 @@
 - **原因**：`Get-NetTCPConnection -State Listen -LocalPort 1024` 的 `OwningProcess=736`，进程名 `services` —— Windows 自己持有，不是别的代理客户端。
 - **处置**：用户确认后 API 端口默认回到 9090；混合 2077、SOCKS 7777 保持不变（§95）。
 - **今后**：真机脚本不要假设 1024 可用；测「端口被占用」分支时本来就该用这种真实占用，别自己造。
+
+### I-16 日志页清空提示跨页签残留（已修）
+
+- 现象：清空 xray 日志后切到 sing-box 页签，顶部仍挂着「已清空 xray 日志。」。
+- 原因：`LogsView.SetKind` 只切数据源，没清 `NoticeBar`。
+- 修法：切页签时先 `NoticeBar.IsVisible = false;`（`desktop/XMatrix.Desktop/Views/LogsView.axaml.cs`），
+  复测 §97 `s10b notice cleared on switch: True`。
+
+### I-17 sing-box 分端口 SOCKS 入站带 udp 字段，整份配置被拒（已修）
+
+- 现象：默认分端口（socks 7777）下 `engine_start` 返回 500，`logs\sing-box.log` 写
+  `FATAL decode config: inbounds[0].udp: json: unknown field "udp"`。
+- 原因：`src-tauri/src/engine/singbox.rs` 的 socks 入站抄了 Xray 的 `"udp": true`（Xray 的
+  mixed 入站接受该字段，sing-box 的 socks 不接受且不忽略未知键）。
+- 修法：删掉该字段并把钉住它的单测改成 `assert!(inbounds[0].get("udp").is_none())`；
+  `cargo test --lib` 669 passed，§97 上 sing-box 能起来并报 `/connections`。

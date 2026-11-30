@@ -160,9 +160,13 @@ impl Engine for SingBoxEngine {
 ///
 /// Without a split this is the single `mixed` listener, exactly the shape this
 /// config has always had: SOCKS5 and HTTP on one port, tag `socks`. With a
-/// split each protocol gets its own listener — `socks` (UDP relay on, because a
-/// SOCKS5 client expects UDP ASSOCIATE to keep working) and `http` (no `udp`:
-/// sing-box has no UDP semantics for an HTTP inbound).
+/// split each protocol gets its own listener — `socks` and `http`.
+///
+/// Neither carries a `udp` field: sing-box's SOCKS inbound relays UDP by
+/// default and **rejects the whole document** when it meets an unknown key
+/// (`inbounds[0].udp: json: unknown field "udp"` — measured on 1.14.3, §97).
+/// Xray's mixed inbound does take `udp`, which is why the two renderers used to
+/// look alike; copying the field here broke every sing-box start.
 fn singbox_inbounds(input: &RenderInput<'_>, endpoints: Endpoints) -> Vec<Value> {
     let mut inbounds = if !endpoints.split() {
         vec![json!({
@@ -178,7 +182,6 @@ fn singbox_inbounds(input: &RenderInput<'_>, endpoints: Endpoints) -> Vec<Value>
                 "tag": "socks",
                 "listen": input.listen_address(),
                 "listen_port": endpoints.socks_port,
-                "udp": true,
             }),
             json!({
                 "type": "http",
@@ -477,7 +480,7 @@ mod tests {
         assert_eq!(inbounds[0]["type"], json!("socks"));
         assert_eq!(inbounds[0]["tag"], json!("socks"));
         assert_eq!(inbounds[0]["listen_port"], json!(7892));
-        assert_eq!(inbounds[0]["udp"], json!(true));
+        assert!(inbounds[0].get("udp").is_none());
         assert_eq!(inbounds[1]["type"], json!("http"));
         assert_eq!(inbounds[1]["tag"], json!("http"));
         assert_eq!(inbounds[1]["listen_port"], json!(7891));

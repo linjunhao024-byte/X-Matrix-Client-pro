@@ -822,6 +822,14 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - 真机 12 条判据全过（§93）：四条注册、消息钩子、启停 0.2–0.7 s、显隐与前置、模式 `rule→global` 且 PID 变、测速 `delay_ms=30`、坏组合键隔离、`/shutdown` 干净、`ProxyEnable=0`。
 - 未验：真键盘（`PostMessage` 绕过键盘驱动与注册匹配）、1409 被占用时的页面提示、两条热键同值时 core 拒绝后壳的显示。
 
+### §0.53 P4 切片 11：日志与连接页（2026-11-30）
+
+- 日志页：`logs-kind-xray|singbox`、`logs-filter`（壳侧过滤）、`logs-copy`（复制可见行）、`logs-clear`、`logs-refresh`、`logs-follow`、`logs-summary`、`logs-line-<n>`；切页签会清掉上一条提示。
+- 连接页：`conn-search`、`conn-mode-all|grouped`、`conn-sort`（最新/下载/上传/目标）、`conn-export`（UTF-8 BOM CSV，无可见行时禁用）、`conn-row-<id>`/`conn-row-group-<host>`/`conn-close-<id>`。
+- 真机证据见 §97：5 行→过滤 1 行→复制 1 行→清空 0 行；sing-box 连接 1 条 + 聚合 1 行 + CSV 145 字节且首 3 字节 `EF BB BF`。
+- 顺手修掉：`src-tauri/src/engine/singbox.rs` 分端口 `socks` 入站的 `"udp": true`（sing-box 1.14.3 会整份拒绝配置）；`LogsView.SetKind` 清提示条（I-16）。
+- 计数：桌面单测 **100**、i18n **916**、Rust **669**、vitest **139**。
+
 ### §0.52 P4 切片 10：进程选择器 + 路由动作真的指向策略组（2026-11-30）
 
 - 修掉一个既有真 bug：`RoutingMatchers.All` 里进程类的 wire kind 写成 `"process"`，core 的 `RuleMatcher` 是 serde snake_case，真实名是 **`process_name`**——修前发出去的进程规则会被 core 当未知类型拒掉。改成 `("process_name","进程","chrome.exe")`，其余 9 类标签与顺序未动（单测守着 `All.Length == 10`）。

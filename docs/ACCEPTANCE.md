@@ -3922,3 +3922,96 @@ Avalonia 壳只跟 `x-matrix.exe --serve` 说话，而「启动自动连接、�
 ### 一句实话
 
 界面侧的「进程」和「策略组」两条路都真跑通了（`process_name` 与 `group_id` 都是 core 回的原文），但**多选成员**、**编辑一条已悬空的规则并保存**、以及**没有组时第 4 段的禁用态**这三条这次没取到证据；另外三语只做到目录层，路由页正文仍是中文（S13 范围）。
+
+## §97 P4 切片 11：日志页筛选/复制/清空、连接页搜索/聚合/排序/CSV（2026-11-30）
+
+### 为什么有这一节
+
+P4 差距盘点把「日志/连接只能看、不能管」列成 32 条零入口通道之外的界面欠账，
+切片 11 要把它补成可用页面；同时这一片第一次让 **sing-box 的 `/connections`**
+跑通，于是顺带撞出一个会让 sing-box 根本起不来的渲染 bug（见「真缺陷」）。
+
+### 验法
+
+全部在 `cloudpc-test`（`100.115.220.67`）上做，驱动 `D:/tmp/shots/s11-e2e.ps1`，
+runner `D:/tmp/shots/s11-accept.sh s11r --publish`：
+
+1. 全新 appdata + 种子 `store-s11.json`（2 节点、`mode=direct`、`last_engine=sing-box`、
+   `mixed 2077 / socks 7777 / api 9090`、不放 `engines\` 之外的任何东西，内核从
+   `C:\engines` 复制进来）。
+2. `x-matrix.exe --serve`（`C:\t8`）+ `XMatrix.Desktop.exe`，`schtasks /it` 起会话。
+3. 驱动向 `%APPDATA%\com.xmatrix.client\logs\xray.log` 写 5 行 → 点 `logs-refresh`。
+4. 过滤框输入 `line three`；点 `logs-copy`；清空过滤后点 `logs-clear`；
+   再点 `logs-kind-singbox` 并确认提示条不跟过来。
+5. 连接页：先在内核未跑时看导出按钮；再经 core 通道
+   `POST /engine/engine_start {"kind":"sing-box","nodeId":"vless-18ea2e7eabfffa7c-0"}`
+   起内核，用 `curl --limit-rate 3k` 经 `http://127.0.0.1:2077` 拉
+   `https://speed.cloudflare.com/__down?bytes=4000000`（把连接挂住），点 `conn-refresh`。
+6. 连接页依次：搜索 `cloudflare`（1 行）→ 搜索 `zzz-nothing`（0 行 + 空态）→
+   `conn-mode-grouped`（1 个域名行）→ 切回全部 → `conn-sort` 选「下载最多」→
+   点 `conn-export`，在原生「导出连接 CSV」对话框里输入 `C:\t8\export.csv` 并回车。
+7. 收尾 `/engine/engine_stop`、`/shutdown`，核对 `HKCU ProxyEnable`。
+
+### 判据（实测）
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | 写 5 行后刷新显示 5 行 | `s2 line ids: 5`，摘要 `Xray 日志 · 显示 5 / 共 5 行` |
+| 2 | 过滤只留匹配行且点数变化 | `s5 filtered ids: 1`，摘要 `显示 1 / 共 5 行 · 过滤「line three」` |
+| 3 | 复制内容等于可见行 | `s7 clipboard lines=1 contains-three=True contains-one=False` |
+| 4 | 清空后 0 行 | `s8 after clear ids: 0`，摘要 `显示 0 / 共 0 行` |
+| 5 | 切到 sing-box 页签后是另一个文件、提示条不跟随 | `s10 singbox ids: 0`、`s10b notice cleared on switch: True`、`s10c singbox 日志 · 显示 0 / 共 0 行` |
+| 6 | 内核未跑时导出禁用 | `c1 export enabled with no kernel: False` |
+| 7 | 有连接时行 id 按主键、行内显示进程与链路 | `c6 row ids: 1 sample=conn-row-3957735b-…`，截图里 `speed.cloudflare.com / ↑843 B ↓2.2 MiB / 网络 tcp · 规则 => route(direct) · 链路 direct / C:\Windows\System32\curl.exe` |
+| 8 | 计数 `M 条连接（共 N 条）` | `c7 1 条连接（共 1 条）` |
+| 9 | 搜索能筛出 1 行、筛不到时 0 行并给空态 | `c8 searched rows: 1`、`c8b negative search rows: 0`，截图 `没有匹配的连接` |
+| 10 | 聚合视图给出域名行 | `c9 grouped ids: 1` |
+| 11 | 四种排序可选、切换后行数不变 | `c11 sort items: 4`、`c12 sort selected download`、`c13 rows after sort: 1` |
+| 12 | 导出 CSV：文件落地、首行表头、数据行数=可见数、UTF-8 BOM | `c16 csv exists: True`、`c17 csv head: host,network,rule,chains,upload,download,start \|\| speed.cloudflare.com,tcp, => route(direct),direct,507,2240418,…`、`c18 csv bytes: 145`、`c18b csv bom: 239,187,191` |
+| 13 | 全程不碰系统代理 | 每轮 `ProxyEnable 0x0`，`/shutdown` 后端点消失、无残留进程 |
+
+### 真缺陷（验收时发现并修掉）
+
+1. **sing-box 起不来：`inbounds[0].udp: json: unknown field "udp"`**（`sing-box.log` 原文）。
+   根因：`src-tauri/src/engine/singbox.rs` 的分端口 `socks` 入站抄了 Xray 的 `"udp": true`，
+   而 sing-box 的 SOCKS 入站没有这个字段，**整份配置被拒**。分端口默认（`socks 7777`
+   与 `http/mixed` 不同）正是新默认端口组合，所以这条会让默认配置直接起不来。
+   修法：删掉该字段（SOCKS 入站默认就转发 UDP），并改掉把它钉住的单测
+   `assert!(inbounds[0].get("udp").is_none())`；`cargo test --lib` 仍 669 passed，
+   `cargo build --release` 后 `xray.exe` 侧不受影响（Xray 的 mixed 入站仍带 `udp`）。
+2. **清空 xray 日志后切到 sing-box 页签，提示条「已清空 xray 日志。」还挂着**（截图可见）。
+   修法：`LogsView.SetKind` 在切页签时先 `NoticeBar.IsVisible = false;`（注释写明理由）；
+   复测 `s10b notice cleared on switch: True`。登记为 **I-16**。
+
+### 设计理由
+
+- **筛选、复制、两种视图、排序、CSV 全在壳侧做**：日志已经完整在内存里，连接已经
+  一次采样拿到，多问 core 一次只会让「点了没反应」更难排查；也保证过滤器输入不会
+  触发网络请求（真机上用 core 日志核过没有额外 tail 调用）。
+- **复制的是「可见行」而不是全部**：用户刚筛完就要那几行；复制全部会让过滤变成假动作。
+- **CSV 必须带 UTF-8 BOM**：Windows 上 Excel 打开无 BOM 的 UTF-8 会把中文 host 拆成乱码，
+  这不是偏好问题而是结果正确性。
+- **聚合视图导出的是背后的逐条连接**（旧 Vue 同行为，页脚已写明）：聚合只改变看的角度，
+  不改变数据；导出给人做后续分析，逐条才有用。
+- **导出按钮随可见行数启停**：空表导出只剩表头，用户会以为导出坏了；禁用加提示更诚实。
+
+### 坑
+
+1. **`curl` 的输出路径里 `\t` 会被 PowerShell/Python 当制表符**：`"C:\t8\slow.bin"` 写出来
+   是 `C:` + TAB + `8\slow.bin`，curl 立刻失败，症状是「连接页一直 0 条」而流量计数在涨。
+   一律用正斜杠或双反斜杠。
+2. **连接是瞬时对象**：`curl` 一结束，`/connections` 里就没了。要验连接列表必须挂一个
+   慢速下载（`--limit-rate 3k`）把连接holding 住，然后在它活着的时候采样。
+3. **第一次注入点击只负责把窗口拉到前台**：导出的第一次点击会「成功」但没有对话框；
+   重新取一次元素再点（并多等 900 ms 抓一张图）才稳定。
+4. **原生保存对话框要按 UIA 找 `#32770` 不如直接 `SendKeys`**：真机上对话框标题是
+   「导出连接 CSV」、文件名框已预填 `x-matrix-connections-20261130-183149.csv`，
+   `SendKeys` 路径 + 回车即可；我先写的 UIA 版本反而因为等待过长错过了焦点。
+5. **`TypeInto ""` 不会清空输入框**（剪贴板里是空字符串，Ctrl+V 什么都不发生）：
+   要清空必须 `SetFocus` + `Ctrl+A` + `Delete`。
+
+### 一句实话
+
+判据 1–13 都在真机上拿到了证据；但**「跟随模式追到 3000 行上限」与「单行 20 万字符截断」
+只由单测覆盖**（要造那么大日志得跑几十分钟），**聚合视图的流量求和没有与大流量场景对账**，
+`conn-close-<id>` 的断开按钮只看了它渲染出来、没点下去核连接是否真断。

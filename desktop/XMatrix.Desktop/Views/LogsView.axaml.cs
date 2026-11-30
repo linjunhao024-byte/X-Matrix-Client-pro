@@ -1,7 +1,11 @@
+using System.Text;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Views;
 
@@ -10,32 +14,56 @@ namespace XMatrix.Desktop.Views;
 ///   * "刷新一次" replaces the screen with the tail of the file
 ///     (`engine_log_tail`, last N lines);
 ///   * "实时追尾" clears the screen and then appends only the bytes after a
-///     byte cursor (`engine_log_delta`), restarting from 0 when the core says
-///     the file got shorter.
+///     byte cursor (`engine_log_delta`), restarting when the core says the file
+///     got shorter.
 ///
-/// The tail button is disabled while following, so a tail snapshot can never be
-/// spliced into a delta stream and duplicate lines.
+/// On top of that this slice adds the shell-side parts:
+///   * two source tabs (`logs-kind-xray`, `logs-kind-singbox`) that reload the
+///     file with cursor zero when switched;
+///   * a filter box that narrows what is already in memory — typing never
+///     spends a request;
+///   * copy, which joins exactly the visible lines (filtered or not) and says
+///     "已复制" for two seconds;
+///   * a 3000-line cap, because a kernel left running for a day can write
+///     hundreds of megabytes and the page only ever needs the recent part.
+///
+/// The page keeps lines as <see cref="LogLineRow"/> objects rather than one big
+/// string: that is the only way each visible line can carry a
+/// `logs-line-<n>` automation id (the old TextBox exposed a single blob).
 /// </summary>
 public partial class LogsView : UserControl
 {
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _copyTimer;
+    private readonly LogBuffer _buffer = new();
+
+    private IReadOnlyList<string> _visible = Array.Empty<string>();
+    private string _kind = "xray";
     private double _cursor;
+    private bool _connected;
     private bool _userPickedKind;
-    private bool _suppressKindEvent;
     private bool _suspended;
     private bool _resumeFollow;
-
-    /// <summary>Keep the on-screen buffer bounded; logs can be arbitrarily long.</summary>
-    private const int MaxChars = 600_000;
-    private const int TrimTo = 400_000;
+    private bool _copyShowing;
+    private bool _lastDeltaReset;
 
     public LogsView()
     {
         InitializeComponent();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => DeltaRequested?.Invoke(this, (Kind, _cursor));
-        KindBox.SelectedIndex = 0;
+        _copyTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _copyTimer.Tick += (_, _) => RestoreCopyLabel();
+
         LinesBox.SelectedIndex = 1;
+        LocUi.BindContent(KindXrayButton, "logs.tab.xray");
+        LocUi.BindContent(KindSingboxButton, "logs.tab.singbox");
+        CopyButton.Content = Loc.T("logs.copy");
+        FilterBox.Watermark = Loc.T("logs.filter");
+        Loc.Changed += OnLanguageChanged;
+
+        UpdateKindButtons();
+        UpdateTable();
     }
 
     public event EventHandler<(string Kind, int Lines)>? TailRequested;
@@ -44,17 +72,8 @@ public partial class LogsView : UserControl
 
     public event EventHandler<string>? ClearRequested;
 
-    public string Kind
-    {
-        get
-        {
-            if (KindBox.SelectedItem is ComboBoxItem { Tag: string tag })
-            {
-                return tag;
-            }
-            return "xray";
-        }
-    }
+    /// <summary>Currently selected source tab; the wire name the core expects.</summary>
+    public string Kind => _kind;
 
     public int Lines
     {
@@ -71,40 +90,59 @@ public partial class LogsView : UserControl
 
     /// <summary>
     /// Tell the page whether the core is reachable and, when the user has not
-    /// changed the selector, follow the running engine's kind.
+    /// switched tabs themselves, follow the running engine's kind.
     /// </summary>
     public void Render(bool connected, string? engineKind)
     {
+        _connected = connected;
         RefreshButton.IsEnabled = connected && FollowCheck.IsChecked != true;
         ClearButton.IsEnabled = connected;
         FollowCheck.IsEnabled = connected;
+        FilterBox.IsEnabled = connected;
+        KindXrayButton.IsEnabled = connected;
+        KindSingboxButton.IsEnabled = connected;
 
         if (!connected)
         {
             _timer.Stop();
-            LogText.Text = string.Empty;
+            _buffer.Reset();
+            _visible = Array.Empty<string>();
+            LogList.ItemsSource = null;
+            LogEmpty.IsVisible = true;
+            LogEmpty.Text = "core 未连接，读不到内核日志。";
             SummaryText.Text = "core 未连接，读不到内核日志。";
+            UpdateCopyEnabled();
             return;
         }
 
-        if (!_userPickedKind && (engineKind == "xray" || engineKind == "sing-box"))
+        if (!_userPickedKind
+            && (engineKind == "xray" || engineKind == "sing-box")
+            && !string.Equals(_kind, engineKind, StringComparison.Ordinal))
         {
-            _suppressKindEvent = true;
-            KindBox.SelectedIndex = engineKind == "sing-box" ? 1 : 0;
-            _suppressKindEvent = false;
+            // The running kernel changed (or the page just connected): show the
+            // file that is actually being written. Reloading is part of
+            // switching sources, so the screen never mixes the two files.
+            SetKind(engineKind, reload: true);
+            return;
         }
 
         UpdateSummary();
+        UpdateCopyEnabled();
     }
 
     /// <summary>Replace the whole screen with a tail snapshot.</summary>
     public void SetTail(string text, int lines)
     {
-        LogText.Text = Trim(text ?? string.Empty);
-        MoveCaretToEnd();
-        SummaryText.Text = string.IsNullOrEmpty(text)
-            ? $"{KindLabel()} · 文件是空的（内核还没写过日志，或日志被清空了）"
-            : $"{KindLabel()} · 已载入末尾 {lines} 行限制内的内容 · 屏上 {LogText.Text!.Length} 字符";
+        _buffer.Load(text);
+        _lastDeltaReset = false;
+        RefreshButton.IsEnabled = _connected && FollowCheck.IsChecked != true;
+        UpdateTable();
+        if (FollowCheck.IsChecked != true)
+        {
+            // An explicit refresh is a request to look at the newest part; the
+            // filter does not change that.
+            ScrollToEnd();
+        }
     }
 
     /// <summary>Append the bytes the core reported after the last cursor.</summary>
@@ -112,25 +150,30 @@ public partial class LogsView : UserControl
     {
         if (delta.Reset)
         {
-            LogText.Text = string.Empty;
+            _buffer.Reset();
             _cursor = 0;
         }
 
         if (!string.IsNullOrEmpty(delta.Text))
         {
-            LogText.Text = Trim((LogText.Text ?? string.Empty) + delta.Text);
-            MoveCaretToEnd();
+            _buffer.Append(delta.Text);
         }
 
-        _cursor = delta.Size ?? (_cursor + (delta.Text?.Length ?? 0));
-        SummaryText.Text = $"{KindLabel()} · 实时追尾中 · 游标 {_cursor:0} 字节 · 屏上 {(LogText.Text?.Length ?? 0)} 字符"
-            + (delta.Reset ? " · 文件变短，已从头重读" : string.Empty);
+        _cursor = delta.Size ?? (_cursor + Encoding.UTF8.GetByteCount(delta.Text ?? string.Empty));
+        _lastDeltaReset = delta.Reset;
+        UpdateTable();
+        if (IsFollowing)
+        {
+            ScrollToEnd();
+        }
     }
 
     public void ClearLocal()
     {
-        LogText.Text = string.Empty;
+        _buffer.Reset();
         _cursor = 0;
+        _lastDeltaReset = false;
+        UpdateTable();
     }
 
     public void ShowNotice(string text, bool error)
@@ -143,9 +186,11 @@ public partial class LogsView : UserControl
 
     public void SetBusy(bool busy)
     {
-        RefreshButton.IsEnabled = !busy && FollowCheck.IsChecked != true;
-        ClearButton.IsEnabled = !busy;
-        KindBox.IsEnabled = !busy;
+        RefreshButton.IsEnabled = !busy && _connected && FollowCheck.IsChecked != true;
+        ClearButton.IsEnabled = !busy && _connected;
+        KindXrayButton.IsEnabled = !busy && _connected;
+        KindSingboxButton.IsEnabled = !busy && _connected;
+        FilterBox.IsEnabled = !busy && _connected;
         LinesBox.IsEnabled = !busy;
     }
 
@@ -183,7 +228,7 @@ public partial class LogsView : UserControl
             return;
         }
         _suspended = false;
-        FollowCheck.IsEnabled = true;
+        FollowCheck.IsEnabled = _connected;
         if (_resumeFollow)
         {
             FollowCheck.IsChecked = true;
@@ -193,7 +238,7 @@ public partial class LogsView : UserControl
     /// <summary>Start tailing as if the user had clicked the switch (used when lite_mode ends).</summary>
     public void StartFollow()
     {
-        FollowCheck.IsEnabled = true;
+        FollowCheck.IsEnabled = _connected;
         if (IsFollowing)
         {
             _timer.Start();
@@ -202,41 +247,230 @@ public partial class LogsView : UserControl
         FollowCheck.IsChecked = true;
     }
 
+    private void UpdateTable()
+    {
+        // Filtering must not throw the reader to the top. There is no portable
+        // "first visible line" API, so the pixel offset is carried over and
+        // clamped to the new extent; while following, the bottom wins anyway.
+        double keepOffset = IsFollowing ? 0 : LogScroller?.Offset.Y ?? 0;
+
+        _visible = _buffer.Filter(FilterBox.Text);
+        var rows = new List<LogLineRow>(_visible.Count);
+        for (int index = 0; index < _visible.Count; index++)
+        {
+            rows.Add(new LogLineRow(index + 1, _visible[index]));
+        }
+
+        LogList.ItemsSource = rows;
+        LogEmpty.IsVisible = rows.Count == 0;
+        if (rows.Count == 0)
+        {
+            LogEmpty.Text = _buffer.Total == 0
+                ? "文件是空的（内核还没写过日志，或日志被清空了）。"
+                : "没有匹配的行。换个关键词，或者清空过滤框看全部。";
+        }
+
+        if (!IsFollowing && keepOffset > 0)
+        {
+            Dispatcher.UIThread.Post(() => RestoreOffset(keepOffset), DispatcherPriority.Loaded);
+        }
+
+        UpdateCopyEnabled();
+        UpdateSummary();
+    }
+
+    /// <summary>The ListBox's own scroll viewer, once it has been realized.</summary>
+    private ScrollViewer? LogScroller
+        => LogList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+
+    private void RestoreOffset(double offset)
+    {
+        ScrollViewer? scroller = LogScroller;
+        if (scroller is null)
+        {
+            return;
+        }
+        double max = Math.Max(0, scroller.Extent.Height - scroller.Viewport.Height);
+        scroller.Offset = new Vector(scroller.Offset.X, Math.Min(offset, max));
+    }
+
     private void UpdateSummary()
     {
-        string follow = FollowCheck.IsChecked == true ? " · 实时追尾" : string.Empty;
-        SummaryText.Text = $"{KindLabel()} · 行数上限 {Lines}{follow}";
+        if (!_connected)
+        {
+            SummaryText.Text = "core 未连接，读不到内核日志。";
+            return;
+        }
+
+        var parts = new List<string>
+        {
+            KindLabel(),
+            $"显示 {_visible.Count} / 共 {_buffer.Total} 行",
+        };
+        if (_buffer.Truncated)
+        {
+            parts.Add($"只保留最近 {LogBuffer.MaxLines} 行");
+        }
+        if (LastFilter.Length > 0)
+        {
+            parts.Add($"过滤「{LastFilter}」");
+        }
+        if (IsFollowing)
+        {
+            parts.Add("实时追尾");
+        }
+        if (_lastDeltaReset)
+        {
+            parts.Add("文件变短，已从末尾重读");
+        }
+        SummaryText.Text = string.Join(" · ", parts);
     }
 
-    private string KindLabel() => Kind == "sing-box" ? "sing-box 日志" : "Xray 日志";
+    private string LastFilter => FilterBox.Text?.Trim() ?? string.Empty;
 
-    private void MoveCaretToEnd()
+    private string KindLabel() => _kind == "sing-box" ? "sing-box 日志" : "Xray 日志";
+
+    private void UpdateKindButtons()
     {
-        LogText.CaretIndex = LogText.Text?.Length ?? 0;
+        KindXrayButton.Classes.Set("active", _kind == "xray");
+        KindSingboxButton.Classes.Set("active", _kind == "sing-box");
     }
 
-    private static string Trim(string text)
-        => text.Length <= MaxChars ? text : text[^TrimTo..];
+    private void UpdateCopyEnabled()
+        => CopyButton.IsEnabled = _connected && _visible.Count > 0;
+
+    private void ScrollToEnd()
+    {
+        if (LogList.Items.Count == 0)
+        {
+            return;
+        }
+        int last = LogList.Items.Count - 1;
+        Dispatcher.UIThread.Post(
+            () => LogList.ScrollIntoView(last),
+            DispatcherPriority.Loaded);
+    }
+
+    private void SetKind(string kind, bool reload)
+    {
+        string normalized = kind == "sing-box" ? "sing-box" : "xray";
+        bool changed = !string.Equals(_kind, normalized, StringComparison.Ordinal);
+        _kind = normalized;
+        UpdateKindButtons();
+        // A notice belongs to the tab that produced it ("已清空 xray 日志。");
+        // carrying it across a switch reads as if it had just happened on the
+        // new tab (I-16, §97).
+        NoticeBar.IsVisible = false;
+        if (!changed || !reload)
+        {
+            UpdateSummary();
+            return;
+        }
+
+        _buffer.Reset();
+        _cursor = 0;
+        _lastDeltaReset = false;
+        UpdateTable();
+        if (FollowCheck.IsChecked == true)
+        {
+            DeltaRequested?.Invoke(this, (Kind, 0));
+        }
+        else
+        {
+            TailRequested?.Invoke(this, (Kind, Lines));
+        }
+    }
+
+    /// <summary>Clear the screen and pull again from byte 0 for the current kind.</summary>
+    private void RestartView()
+    {
+        _buffer.Reset();
+        _cursor = 0;
+        _lastDeltaReset = false;
+        UpdateTable();
+        if (FollowCheck.IsChecked == true)
+        {
+            DeltaRequested?.Invoke(this, (Kind, 0));
+        }
+        else
+        {
+            TailRequested?.Invoke(this, (Kind, Lines));
+        }
+    }
+
+    private void RestoreCopyLabel()
+    {
+        _copyTimer.Stop();
+        _copyShowing = false;
+        CopyButton.Content = Loc.T("logs.copy");
+    }
+
+    private void OnLanguageChanged()
+    {
+        FilterBox.Watermark = Loc.T("logs.filter");
+        if (!_copyShowing)
+        {
+            CopyButton.Content = Loc.T("logs.copy");
+        }
+        UpdateSummary();
+    }
+
+    private void OnKindXray(object? sender, RoutedEventArgs e)
+    {
+        _userPickedKind = true;
+        SetKind("xray", reload: true);
+    }
+
+    private void OnKindSingbox(object? sender, RoutedEventArgs e)
+    {
+        _userPickedKind = true;
+        SetKind("sing-box", reload: true);
+    }
+
+    private void OnFilterChanged(object? sender, TextChangedEventArgs e)
+    {
+        UpdateTable();
+        if (IsFollowing)
+        {
+            ScrollToEnd();
+        }
+    }
 
     private void OnRefresh(object? sender, RoutedEventArgs e)
         => TailRequested?.Invoke(this, (Kind, Lines));
 
-    private void OnKindChanged(object? sender, SelectionChangedEventArgs e)
+    private async void OnCopy(object? sender, RoutedEventArgs e)
     {
-        if (_suppressKindEvent)
+        if (_visible.Count == 0)
         {
+            ShowNotice("屏上没有可复制的行。", true);
             return;
         }
-        _userPickedKind = true;
-        RestartView();
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null)
+        {
+            ShowNotice("这个窗口拿不到剪贴板。", true);
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(LogBuffer.JoinForCopy(_visible));
+            _copyShowing = true;
+            CopyButton.Content = Loc.T("logs.copied");
+            _copyTimer.Stop();
+            _copyTimer.Start();
+            ShowNotice($"已复制 {_visible.Count} 行到剪贴板。", false);
+        }
+        catch (Exception error)
+        {
+            ShowNotice($"复制失败：{error.Message}", true);
+        }
     }
 
     private void OnLinesChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_suppressKindEvent)
-        {
-            return;
-        }
         if (FollowCheck.IsChecked == true)
         {
             RestartView();
@@ -259,24 +493,8 @@ public partial class LogsView : UserControl
         else
         {
             _timer.Stop();
-            RefreshButton.IsEnabled = true;
+            RefreshButton.IsEnabled = _connected;
             UpdateSummary();
-        }
-    }
-
-    /// <summary>Clear the screen and pull again from byte 0 for the current kind.</summary>
-    private void RestartView()
-    {
-        LogText.Text = string.Empty;
-        _cursor = 0;
-        if (FollowCheck.IsChecked == true)
-        {
-            UpdateSummary();
-            DeltaRequested?.Invoke(this, (Kind, 0));
-        }
-        else
-        {
-            TailRequested?.Invoke(this, (Kind, Lines));
         }
     }
 
@@ -287,5 +505,6 @@ public partial class LogsView : UserControl
     {
         base.OnDetachedFromVisualTree(e);
         _timer.Stop();
+        _copyTimer.Stop();
     }
 }

@@ -5434,5 +5434,65 @@
     "打开后，应用起来会自己测一遍全部节点的 TCP 延迟；不启动内核也能测",
     "With this on, the app tests every node over TCP as soon as it starts; no kernel needed",
     "打開後，應用起來會自己測一遍全部節點的 TCP 延遲；不啟動內核也能測"
+  ],
+  [
+    "logs.tab.xray",
+    "Xray 日志",
+    "Xray log",
+    "Xray 日誌"
+  ],
+  [
+    "logs.tab.singbox",
+    "sing-box 日志",
+    "sing-box log",
+    "sing-box 日誌"
+  ],
+  [
+    "logs.count",
+    "显示 {shown} / 共 {total} 行",
+    "Showing {shown} / {total} lines",
+    "顯示 {shown} / 共 {total} 行"
+  ],
+  [
+    "logs.truncated",
+    "只保留最近 3000 行",
+    "only the newest 3000 lines are kept",
+    "只保留最近 3000 行"
+  ],
+  [
+    "conn.mode.all",
+    "全部",
+    "All",
+    "全部"
+  ],
+  [
+    "conn.mode.grouped",
+    "按域名聚合",
+    "Group by host",
+    "按網域聚合"
+  ],
+  [
+    "conn.searchHint",
+    "搜索目标、进程或规则",
+    "Search host, process or rule",
+    "搜尋目標、行程或規則"
+  ],
+  [
+    "conn.count",
+    "{shown} 条连接（共 {total} 条）",
+    "{shown} of {total} connections",
+    "{shown} 條連線（共 {total} 條）"
+  ],
+  [
+    "conn.exportedCount",
+    "已导出 {count} 条连接到 {path}",
+    "Exported {count} connections to {path}",
+    "已匯出 {count} 條連線到 {path}"
+  ],
+  [
+    "conn.exportFailed",
+    "导出失败：{error}",
+    "Export failed: {error}",
+    "匯出失敗：{error}"
   ]
 ]
