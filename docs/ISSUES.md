@@ -185,3 +185,13 @@
   mixed 入站接受该字段，sing-box 的 socks 不接受且不忽略未知键）。
 - 修法：删掉该字段并把钉住它的单测改成 `assert!(inbounds[0].get("udp").is_none())`；
   `cargo test --lib` 669 passed，§97 上 sing-box 能起来并报 `/connections`。
+
+### I-18 切片 12 的两项真机验证缺席（待测试机回来补）
+
+- 现象：`cloud-pc-test` 在托盘验证途中从 tailnet 掉线（`tailscale status` → `offline, last seen
+  27m ago`），导致 ① 诊断包内容清单与 `grep -ri "password|uuid|pbk"` 零命中，② 托盘「节点」子菜单
+  是否真的列出节点、点击是否切换内核，这两条没有真机证据。
+- 现有证据：代码 + 桌面单测（`DiagnosticsPackageTests` 16 例含 zip 往返、`TrayNodeMenuTests` 13 例）
+  + 真机上「诊断包按钮可点、包落地 3020 字节、成功提示出现」。见 §98 判据 7/8/9。
+- 补验清单（机器回来后照做）：`s12-accept.sh` 一次干净跑 → 拉回 `C:\t9\diag.zip` 做
+  `unzip -l` 与 `grep -ri` → 点托盘图标枚举 `MenuItem`，点 `S12-B` 后读 `/status.node_id` 与 PID。

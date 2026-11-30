@@ -4015,3 +4015,87 @@ runner `D:/tmp/shots/s11-accept.sh s11r --publish`：
 判据 1–13 都在真机上拿到了证据；但**「跟随模式追到 3000 行上限」与「单行 20 万字符截断」
 只由单测覆盖**（要造那么大日志得跑几十分钟），**聚合视图的流量求和没有与大流量场景对账**，
 `conn-close-<id>` 的断开按钮只看了它渲染出来、没点下去核连接是否真断。
+
+## §98 P4 切片 12：托盘节点子菜单 + 关于页诊断包（2026-11-30）
+
+### 为什么有这一节
+
+P4 差距盘点里「托盘只有 4 项、换节点必须回窗口」和「出问题只能让用户自己打包日志」
+是最后两块日常欠账。切片 12 把它们补上：托盘里能直接换节点，关于页能一键导出
+一个排查用 zip。
+
+### 验法
+
+1. 本机（开发机，只编译不运行产品）：`dotnet build -c Release`、`dotnet run --project
+   desktop/XMatrix.Desktop.Tests`、`python desktop/tools/gen_i18n.py --check`、`npm run check`。
+2. 真机 `cloudpc-test`（`100.115.220.67`）：`s12-accept.sh` 推自包含发布 219 文件 + core +
+   种子（3 节点 `S12-A/B/C`、`mode=direct`、`sing-box`、端口 2077/7777/9090），起
+   `x-matrix.exe --serve` → 壳 → 驱动 `s12-e2e.ps1`：
+   - 经 core 通道起内核（`engine_start {"kind":"sing-box","nodeId":"vless-s12-0"}`）；
+   - 导航到「关于」→ 滚到「排查用的诊断包」卡 → 点 `about-diagnostics` → 原生保存框里
+     输入 `C:\t9\diag.zip` → 回车；
+   - 托盘：点通知区域的图标，枚举 `ControlType.MenuItem` 找节点项。
+
+### 判据（本机 / 真机分开记）
+
+| # | 判据 | 结果 |
+|---|---|---|
+| 1 | `dotnet build -c Release` 0 警告 0 错误 | ✅ `0 个警告 / 0 个错误`，1.40 s |
+| 2 | 桌面单测全绿（含新增 29 例） | ✅ `Total: 129, Errors: 0, Failed: 0` |
+| 3 | 三语字典与生成物不漂移 | ✅ `all catalogs up to date`；925 键 × 三语 |
+| 4 | 契约与前端检查 | ✅ `139 passed`（14 文件）、contract up to date |
+| 5 | 关于页出现「排查用的诊断包」卡与按钮，core 在跑时可用 | ✅ 真机截图 `del/s12-about.png`；驱动 `b1 diagnostics button: found enabled=True` |
+| 6 | 导出成功：文件落地、字节数、成功提示 | ✅ `b2 zip exists: True`、`b3 zip bytes: 3020`、`b4 notice: True`（截图 `del/s12-about-done.png`） |
+| 7 | 诊断包内容清单与擦除（`version.txt`/`settings.json`/`nodes.txt`/`logs/*`/`shell.log`/`README.txt`、`password|uuid|pbk` → `***`） | ⚠️ **只由单测覆盖**（16 例含 zip 往返）；真机包的内容清单与 `grep` 零命中**没来得及验**（机器在托盘那一步掉线） |
+| 8 | 托盘出现「节点」分组、列出前 10 条、当前节点勾选、`还有 N 个…` | ❌ **未验**：真机两次跑都没在弹出的菜单里枚举到 `MenuItem`，随后 `cloud-pc-test` 从 tailnet 掉线（`last seen 27m ago`），无法继续 |
+| 9 | 点托盘节点 → `/status.node_id` 与内核 PID 变化、失败原话可见 | ❌ **未验**（同上，依赖第 8 条） |
+| 10 | 全程不动系统代理 | ✅ 每轮收尾 `ProxyEnable 0x0` |
+
+### 实现要点
+
+- 托盘：`Services/TrayNodes.cs`（纯逻辑：10 条上限、当前节点、`还有 N 个…`、两条失败文案；
+  13 例单测）+ `Services/TrayService.cs` 的「节点」子菜单（每次菜单打开重新拉
+  `/node/list_nodes`，另有 5 s 心跳跟 `/status.node_id`）；点节点 = 整份 `save_settings`
+  只改 `last_node_id` → 内核在跑再 `engine_apply {kind,nodeId}` → 全成功才动勾；失败写
+  `切换节点失败：<core 原话>` 进托盘并落 `shell.log`；拉不到列表 → `拿不到节点列表：<core 原话>`
+  且行禁用。
+- 诊断包：`Services/DiagnosticsPackage.cs`（369 行，8 条目、日志末 200 行/每条 500 字、
+  `System.IO.Compression` 写 zip、UTF-8 条目名）；`AboutView` 的 `about-diagnostics`
+  在 core 断连时禁用，保存框走 `StorageProvider.SaveFilePickerAsync`。
+- 不泄密：`nodes.txt` 用 `GET /nodes` 的公开投影（该类型连 uuid/password 字段都没有）；
+  `settings.json` 递归删凭据命名属性（core 的 Settings 本来就没有密码字段，密码在 Windows
+  凭据管理器，代码注释写明）；日志/节点名/version/非白名单设置值把 `password|uuid|pbk`
+  擦成 `***`。
+
+### 设计理由
+
+- **托盘只做「切换」，不做新增/编辑**：托盘的意义是「不想开窗口时也能动一下」，重操作留给窗口，
+  否则托盘菜单会长成一棵树。
+- **点节点必须走 `engine_apply` 而不是只存设置**：内核正在跑时只改 `last_node_id`，用户会以为
+  切换失败了（§80 已经证明这种「只落盘」最难解释）。
+- **每次打开菜单重新拉**：core 是真相，托盘不缓存第二份；代价是原生菜单没有异步钩子，首次
+  打开可能显示上一次快照（报告 §4 已如实写明）。
+- **诊断包先擦再打包，而不是打完再擦**：先擦能保证「包里从来没有过」这些字符串，事后擦容易漏
+  压缩流里的副本。
+
+### 坑
+
+1. **原生保存对话框不能用 UIA 慢搜**：等 `#32770` 出现再找文件名框会把焦点拖没；直接
+   `SendKeys` 路径 + 回车，前面留 900 ms 截图是稳的（§97 同款）。
+2. **`mouse_event` 的 `data` 参数在 C# 里声明成 `uint` 就传不了 `-120`**（滚轮向上），
+   PowerShell 报「无法将值 -120 转换为 UInt32」；声明成 `int` 才行。
+3. **`EnumWindows` 的回调里用 `$script:` 变量收集句柄不可靠**：闭包捕获不到，`$script:_found`
+   一直是 0 → `FromHandle(0)` 抛类型转换异常；改成先把句柄收进 `ArrayList` 再在外面取。
+4. **截图里的托盘图标坐标不能硬编码**（每台机器、每次会话都不同）：第一次按屏幕右下角
+   估算的坐标点了个空；第二次想按像素扫描找图标，PowerShell 的 `GetPixel` 扫 90×500 太慢，
+   直接把驱动拖成 20 分钟没结束。
+5. **机器会掉线**：`cloud-pc-test` 在这轮托盘验证中途从 tailnet 消失（`tailscale status`
+   显示 `offline, last seen 27m ago`），所有真机步骤立刻不可继续；验收脚本必须能在
+   「机器没了」时干净退出，而不是无限等。
+
+### 一句实话
+
+切片 12 的**代码与本机单测都过了**（129 例、925 键、0 警告），**关于页诊断包也在真机上验到了
+「点得下去、文件落地 3020 字节、提示出现」**；但**「包里的清单与擦除」只有单测证据**，
+**托盘节点菜单一条都没在真机上验**（菜单没枚举到 `MenuItem`，随后测试机掉线）。这两项留在
+`docs/ISSUES.md` 的 I-18，等测试机回来补验，不在文档里假装通过。

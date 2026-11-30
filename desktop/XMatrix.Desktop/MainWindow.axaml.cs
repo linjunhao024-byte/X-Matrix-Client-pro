@@ -305,6 +305,10 @@ public partial class MainWindow : Window
         _aboutView.RefreshRequested += async (_, _) => await RefreshAsync();
         _aboutView.CheckUpdateRequested += async (_, _) => await CheckUpdateAsync();
         _aboutView.ExitIpRequested += async (_, _) => await ProbeExitIpAsync();
+        // P4-S12: the diagnostics package needs the core for every entry, so the
+        // button starts disabled and RenderConnected turns it on.
+        _aboutView.DiagnosticsRequested += async (_, _) => await ExportDiagnosticsAsync();
+        _aboutView.SetCoreConnected(false);
 
         _pages["home"] = _homeView;
         _pages["nodes"] = _nodesView;
@@ -566,9 +570,14 @@ public partial class MainWindow : Window
         tray.StartRequested += () => _ = StartSelectedAsync();
         tray.StopRequested += () => _ = StopEngineAsync();
         tray.ExitRequested += () => _ = ExitApplicationAsync();
-        // Re-read /status each time the menu opens: a menu built from the last
-        // render can offer "停止内核" for an engine that already stopped.
-        tray.MenuOpening += () => _ = RefreshTrayStatusAsync();
+        // P4-S12: a node row is a core round trip (save settings, reload a running
+        // kernel); 「还有 N 个…」 opens the page that can show all of them.
+        tray.NodeRequested += (id, name) => _ = SelectNodeFromTrayAsync(id, name);
+        tray.NodesPageRequested += ShowNodesPageFromTray;
+        // Re-read /status and the node list each time the menu opens: a menu built
+        // from the last render can offer "停止内核" for an engine that already
+        // stopped, or check a node the core no longer uses.
+        tray.MenuOpening += () => _ = RefreshTrayMenuAsync();
         _tray = tray;
 
         tray.UpdateStatus(_status?.Running);
@@ -1102,6 +1111,27 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// What the tray's radio mark follows. While a kernel runs it is the core's
+    /// <c>/status.node_id</c> (a hotkey, the window or another instance can move
+    /// it behind our back). With no kernel it is the saved <c>last_node_id</c> —
+    /// the node a 「启动」 click would start, and the value a tray pick just wrote
+    /// — because core can only report a node id for a kernel it started.
+    /// </summary>
+    private string? TrayCurrentNodeId()
+    {
+        if (_status is { Running: true, NodeId: { Length: > 0 } running })
+        {
+            return running;
+        }
+        if (_settingsDocument is null)
+        {
+            return null;
+        }
+        string saved = SettingsDocument.Str(_settingsDocument, "last_node_id", string.Empty);
+        return saved.Length == 0 ? null : saved;
+    }
+
+    /// <summary>
     /// Refresh the tray's engine entries from <c>GET /status</c>. Runs when the menu
     /// opens, so the enable/disable state is the core's answer at that moment.
     /// </summary>
@@ -1118,12 +1148,139 @@ public partial class MainWindow : Window
         {
             _status = await client.GetStatusAsync();
             _tray?.UpdateStatus(_status.Running);
+            // P4-S12: keep the radio check on the core's answer, not on the last
+            // click — the window, a hotkey or another instance can move it.
+            _tray?.UpdateCurrentNode(TrayCurrentNodeId());
         }
         catch (Exception error)
         {
             Note(error);
             _tray?.UpdateStatus(null);
         }
+    }
+
+    /// <summary>
+    /// P4-S12: one menu open = status plus the core's node list. The two are read
+    /// in sequence so a failed status read does not leave a stale node check
+    /// behind: the node refresh runs regardless and reports its own failure.
+    /// </summary>
+    private async Task RefreshTrayMenuAsync()
+    {
+        await RefreshTrayStatusAsync();
+        await RefreshTrayNodesAsync();
+    }
+
+    /// <summary>
+    /// Rebuild the tray's 「节点」 group from <c>POST /node/list_nodes</c>. The core
+    /// is the only source: no shell-side copy is trusted, so a node added,
+    /// renamed or deleted in the window shows up the next time the menu opens.
+    /// A failure is shown as the core's sentence in the one row the group has.
+    /// </summary>
+    private async Task RefreshTrayNodesAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _tray?.UpdateNodes(
+                TrayNodeMenuBuilder.Build([], null),
+                TrayNodeMenuBuilder.NodeErrorLabel("core 未连接"));
+            return;
+        }
+
+        try
+        {
+            List<NodeDocument> documents = await client.ListNodesAsync();
+            var entries = documents
+                .Select(document => new TrayNodeEntry(document.Id, document.Name))
+                .ToList();
+            _tray?.UpdateNodes(TrayNodeMenuBuilder.Build(entries, TrayCurrentNodeId()), null);
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _tray?.UpdateNodes(
+                TrayNodeMenuBuilder.Build([], null),
+                TrayNodeMenuBuilder.NodeErrorLabel(error.Message));
+        }
+    }
+
+    /// <summary>
+    /// P4-S12: a tray node click has the same semantics as the nodes page's
+    /// 「启动」 — the whole settings document is saved with only
+    /// <c>last_node_id</c> changed, and a running kernel is asked to reload on the
+    /// new node. The tray check moves only after both steps succeeded; a failure
+    /// replaces the node rows with the core's sentence (the tray is often the only
+    /// surface on screen) and is logged for the case where the window is hidden.
+    /// </summary>
+    private async Task SelectNodeFromTrayAsync(string nodeId, string name)
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _tray?.ShowNodeFailure(
+                TrayNodeMenuBuilder.SwitchErrorLabel("core 未连接"));
+            return;
+        }
+        if (_busy)
+        {
+            Log($"托盘：正忙，忽略切换节点 {name}（{nodeId}）");
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            JsonObject settings = _settingsDocument ?? await client.GetSettingsAsync();
+            var payload = (JsonObject)settings.DeepClone();
+            payload["last_node_id"] = nodeId;
+            JsonObject saved = await client.SaveSettingsAsync(payload, null);
+            _settingsDocument = saved;
+            _settingsView.LoadDocument(saved);
+
+            CoreStatus? current = _status ?? await client.GetStatusAsync();
+            string? reloadedKind = null;
+            if (current is { Running: true })
+            {
+                string kind = string.IsNullOrWhiteSpace(current.Kind)
+                    ? _nodesView.EngineKind
+                    : current.Kind!;
+                _status = await client.EngineApplyAsync(nodeId, kind);
+                reloadedKind = kind;
+            }
+
+            await RefreshAsync();
+            _tray?.UpdateCurrentNode(nodeId);
+            if (IsVisible)
+            {
+                StatusText.Text = reloadedKind is null
+                    ? $"已把 {name} 设为下次启动的节点。"
+                    : $"已切换到 {name}，内核（{reloadedKind}）按新节点重载。";
+            }
+            Log(reloadedKind is null
+                ? $"托盘：last_node_id={nodeId}（{name}），内核没在跑"
+                : $"托盘：last_node_id={nodeId}（{name}），内核 {reloadedKind} 已重载");
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            string sentence = TrayNodeMenuBuilder.SwitchErrorLabel(error.Message);
+            _tray?.ShowNodeFailure(sentence);
+            if (IsVisible)
+            {
+                StatusText.Text = sentence;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>「还有 N 个…」: the window's nodes page owns the full list.</summary>
+    private void ShowNodesPageFromTray()
+    {
+        RestoreFromTray();
+        ShowPage("nodes");
     }
 
     private const int SwRestore = 9;
@@ -1605,6 +1762,12 @@ public partial class MainWindow : Window
         StatusDot.Classes.Set("error", false);
         ApplyStatusText();
         _tray?.UpdateStatus(status.Running);
+        // P4-S12: the tray check follows /status.node_id while a kernel runs and the
+        // saved last_node_id otherwise, so a switch made here in the window shows
+        // up in the tray on the next render (and the heartbeat keeps it right when
+        // the window is hidden).
+        _tray?.UpdateCurrentNode(TrayCurrentNodeId());
+        _aboutView.SetCoreConnected(true);
 
         string? mode = status.Running && !string.IsNullOrEmpty(status.Mode) ? status.Mode : _mode;
         _homeView.Render(status, _nodes, mode, $"{CoreEndpoint.DefaultPath}（port {endpoint.Port}）");
@@ -1669,8 +1832,12 @@ public partial class MainWindow : Window
     private void ShowCoreDown(string message)
     {
         // Unreachable core means unknown engine state: neither tray engine entry
-        // may be offered.
+        // may be offered, and the node group says why it is empty.
         _tray?.UpdateStatus(null);
+        _tray?.UpdateNodes(
+            TrayNodeMenuBuilder.Build([], null),
+            TrayNodeMenuBuilder.NodeErrorLabel(message));
+        _aboutView.SetCoreConnected(false);
         _status = null;
         _endpoint = null;
         _coreDownMessage = message;
@@ -2259,6 +2426,126 @@ public partial class MainWindow : Window
         {
             Note(error);
             _aboutView.ShowExitIpError($"问不到出口 IP：{error.Message}");
+        }
+    }
+
+    /// <summary>
+    /// P4-S12: build and write the About page's diagnostics package.
+    ///
+    /// <para>
+    /// Every entry is read here and packaged by <see cref="DiagnosticsPackage"/>
+    /// (which owns the manifest, the 200-line/500-character tail, the scrubbing and
+    /// the zip). The update answer is given a 20-second budget: it reaches GitHub
+    /// on the slow pool, and a package must not sit behind a download; a timeout is
+    /// recorded in <c>version.txt</c> instead of failing the export.
+    /// </para>
+    /// </summary>
+    private async Task ExportDiagnosticsAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _aboutView.ShowDiagnosticsResult(Loc.T("about.diagnostics.zip.needCore"), true);
+            return;
+        }
+
+        try
+        {
+            string appInfoJson = await client.GetAppInfoJsonAsync();
+            JsonObject settings = _settingsDocument ?? await client.GetSettingsAsync();
+            // GET /nodes is the core's public projection (id, name, protocol, host,
+            // port); list_nodes would work too but that document carries uuid and
+            // password, and nothing in a diagnostics package needs them.
+            List<NodeItem> listed = await client.GetNodesAsync();
+
+            var nodes = listed
+                .Select(node => new DiagnosticsNode(
+                    node.Name,
+                    node.Protocol,
+                    node.Host,
+                    node.Port))
+                .ToList();
+
+            string? current = null;
+            string? latest = null;
+            bool? hasUpdate = null;
+            string? updateError = null;
+            try
+            {
+                using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                UpdateStatus update = await client.CheckUpdateAsync(budget.Token);
+                current = update.Current;
+                latest = update.Latest;
+                hasUpdate = update.HasUpdate;
+            }
+            catch (Exception error)
+            {
+                Note(error);
+                updateError = error is OperationCanceledException
+                    ? "检查更新超时（20 秒）：这个包不等它，其余内容已经写好了。"
+                    : error.Message;
+            }
+
+            string dataDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "com.xmatrix.client");
+            string logsDir = Path.Combine(dataDir, "logs");
+            var snapshot = new DiagnosticsSnapshot(
+                AppInfoJson: appInfoJson,
+                UpdateCurrent: current,
+                UpdateLatest: latest,
+                HasUpdate: hasUpdate,
+                CheckUpdateError: updateError,
+                SettingsJson: settings.ToJsonString(),
+                Nodes: nodes,
+                XrayLog: ReadLogOrNull(Path.Combine(logsDir, "xray.log")),
+                SingBoxLog: ReadLogOrNull(Path.Combine(logsDir, "sing-box.log")),
+                CoreOutLog: ReadLogOrNull(Path.Combine(logsDir, "core.out.log")),
+                ShellLog: ReadLogOrNull(Path.Combine(AppContext.BaseDirectory, "shell.log")),
+                ExportedAt: DateTimeOffset.Now);
+
+            IReadOnlyDictionary<string, string> entries = DiagnosticsPackage.Build(snapshot);
+
+            string? path = await _aboutView.AskSavePathAsync();
+            if (path is null)
+            {
+                Log("诊断包：用户取消了保存，没有写任何文件。");
+                _aboutView.ShowDiagnosticsResult(Loc.T("about.diagnostics.zip.cancelled"), false);
+                return;
+            }
+
+            DiagnosticsPackage.WriteZip(path, entries);
+            long bytes = new FileInfo(path).Length;
+            string sentence = Loc.T("about.diagnostics.zip.saved")
+                .Replace("{path}", path)
+                .Replace("{bytes}", bytes.ToString(CultureInfo.InvariantCulture));
+            _aboutView.ShowDiagnosticsResult(sentence, false);
+            Log($"诊断包已导出：{path}（{bytes} 字节，{entries.Count} 个条目）");
+        }
+        catch (Exception error)
+        {
+            Note(error);
+            _aboutView.ShowDiagnosticsResult(
+                Loc.T("about.diagnostics.zip.failed").Replace("{error}", error.Message),
+                true);
+        }
+        finally
+        {
+            _aboutView.SetDiagnosticsBusy(false);
+        }
+    }
+
+    /// <summary>A log the package wants; missing or unreadable is "no file" for packaging.</summary>
+    private static string? ReadLogOrNull(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (Exception error)
+        {
+            Log($"诊断包：读不了日志 {path} — {error.GetType().Name}: {error.Message}");
+            return null;
         }
     }
 

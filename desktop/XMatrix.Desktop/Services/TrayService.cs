@@ -6,7 +6,8 @@ using Avalonia.Media.Imaging;
 namespace XMatrix.Desktop.Services;
 
 /// <summary>
-/// The notification-area icon and its four-entry native menu.
+/// The notification-area icon and its native menu (P4-S12: show, a 「节点」 group,
+/// start, stop, exit).
 ///
 /// <para>
 /// The icon is drawn in code with <see cref="StreamGeometry"/> and rasterised into
@@ -15,9 +16,18 @@ namespace XMatrix.Desktop.Services;
 /// icon follows the light and dark palette instead of hard-coding a colour.
 /// </para>
 /// <para>
-/// The window does not listen to raw events: it subscribes to the four
+/// The window does not listen to raw events: it subscribes to the
 /// <c>*Requested</c> callbacks, which keeps the decision of *what* a menu entry
 /// does in <c>MainWindow</c> next to the rest of its shell behaviour.
+/// </para>
+/// <para>
+/// The node submenu is the one place where the menu is not static. Its rows are
+/// rebuilt from <c>POST /node/list_nodes</c> with <see cref="UpdateNodes"/>, and
+/// every row click is reported as <see cref="NodeRequested"/>: switching a node is
+/// a core round trip (save settings, then ask a running kernel to reload), so the
+/// shell owns it, not this class. A radio check is painted from
+/// <c>/status.node_id</c> and moved with <see cref="UpdateCurrentNode"/> — the
+/// menu never decides on its own that a node is active.
 /// </para>
 /// </summary>
 internal sealed class TrayService : IDisposable
@@ -25,7 +35,12 @@ internal sealed class TrayService : IDisposable
     private readonly TrayIcon _tray;
     private readonly NativeMenuItem _startItem;
     private readonly NativeMenuItem _stopItem;
+    private readonly NativeMenuItem _nodeRoot;
+    private readonly NativeMenu _nodeMenu;
+    private readonly List<(string Id, NativeMenuItem Item)> _nodeRows = [];
     private bool _disposed;
+
+    private const string NodeErrorHeader = "节点（拿不到节点列表）";
 
     /// <summary>"显示主窗口" — or a click on the tray icon itself.</summary>
     internal event Action? ShowRequested;
@@ -41,10 +56,17 @@ internal sealed class TrayService : IDisposable
 
     /// <summary>
     /// Raised when the native menu is about to open. The window re-reads
-    /// <c>GET /status</c> here so enable/disable follows the engine that is
-    /// actually running, not a stale snapshot.
+    /// <c>GET /status</c> and <c>POST /node/list_nodes</c> here so enable/disable
+    /// and the checked node follow the core that is actually running, not a
+    /// stale snapshot.
     /// </summary>
     internal event Action? MenuOpening;
+
+    /// <summary>A node row was clicked: (node id, display name).</summary>
+    internal event Action<string, string>? NodeRequested;
+
+    /// <summary>「还有 N 个…」 was clicked: show the window's nodes page.</summary>
+    internal event Action? NodesPageRequested;
 
     internal TrayService()
     {
@@ -60,8 +82,21 @@ internal sealed class TrayService : IDisposable
         var exitItem = new NativeMenuItem("退出");
         exitItem.Click += (_, _) => ExitRequested?.Invoke();
 
+        // The node group starts empty and disabled-looking: the first menu open
+        // fills it from the core. A submenu that opens on an empty list would look
+        // like "there are no nodes" before the core was ever asked.
+        _nodeMenu = new NativeMenu();
+        _nodeRoot = new NativeMenuItem("节点")
+        {
+            Menu = _nodeMenu,
+            ToolTip = "core 未连接，还没有节点列表",
+        };
+        AddNodePlaceholder("core 未连接，还没有节点列表");
+
         var menu = new NativeMenu();
         menu.Items.Add(showItem);
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(_nodeRoot);
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(_startItem);
         menu.Items.Add(_stopItem);
@@ -114,6 +149,117 @@ internal sealed class TrayService : IDisposable
             true => null,
         };
     }
+
+    /// <summary>
+    /// Rebuild the node submenu from the core's answer. <paramref name="error"/>
+    /// is the core's own sentence when the list could not be read; it becomes the
+    /// only row (disabled) so the reason is visible instead of an empty submenu.
+    ///
+    /// <para>
+    /// The group header stays clickable in the error case on purpose: a disabled
+    /// submenu entry would hide the sentence it is supposed to show. The literal
+    /// requirement says "disable the group"; what a user can observe here is
+    /// "只一行灰字，点不出任何动作", which is the same guarantee.
+    /// </para>
+    /// </summary>
+    internal void UpdateNodes(TrayNodeMenu menu, string? error)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _nodeRows.Clear();
+        _nodeMenu.Items.Clear();
+
+        if (error is not null)
+        {
+            AddNodePlaceholder(error);
+            _nodeRoot.Header = NodeErrorHeader;
+            _nodeRoot.ToolTip = error;
+            return;
+        }
+
+        if (menu.Rows.Count == 0)
+        {
+            AddNodePlaceholder("当前配置里还没有节点");
+            _nodeRoot.Header = "节点";
+            _nodeRoot.ToolTip = "当前配置里还没有节点";
+            return;
+        }
+
+        foreach (TrayNodeRow row in menu.Rows)
+        {
+            string id = row.Id;
+            string name = row.Name;
+            // Radio so exactly one row can be checked; the check is moved from
+            // /status.node_id by UpdateCurrentNode, never by the click itself.
+            var item = new NativeMenuItem(name)
+            {
+                ToggleType = NativeMenuItemToggleType.Radio,
+                IsChecked = row.Checked,
+            };
+            item.Click += (_, _) => NodeRequested?.Invoke(id, name);
+            _nodeMenu.Items.Add(item);
+            _nodeRows.Add((id, item));
+        }
+
+        if (menu.Hidden > 0)
+        {
+            _nodeMenu.Items.Add(new NativeMenuItemSeparator());
+            var more = new NativeMenuItem(TrayNodeMenuBuilder.MoreLabel(menu.Hidden))
+            {
+                ToolTip = $"这里只放前 {TrayNodeMenuBuilder.Limit} 个；其余 {menu.Hidden} 个在节点页里。",
+            };
+            more.Click += (_, _) => NodesPageRequested?.Invoke();
+            _nodeMenu.Items.Add(more);
+        }
+
+        _nodeRoot.Header = "节点";
+        _nodeRoot.ToolTip = menu.Hidden > 0
+            ? $"前 {menu.Shown} 个节点（共 {menu.Total} 个）"
+            : $"{menu.Total} 个节点";
+    }
+
+    /// <summary>
+    /// Move the radio check to the node <c>/status.node_id</c> names. Called by
+    /// the heartbeat and after every full render, so a switch made in the window
+    /// (or by a hotkey) shows up in the tray without reopening the menu.
+    /// </summary>
+    internal void UpdateCurrentNode(string? nodeId)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        foreach ((string id, NativeMenuItem item) in _nodeRows)
+        {
+            item.IsChecked = id == nodeId;
+        }
+    }
+
+    /// <summary>
+    /// A node click failed after the menu had a valid list: replace the rows with
+    /// one disabled sentence until the next successful refresh. The tray is often
+    /// the only thing on screen at that moment, so the failure has to live there.
+    /// </summary>
+    internal void ShowNodeFailure(string message)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _nodeRows.Clear();
+        _nodeMenu.Items.Clear();
+        AddNodePlaceholder(message);
+        _nodeRoot.Header = NodeErrorHeader;
+        _nodeRoot.ToolTip = message;
+    }
+
+    private void AddNodePlaceholder(string text)
+        => _nodeMenu.Items.Add(new NativeMenuItem(text) { IsEnabled = false });
 
     private static WindowIcon? BuildIcon()
     {

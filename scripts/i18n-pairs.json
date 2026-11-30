@@ -156,6 +156,60 @@
     "診斷報告"
   ],
   [
+    "about.diagnostics.zip.busy",
+    "正在打包…",
+    "Packing…",
+    "正在打包…"
+  ],
+  [
+    "about.diagnostics.zip.cancelled",
+    "已取消：没有写任何文件。",
+    "Cancelled: nothing was written.",
+    "已取消：沒有寫任何檔案。"
+  ],
+  [
+    "about.diagnostics.zip.export",
+    "导出诊断包…",
+    "Export bundle…",
+    "匯出診斷包…"
+  ],
+  [
+    "about.diagnostics.zip.failed",
+    "导出诊断包失败：{error}",
+    "Could not export the diagnostics bundle: {error}",
+    "匯出診斷包失敗：{error}"
+  ],
+  [
+    "about.diagnostics.zip.idle",
+    "还没导出过。",
+    "Not exported yet.",
+    "還沒匯出過。"
+  ],
+  [
+    "about.diagnostics.zip.needCore",
+    "core 未连接：诊断包要连上 core 才能导出。",
+    "Core is not connected: the bundle needs a reachable core.",
+    "core 未連線：診斷包要連上 core 才能匯出。"
+  ],
+  [
+    "about.diagnostics.zip.note",
+    "把版本、设置、节点清单和最近的日志打进一个 zip。设置里本来就没有密码字段（密码在 Windows 凭据管理器）；日志里的敏感字样会替换成 ***。",
+    "Version, settings, the node list and recent logs in one zip. Settings have no password field at all (the WebDAV password lives in the Windows Credential Manager); sensitive markers in logs are replaced with ***.",
+    "把版本、設定、節點清單和最近的日誌打進一個 zip。設定裡本來就沒有密碼欄位（密碼在 Windows 認證管理員）；日誌裡的敏感字樣會替換成 ***。"
+  ],
+  [
+    "about.diagnostics.zip.saved",
+    "已导出诊断包：{path}（{bytes} 字节）",
+    "Exported diagnostics bundle: {path} ({bytes} bytes)",
+    "已匯出診斷包：{path}（{bytes} 位元組）"
+  ],
+  [
+    "about.diagnostics.zip.title",
+    "排查用的诊断包",
+    "Diagnostics bundle",
+    "排查用的診斷包"
+  ],
+  [
     "about.engines.body",
     "把 xray.exe 或 sing-box.exe 放进内核目录，本程序只负责生成配置和启停，不内置任何内核。",
     "Put xray.exe or sing-box.exe into the kernels folder. This app only renders configs and starts them; no kernel is bundled.",

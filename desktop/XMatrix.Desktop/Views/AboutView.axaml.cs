@@ -1,8 +1,11 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Views;
 
@@ -21,6 +24,14 @@ public partial class AboutView : UserControl
         InitializeComponent();
         FillPaths();
         CapabilityList.ItemsSource = BuildCapabilities();
+        // P4-S12: the diagnostics card is the one localised block on this page.
+        // The status line is not bound: it also reports "正在打包…" and the core's
+        // failure sentence, so it is re-derived from state instead of one key.
+        LocUi.Bind(DiagnosticsTitle, "about.diagnostics.zip.title");
+        LocUi.Bind(DiagnosticsNote, "about.diagnostics.zip.note");
+        LocUi.BindContent(DiagnosticsButton, "about.diagnostics.zip.export");
+        Loc.Changed += ApplyDiagnosticsState;
+        ApplyDiagnosticsState();
     }
 
     /// <summary>Re-read every live answer (version, elevation).</summary>
@@ -31,6 +42,66 @@ public partial class AboutView : UserControl
 
     /// <summary>`/system/exit_ip`.</summary>
     public event EventHandler? ExitIpRequested;
+
+    /// <summary>P4-S12: 「导出诊断包…」 — the window builds and writes the zip.</summary>
+    public event EventHandler? DiagnosticsRequested;
+
+    private bool _coreConnected;
+    private bool _diagnosticsBusy;
+
+    /// <summary>
+    /// B5: the button exists only when there is a core to ask. The window calls
+    /// this from RenderConnected / ShowCoreDown; a core that never connected
+    /// leaves the button disabled instead of offering a package with no data.
+    /// </summary>
+    public void SetCoreConnected(bool connected)
+    {
+        _coreConnected = connected;
+        ApplyDiagnosticsState();
+    }
+
+    public void SetDiagnosticsBusy(bool busy)
+    {
+        _diagnosticsBusy = busy;
+        ApplyDiagnosticsState();
+    }
+
+    /// <summary>The success sentence (with path and byte count) or the failure, verbatim.</summary>
+    public void ShowDiagnosticsResult(string text, bool error)
+    {
+        DiagnosticsStatusText.Text = text;
+        ShowNotice(text, error);
+    }
+
+    /// <summary>
+    /// Ask where to save the zip. <c>null</c> means the user cancelled; a missing
+    /// storage provider throws so it lands in the failure notice instead of
+    /// looking like a silent cancel.
+    /// </summary>
+    public async Task<string?> AskSavePathAsync()
+    {
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider
+            ?? throw new InvalidOperationException("这个窗口拿不到文件选择器（没有 TopLevel/StorageProvider）");
+        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = Loc.T("about.diagnostics.zip.export"),
+            SuggestedFileName = $"x-matrix-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.zip",
+            DefaultExtension = "zip",
+            FileTypeChoices = [new FilePickerFileType("ZIP") { Patterns = ["*.zip"] }],
+            ShowOverwritePrompt = true,
+        });
+        return file?.TryGetLocalPath();
+    }
+
+    private void ApplyDiagnosticsState()
+    {
+        DiagnosticsButton.IsEnabled = _coreConnected && !_diagnosticsBusy;
+        DiagnosticsStatusText.Text = _diagnosticsBusy
+            ? Loc.T("about.diagnostics.zip.busy")
+            : _coreConnected
+                ? Loc.T("about.diagnostics.zip.idle")
+                : Loc.T("about.diagnostics.zip.needCore");
+    }
 
     public void RenderAppInfo(AppInfo info)
     {
@@ -179,5 +250,16 @@ public partial class AboutView : UserControl
         ExitIpStatusText.Text = "正在问 core…";
         ExitIpDetail.IsVisible = false;
         ExitIpRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnDiagnostics(object? sender, RoutedEventArgs e)
+    {
+        if (!_coreConnected || _diagnosticsBusy)
+        {
+            return;
+        }
+
+        SetDiagnosticsBusy(true);
+        DiagnosticsRequested?.Invoke(this, EventArgs.Empty);
     }
 }

@@ -822,6 +822,18 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - 真机 12 条判据全过（§93）：四条注册、消息钩子、启停 0.2–0.7 s、显隐与前置、模式 `rule→global` 且 PID 变、测速 `delay_ms=30`、坏组合键隔离、`/shutdown` 干净、`ProxyEnable=0`。
 - 未验：真键盘（`PostMessage` 绕过键盘驱动与注册匹配）、1409 被占用时的页面提示、两条热键同值时 core 拒绝后壳的显示。
 
+### §0.54 P4 切片 12：托盘节点子菜单与诊断包（2026-11-30）
+
+- 托盘「节点」子菜单：`Services/TrayNodes.cs`（10 条上限 / 当前节点 / `还有 N 个…`，13 例单测）
+  + `Services/TrayService.cs`；点节点 = 整份 `save_settings` 只改 `last_node_id`，内核在跑再
+  `engine_apply`；失败原话进托盘并落 `shell.log`。
+- 关于页「排查用的诊断包」：`Services/DiagnosticsPackage.cs`（8 条目、日志末 200 行/500 字、
+  `password|uuid|pbk` → `***`、zip 用 `System.IO.Compression`）；`about-diagnostics` 在 core
+  断连时禁用。
+- 真机：诊断包验到「点得下去 / 文件 3020 字节 / 成功提示」（截图 `del/s12-about-done.png`）；
+  **托盘节点菜单未验**（菜单没枚举到 `MenuItem`，随后 `cloud-pc-test` 掉线），见 §98 与 I-18。
+- 计数：桌面单测 **129**、i18n **925**、Rust 669、vitest 139。
+
 ### §0.53 P4 切片 11：日志与连接页（2026-11-30）
 
 - 日志页：`logs-kind-xray|singbox`、`logs-filter`（壳侧过滤）、`logs-copy`（复制可见行）、`logs-clear`、`logs-refresh`、`logs-follow`、`logs-summary`、`logs-line-<n>`；切页签会清掉上一条提示。

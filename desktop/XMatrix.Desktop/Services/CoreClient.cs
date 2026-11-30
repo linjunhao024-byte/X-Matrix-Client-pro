@@ -1529,6 +1529,21 @@ public sealed class CoreClient : IDisposable
     }
 
     /// <summary>
+    /// P4-S12: the same <c>/system/app_info</c> body without parsing it, so the
+    /// diagnostics package can carry the core's own JSON shape instead of a
+    /// re-serialised AppInfo that would drop any field the model does not know.
+    /// </summary>
+    public async Task<string> GetAppInfoJsonAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "system/app_info",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadAsStringAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// `/system/check_update` asks GitHub for the latest release, which can take
     /// far longer than 5 s, so it runs on the slow pool. A failure here is an
     /// answer in itself and is shown as the core's sentence.

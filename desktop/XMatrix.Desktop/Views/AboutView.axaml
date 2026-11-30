@@ -72,6 +72,21 @@
           </StackPanel>
         </Border>
 
+        <!-- ==================================================== 诊断包 -->
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock x:Name="DiagnosticsTitle" Text="排查用的诊断包" Classes="card-title" />
+            <TextBlock x:Name="DiagnosticsNote" Classes="muted" TextWrapping="Wrap"
+                       Text="把版本、设置、节点清单和最近的日志打进一个 zip。设置里本来就没有密码字段；日志里的敏感字样会替换成 ***。" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Button x:Name="DiagnosticsButton" AutomationProperties.AutomationId="about-diagnostics"
+                      Classes="btn" Content="导出诊断包…" Click="OnDiagnostics" IsEnabled="False" />
+              <TextBlock x:Name="DiagnosticsStatusText" Classes="muted" VerticalAlignment="Center"
+                         TextWrapping="Wrap" Text="core 连上以后才能导出。" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <!-- ==================================================== 路径 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
