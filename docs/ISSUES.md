@@ -186,7 +186,7 @@
 - 修法：删掉该字段并把钉住它的单测改成 `assert!(inbounds[0].get("udp").is_none())`；
   `cargo test --lib` 669 passed，§97 上 sing-box 能起来并报 `/connections`。
 
-### I-18 切片 12 的两项真机验证缺席（待测试机回来补）
+### I-18 切片 12 的一项真机验证缺席（托盘菜单；§101 部分复核）
 
 - 现象：`cloud-pc-test` 在托盘验证途中从 tailnet 掉线（`tailscale status` → `offline, last seen
   27m ago`），导致 ① 诊断包内容清单与 `grep -ri "password|uuid|pbk"` 零命中，② 托盘「节点」子菜单
@@ -195,8 +195,11 @@
   + 真机上「诊断包按钮可点、包落地 3020 字节、成功提示出现」。见 §98 判据 7/8/9。
 - 补验清单（机器回来后照做）：`s12-accept.sh` 一次干净跑 → 拉回 `C:\t9\diag.zip` 做
   `unzip -l` 与 `grep -ri` → 点托盘图标枚举 `MenuItem`，点 `S12-B` 后读 `/status.node_id` 与 PID。
+- **2026-12-01 复核（§101）**：机器回来后托盘只证到「图标在溢出岛里可见」；Win11 的
+  `NotifyIconOverflowWindow` 是 XAML island，`FindAll` 返回 0 个子元素，图标无 `Name`/`AutomationId`，
+  左键与右键点四象限都不弹菜单。**托盘菜单与「用托盘换节点」仍未验**，不写成通过。
 
-### I-19 切片 13 的真机语言切换未验
+### I-19 切片 13 的真机语言切换未验（2026-12-01 已复核，§101 判据 1–4）
 
 - 现象：`cloud-pc-test` 自 2026-11-30 19:47 起从 tailnet 掉线，切片 13 的「切 English / 繁體后
   首页、节点、路由、设置、关于五页正文与托盘菜单真的变」无法在真机上验；只有单测里的 Avalonia
@@ -205,8 +208,12 @@
   托盘 `Relocalize()` 没在真实 `TrayIcon` 上跑过；繁中 185/1757 与简中逐字相同（无母语校对）。
 - 补验清单（机器回来后与 I-18 合并一次跑）：`s12-accept.sh` 同款启动 → 切 English 截图五页 →
   切繁體截图五页 → 展开托盘菜单截图 → 重启确认语言保持 → 查 `HKCU ProxyEnable=0x0`。
+- **2026-12-01 复核（§101）**：`s12x-accept.sh x2` 真机切 English / 繁體 / 简体，首页正文分别变成
+  `Overview / Everything at a glance / Current node`、`總覽 / 運行狀態總覽 / 目前節點`、`首页 / 运行状态总览`，
+  `shell-ui.json` 三步后为 `{"dark":false,"language":"zh"}`。**已通过**；仍留的取舍：托盘 `Relocalize()`
+  未在真实 `TrayIcon` 上跑过、繁中 185/1757 条与简中逐字相同（无母语校对）。
 
-### I-20 安装包的真机安装/卸载闭环未验
+### I-20 安装包的真机安装/卸载闭环未验（2026-12-01 已复核，§101 判据 7–12）
 
 - 现象：`X-Matrix-0.1.0-setup.exe` 已在开发机编译出来并静态核对（220 payload、core 同哈希、无内核），
   但 **没有在任何机器上真装、真卸载**；`cloud-pc-test` 自 2026-11-30 19:47 离线。
@@ -215,3 +222,8 @@
   `HKCU ProxyEnable=0`、`taskkill` 日志在 `%TEMP%\X-Matrix-uninstall.log`。
 - 补验方式：机器回来后与 I-18/I-19 合并一次跑（同一次会话说里先验 S12 托盘 + S13 语言，
   再装/卸安装包）。
+- **2026-12-01 复核（§101）**：`i20-accept.sh` 装到 `C:\Program Files\X-Matrix`（221 文件）、
+  开始菜单 `X-Matrix.lnk`、从安装目录启动后 `core.endpoint={"port":3324,"pid":6132}`；
+  `start "" /wait "…\Uninstall.exe" /S` 卸载，卸载器日志写 `DeleteRegKey … done` / `Removed …`，
+  卸后 `PF_GONE`、`SM_GONE`、HKLM（含 WOW6432Node）无卸载键、`%APPDATA%` 保留、`HKCU ProxyEnable=0x0`。
+  **已通过**；坑：`start /wait "C:\…"` 会把路径当窗口标题，必须写 `start "" /wait`。

@@ -4260,3 +4260,42 @@ P3 切片 4 只让「侧栏 + 页面标题 + 状态栏 + 少量按钮」跟语�
 但**我没有在真机上装过、也没卸载过它**——`cloud-pc-test` 从 2026-11-30 19:47 起离线。
 安装/卸载闭环、开始菜单快捷方式、`/S` 静默、卸载残留与 `ProxyEnable` 全部登记为 I-20，
 机器回来后与 I-18/I-19 一次跑完。
+
+## §101 三条悬着的真机验证：三语切换（过）、托盘（只证到图标）、安装包（过）
+**日期** 2026-12-01 · **机器** cloud-pc-test（`100.115.220.67`，模板重置后屏 2560×1440，Win11 托盘为溢出岛） · **对应** I-18 / I-19 / I-20
+
+### 验法
+1. 合并驱动 `D:\tmp\shots\s12x-e2e.ps1`（`s12x-accept.sh x2`）：起 core + 壳，`/engine/engine_start` 起 sing-box，然后用 `language-combo` 的 `ExpandCollapse` → `SelectionItem.Select()` 依次切 `English` / `繁體中文` / `简体中文`，每步 `Shot` 并读 `%APPDATA%\com.xmatrix.client\shell-ui.json`。
+2. 托盘：`s12p-e2e.ps1` 先用 `taskkill /f /im explorer.exe` + 重启资源管理器清掉强制终止留下的鬼影图标，再用 Win+B / Enter 打开溢出岛，按 `NotifyIconOverflowWindow` 的实时矩形四象限点击（左键与右键都试）。
+3. 安装包 `i20-accept.sh i1` + `i20b-accept.sh`：推 `X-Matrix-0.1.0-setup.exe` → `start /wait … /S` → 查 Program Files / 开始菜单 / 卸载键 → 起已安装的壳看它是否自己拉起 core → 用 `start "" /wait "C:\Program Files\X-Matrix\Uninstall.exe" /S` 卸载 → 查残留。
+
+### 判据
+| # | 判据 | 结果 |
+|---|---|---|
+| 1 | 切 English 后首页正文为英文 | ✅ `Overview / Everything at a glance / Current node / Not running / Start core / Measure latency / The kernel is not running…` |
+| 2 | 切繁體后首页正文为繁体 | ✅ `總覽 / 運行狀態總覽 / 目前節點 / 未運行 / 啟動內核 / 測延遲 / 內核沒在運行…` |
+| 3 | 切回简体正常 | ✅ 首页回到 `首页 / 运行状态总览 / 当前节点` |
+| 4 | 语言写进 `shell-ui.json` | ✅ 三步后文件为 `{"dark":false,"language":"zh"}` |
+| 5 | 托盘图标存在 | ✅ 清掉鬼影后溢出岛里剩三个图标，左下是紫底白 X（`del/x12p-hovered.png`） |
+| 6 | 托盘菜单（节点子菜单 / 切节点） | ❌ 未验到：Win11 溢出岛不给 UIA 子元素，`NotifyIconOverflowWindow` 的 `Pane` 下 `FindAll` 为 0；四象限左键/右键都没有弹出菜单 |
+| 7 | 安装包落位 | ✅ `C:\Program Files\X-Matrix` 221 个文件（`XMatrix.Desktop.exe`、`x-matrix.exe`、`Uninstall.exe`） |
+| 8 | 开始菜单快捷方式 | ✅ `C:\ProgramData\Microsoft\Windows\Start Menu\Programs\X-Matrix.lnk` |
+| 9 | 已安装的壳能自己拉起 core | ✅ 从 `Program Files` 启动后 `core.endpoint` = `{"port":3324,"pid":6132}` |
+| 10 | 静默卸载干净 | ✅ 卸载日志 `DeleteRegKey … done`、`Removed C:\Program Files\X-Matrix`；卸后 `PF_GONE`、`SM_GONE`、`HKLM`（含 WOW6432Node）无卸载键 |
+| 11 | 用户数据按设计保留 | ✅ `%APPDATA%\com.xmatrix.client\store.json` 仍在（README 写明保留） |
+| 12 | 代理未被安装/卸载动过 | ✅ `HKCU ProxyEnable=0x0` |
+
+### 设计理由
+- **三语只查正文不查侧栏**：侧栏按钮在 Avalonia 里 `Name` 暴露成控件类名（`Avalonia.Controls.StackPanel`），UIA 读不到文案；首页正文与卡片是全量文本，更能证明「页内文案真的跟着语言走了」。
+- **托盘不硬编坐标**：Win11 的溢出岛是 XAML island，宽度随图标数变化（这次从 396×352 缩到 100×100），所以改成先读 `NotifyIconOverflowWindow` 的实时矩形再点四象限；仍然点不出菜单，说明问题不在坐标，而在岛本身不吃注入的鼠标。
+- **卸载必须用 `start "" /wait`**：`start /wait "C:\…\Uninstall.exe" /S` 会把带引号的路径当成窗口标题，命令变成「启动 `/S`」——第一次卸载失败是我的驱动写错，不是安装包的问题；核对卸载器自己写的 `%TEMP%\X-Matrix-uninstall.log` 才定位到。
+
+### 坑
+1. 屏从 1024×768 恢复到 2560×1440 后，之前记下的托盘候选坐标全部作废；坐标必须每次从窗口矩形算。
+2. `taskkill /f` 强杀的 shell 会在 Win11 溢出岛留下鬼影图标（这次累积到几十个，全是同一个 X）；重启资源管理器后只剩真正活着的三个。
+3. Avalonia 的自绘窗口 `Name` 是 `X-Matrix`，按名字找「X-Matrix」会先命中主窗口（`592,245 1375×900`），不是托盘图标——要限定在托盘窗口里找。
+4. 溢出岛里的图标没有 `Name`/`AutomationId`，只能靠像素；这也意味着读屏用户同样用不了这一块。
+5. 卸载器日志在 `%TEMP%\X-Matrix-uninstall.log`，装机时就应该先看它，而不是先怀疑文件没删干净。
+
+### 一句实话
+三语切到页面内部这条**过了**（首页三种语言都对，文件也对）；安装包**过了**（装、跑、卸、留数据、代理不动）；托盘只证到**图标存在**，菜单与「用托盘换节点」没验到——Win11 溢出岛不接受注入的鼠标/键盘，本机也没有别的办法读到它。这条我留在 I-18 里，不写成「通过」。

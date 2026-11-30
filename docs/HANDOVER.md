@@ -889,3 +889,14 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - 真机（`s9-accept.sh s9a --publish`，§94）12 条判据里 10 ✅、2 ⏸：查上游 `v26.11.9（16,697,596 字节）`；自定义 `xray_binary` 点更新得到 core 原话且 `engines\xray.exe` 前后同为 `34555392@03:21:06`；装服务 → `STATE: 4 RUNNING`、`PID 4292`、`engines_dir` 有值；卸载 → `OpenService 失败 1060`；`store.json` mtime 未变；窗口 `1325×900` 在 `1336×1228` 屏内。
 - 未验：真下载 17 MB（云电脑到 GitHub ≈5.5 KB/s）、非管理员被拒（云电脑 `EnableLUA=0`）、服务安装失败分支。
 - 桌面单测 29 → **47**。
+
+### §0.57 §101：三语、托盘、安装包的一次合并复核（2026-12-01）
+
+- **三语（I-19）通过**：`s12x-accept.sh x2` 真机切 English / 繁體 / 简体，首页正文三种语言都对，
+  `shell-ui.json` 落 `{"dark":false,"language":"zh"}`。
+- **安装包（I-20）通过**：`i20-accept.sh` 装到 `Program Files\X-Matrix`（221 文件）、开始菜单 `X-Matrix.lnk`、
+  从安装目录启动后 `core.endpoint={"port":3324,"pid":6132}`；`start "" /wait "…\Uninstall.exe" /S` 卸净
+  （`PF_GONE`、`SM_GONE`、无卸载键、`%APPDATA%` 按设计保留、`HKCU ProxyEnable=0x0`）。
+- **托盘（I-18）只到一半**：Win11 溢出岛是 XAML island，UIA 拿不到图标（`FindAll` 为 0、无 Name），
+  左键/右键点四象限都不弹菜单；只证到「图标在溢出岛里可见」。**托盘菜单与托盘换节点仍未验。**
+- 计数未变（Rust 669 / 桌面 141 / vitest 139 / i18n 1757）；`docs/ACCEPTANCE.md` 现 4,300 行（§0–§101）。
