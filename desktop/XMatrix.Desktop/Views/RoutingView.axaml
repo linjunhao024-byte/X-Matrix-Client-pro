@@ -71,7 +71,7 @@
                     </Border>
                     <Border Classes="badge" IsVisible="{Binding Action.IsGroup}"
                             Margin="0,0,6,0">
-                      <TextBlock Text="{Binding ActionText}" />
+                      <TextBlock Text="{Binding ActionText}" TextWrapping="Wrap" />
                     </Border>
                     <Border Classes="badge warning" IsVisible="{Binding DisabledBadgeVisible}">
                       <TextBlock Text="已停用" />
@@ -147,7 +147,15 @@
 
             <StackPanel>
               <TextBlock Text="条件值" Classes="field-label" />
-              <TextBox x:Name="FormValue" Classes="input" Watermark="example.com" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox x:Name="FormValue" Classes="input" Watermark="example.com" />
+                <!-- Only a process matcher can be filled from the process table;
+                     the button is hidden for the other nine kinds. -->
+                <Button x:Name="PickProcessButton" Grid.Column="1" Classes="btn"
+                        Content="选择进程"
+                        AutomationProperties.AutomationId="rule-pick-process"
+                        Margin="8,0,0,0" Click="OnPickProcess" IsVisible="False" />
+              </Grid>
               <TextBlock x:Name="FormValueHint" Classes="muted" Margin="0,4,0,0"
                          TextWrapping="Wrap" />
             </StackPanel>
@@ -159,9 +167,22 @@
                   <Button x:Name="SegProxy" Content="代理" Click="OnActionPick" />
                   <Button x:Name="SegDirect" Content="直连" Click="OnActionPick" />
                   <Button x:Name="SegBlock" Content="拦截" Click="OnActionPick" />
+                  <Button x:Name="SegGroup" Content="策略组" Click="OnActionPick"
+                          AutomationProperties.AutomationId="rule-action-group" />
                 </StackPanel>
               </Border>
-              <TextBlock x:Name="FormActionHint" Classes="muted" Margin="0,4,0,0"
+              <!-- The group dropdown appears only for a group action. Its value
+                   is the group id; its words are the group name. -->
+              <ComboBox x:Name="FormGroup" Classes="input" Margin="0,6,0,0"
+                        HorizontalAlignment="Stretch" IsVisible="False"
+                        AutomationProperties.AutomationId="rule-group">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="models:GroupOption">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock x:Name="FormGroupHint" Classes="muted" Margin="0,4,0,0"
                          TextWrapping="Wrap" IsVisible="False" />
             </StackPanel>
 
@@ -172,6 +193,55 @@
               <Button x:Name="FormSubmit" Classes="primary" Content="保存" Click="OnFormSubmit" />
             </StackPanel>
 
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- Process picker. The list is loaded once per open; typing filters it
+         locally, never by asking the core again. -->
+    <Grid x:Name="PickerLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
+      <Border x:Name="PickerCard" Classes="dialog" MaxWidth="480" Margin="16"
+              AutomationProperties.AutomationId="process-picker"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Classes="form">
+            <TextBlock Text="选择进程" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="按进程分流在 sing-box 上走 process_name 字段；Xray 的 process 匹配取决于内核版本与平台，本项目没在真机上验过。"
+                       Classes="muted" TextWrapping="Wrap" />
+
+            <TextBox x:Name="ProcessFilter" Classes="input"
+                     AutomationProperties.AutomationId="process-filter"
+                     Watermark="按名字过滤，例如 chrome.exe"
+                     TextChanged="OnProcessFilterChanged" />
+            <TextBlock x:Name="ProcessCount" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock x:Name="ProcessLoading" Classes="muted"
+                       Text="正在读进程列表…" IsVisible="False" />
+            <Border x:Name="ProcessErrorBar" Classes="notice error" IsVisible="False">
+              <TextBlock x:Name="ProcessErrorText" TextWrapping="Wrap" />
+            </Border>
+            <TextBlock x:Name="ProcessEmpty" Classes="muted" IsVisible="False" />
+
+            <ListBox x:Name="ProcessList" Classes="transparent" MaxHeight="300"
+                     IsVisible="False"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="models:ProcessOption">
+                  <Button Classes="btn sm" HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Left"
+                          AutomationProperties.AutomationId="{Binding AutomationId}"
+                          Content="{Binding RowText}"
+                          Margin="0,0,0,4" Click="OnProcessPick" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button Classes="btn" Content="取消"
+                      AutomationProperties.AutomationId="process-cancel"
+                      Click="OnProcessCancel" />
+            </StackPanel>
           </StackPanel>
         </ScrollViewer>
       </Border>

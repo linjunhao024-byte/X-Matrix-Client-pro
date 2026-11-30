@@ -3300,6 +3300,42 @@
     "還沒有啟用的策略組，先去「策略組」頁建一個"
   ],
   [
+    "ruleEditor.groupNone",
+    "还没有策略组，先去『策略组』页建一个",
+    "No proxy groups yet — create one on the Proxy groups page",
+    "還沒有策略組，先去『策略組』頁建一個"
+  ],
+  [
+    "ruleEditor.groupMissing",
+    "组 {id}（已不存在）",
+    "Group {id} (no longer exists)",
+    "組 {id}（已不存在）"
+  ],
+  [
+    "ruleEditor.groupUnread",
+    "组 {id}（这次没读到组列表）",
+    "Group {id} (group list not read this time)",
+    "組 {id}（這次沒讀到策略組列表）"
+  ],
+  [
+    "ruleEditor.groupUnreadShort",
+    "这次没读到策略组列表。",
+    "The proxy-group list was not read this time.",
+    "這次沒讀到策略組列表。"
+  ],
+  [
+    "ruleEditor.groupNoId",
+    "策略组（这条规则没带组 id）",
+    "Proxy group (this rule carries no group id)",
+    "策略組（這條規則沒帶組 id）"
+  ],
+  [
+    "ruleEditor.groupNoPick",
+    "先在上面选一个策略组。",
+    "Pick a proxy group above.",
+    "先在上面選一個策略組。"
+  ],
+  [
     "ruleEditor.hint",
     "规则按顺序匹配，命中第一条就停止。",
     "Rules match in order and stop at the first hit.",
@@ -5194,6 +5230,30 @@
     "按进程分流在 sing-box 上走 `process_name` 字段；Xray 的 `process` 匹配取决于内核版本与平台，本项目没在真机上验过",
     "sing-box matches this through its `process_name` field; Xray's `process` matching depends on the kernel version and platform, and this project has not verified it on a real machine",
     "按進程分流在 sing-box 上走 `process_name` 欄位；Xray 的 `process` 匹配取決於內核版本與平台，本項目沒在真機上驗過"
+  ],
+  [
+    "process.count",
+    "匹配 {n} 个进程",
+    "Matched {n} processes",
+    "匹配 {n} 個進程"
+  ],
+  [
+    "process.capped",
+    "匹配 {n} 个，只显示前 200 个，输入更多字收窄",
+    "Matched {n} — showing the first 200; type more to narrow it down",
+    "匹配 {n} 個，只顯示前 200 個，輸入更多字收窄"
+  ],
+  [
+    "process.none",
+    "core 这次没有返回任何进程",
+    "The core returned no processes this time",
+    "core 這次沒有返回任何進程"
+  ],
+  [
+    "process.row",
+    "{name} · {n} 个进程",
+    "{name} · {n} processes",
+    "{name} · {n} 個進程"
   ],
   [
     "nav.profiles",

@@ -3865,3 +3865,60 @@ Avalonia 壳只跟 `x-matrix.exe --serve` 说话，而「启动自动连接、�
 ### 一句实话
 
 只验了「默认值 + 起停」这一条路：**没有**验「运行中改端口要不要重启」「单开 HTTP 端口（http_port>0）」以及「端口被占用时界面把原话显示出来」——前两条是产品既有行为（§49 验过 Tauri 版），第三条这次是 core 侧证据，壳侧提示留到后面的切片一起看。
+
+## §96 P4 切片 10：进程选择器，和一条规则真的指向策略组（2026-11-30）
+
+### 为什么有这一节
+
+盘点（§P4-GAP）里「路由」是唯一一处**写出了看不见的东西**的地方，两条：
+
+1. 条件类型选了「进程」时，wire 上的 kind 是 `process`，而 core 的 `RuleMatcher` 是 `#[serde(rename_all = "snake_case")]` 的 serde 枚举，真实名字是 **`process_name`**。壳照旧发 `process` 会被 core 当未知类型拒掉——也就是说这个界面上的选项一直是个死开关。
+2. 动作选「策略组」时，界面存了 `RuleAction::Group`，但**组 id 从来没被放进请求**，落到 core 的是空 id 或干脆不是组动作，规则看起来指了组、实际指不到。
+
+这一片把两处都改成真的，并且让「组不存在」这件事在列表里说出来，而不是继续装作指到了。
+
+### 验法（cloudpc-test，`./s10-accept.sh s10i`，日志 `del/s10-s10i.txt`、截图 `desktop/screenshots/cloudpc-{process-picker,routing}.png`）
+
+1. 全新 appdata + 种子 `store-s10.json`（2 个节点、0 个组、1 条**故意指向不存在组**的规则 `P10-DANGLE` → `group-gone`），`engines\` 里放两个内核；`run-s10.bat` 先起 `x-matrix.exe --serve`，再起桌面壳，最后由 `s10-e2e.ps1` 驱动。
+2. 侧栏「策略组」→「新建策略组」→ 填 `P10-GROUP` → 在成员列表里点两个节点 → 保存 → 读 `POST /group/list_groups`。
+3. 侧栏「路由」→「新建规则」→ 名字 `P10-GRP`、条件「域名后缀」、动作「策略组」→ 下拉里选 `P10-GROUP` → 值 `grp.example.net` → 保存 → 读 `POST /routing/list_rules`。
+4. 再建一条：名字 `P10-PROC`、条件「进程」→「选择进程」→ 搜索框打 `explorer` → 点第一行 → 读条件值 → 保存 → 读列表。
+5. 回「策略组」删掉 `P10-GROUP`，再回「路由」刷新，看那条规则和 `P10-DANGLE` 现在各自怎么说。
+6. 收尾核对窗口矩形、`HKCU\…\Internet Settings\ProxyEnable`、残留进程与任务。
+
+### 判据
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | 壳能编译、单测全绿 | `dotnet build … -c Release` **0 警告 0 错误**；`dotnet run --project desktop/XMatrix.Desktop.Tests` **Total: 70, Errors: 0, Failed: 0**（47 既有 + 23 新增 `RoutingChoiceTests.cs`） |
+| 2 | 界面建组能落到 core | `g3 groups: [{"enabled":true,"id":"group-26206002","kind":"select","members":["vless-demo-hk-1"],…,"name":"P10-GROUP","selected":"vless-demo-hk-1"}]` |
+| 3 | 组的动作**真的带 id** | `r4 rules: … {"action":{"group_id":"group-26206002","kind":"group"},…"name":"P10-GRP"}`——`group_id` 就是刚建的组 id |
+| 4 | 进程 rule 的 matcher 名对 | `r10 rules: … {"action":{"kind":"proxy"},"matcher":{"kind":"process_name","value":"explorer.exe"},"name":"P10-PROC"}` |
+| 5 | 进程选择器能开、能搜、能回填 | `r6 pick button: True` → `r7 filter: True` → 输入 `explorer` → `r8 first row: True` → 点行 → **`r9 value after pick: explorer.exe`** |
+| 6 | 条件类型下拉只有 10 类且顺序没变 | `combo 域名后缀 : 11 items`（10 个类型 + 1 个占位），选中 `域名后缀`；其余 9 个标签未动（单测 `All.Length == 10` 守着） |
+| 7 | 组不存在的规则要说出「已不存在」 | `P10-DANGLE` 行文本：**`组 group-gone（已不存在）`**，`x4 has missing marker: True` |
+| 8 | 删除组后，指向它的规则不再假装指得到 | `x5 rules` 里 `P10-GRP` 的动作已被 core 改写成 `{"kind":"proxy"}`（`src-tauri/src/services/group.rs:72-79` 的既有语义），列表随之显示「代理」 |
+| 9 | 保存后有可见反馈 | `x6 texts` 含 3 条规则与 `已保存规则「P10-PROC」。`；尾部 `内核：未运行 · 系统代理：已关闭` |
+| 10 | 窗口完整在屏 | `w1 rect: 5,139 1325x900`（屏 `1336x1228`） |
+| 11 | 系统代理没有被这次操作留下 | `ProxyEnable REG_DWORD 0x0` |
+| 12 | 没有残留进程与计划任务 | 收尾 `taskkill` 只找到 `x-matrix.exe`、没有 `xray.exe`；`schtasks` 删除 `xms10` 成功 |
+
+### 设计理由
+
+1. **进程名要用「选」而不是「打」**：`chrome.exe` 与 `chrome` 是两个不同的匹配值，手打必然出错；而 core 已经能把进程表读出来（`/process/list_processes`），界面没有理由让用户背名字。列表在壳侧过滤（不打通道），因为一次读回几百行、每次敲字都请求一次既慢又把通道当搜索框用。
+2. **动作要发 id，不要发名字**：组可以被改名，规则不应该因此断掉；同理规则集指向的也是 id（`RuleSet` 的注释写得很清楚）。界面上显示名字只是给人看。
+3. **「组不存在」必须说出来**：静默显示「策略组」会让用户以为分流生效了，而真实流量走了默认出口——这种错比报错难查得多。四种词（组名 / 已不存在 / 这次没读到 / 没带 id）分别对应四种不同的原因，不合并成一个「未知」。
+4. **删除组时 core 自己改写规则**是有道理的（否则配置里留着悬空 id，内核起不来），所以壳不去争这件事；它只负责在**读到**悬空 id 时说清楚。
+
+### 坑
+
+1. **按钮的文字要从 XAML 里看，不要凭记忆**：工具栏按钮的 UIA 名是 `新建规则`，我第一版驱动用「新增规则」，`ByName` 什么都找不到，`Hit` 报 `element disabled, skip`，看着像产品把按钮禁用了。探针把所有 `ControlType.Button` 的名字打出来才看清（`新建规则` 在 `297,296`）。教训同 §66：**先枚举，再断言**。
+2. **`.seg` 分段按钮不吃 `InvokePattern`**：`hit action-group : invoke failed (…不支持的模式。)`，而 `ByName "策略组"` 会先命中侧栏同名项（矩形为空、点了没反应）。正确做法是按 `AutomationId=rule-action-group` 找，再退回坐标点击。
+3. **路由页本来就有一个 `Edit`（测试域名的输入框）**：模态打开后 `EditBoxes` 是 3 个，名字/值分别是第 2、3 个；照 `[0]/[1]` 写会把「测试域名」改成规则名。§73 踩过同一个坑（那次是搜索框）。
+4. **core 删除组会把指它的规则改成「代理」**（`services/group.rs:72-79`），所以「已不存在」经界面正常操作走不到，只能用数据层造悬空 `group_id` 来验。这不是缺陷，是两边的约定；§96 的种子就是这么造的（`P10-DANGLE`）。
+5. **下拉用 `SelectionItemPattern.Select()` 选完不会自己收起**：第一版截图里类型下拉一直盖在进程选择器上面（`del/s10-picker.png` 的旧版就是一例）。用户在界面上点选会收起，程序化选中要自己补一次 `ExpandCollapsePattern.Collapse()`；驱动已改，`cloudpc-process-picker.png` 是收起后的样子。
+6. **成员多选只吃了一个**：驱动点了两行（`797,732` 与 `797,752`），core 里 `members` 只有一个 `vless-demo-hk-1`——两行只隔 20 px，第二下多半落在同一行上。组本身建成了，但「选两个成员」这条没验到，记在这里不装作验过。
+
+### 一句实话
+
+界面侧的「进程」和「策略组」两条路都真跑通了（`process_name` 与 `group_id` 都是 core 回的原文），但**多选成员**、**编辑一条已悬空的规则并保存**、以及**没有组时第 4 段的禁用态**这三条这次没取到证据；另外三语只做到目录层，路由页正文仍是中文（S13 范围）。

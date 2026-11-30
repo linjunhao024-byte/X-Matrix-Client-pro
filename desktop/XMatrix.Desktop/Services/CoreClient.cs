@@ -1063,6 +1063,23 @@ public sealed class CoreClient : IDisposable
         return await ReadItemAsync<RuleTestResult>(response, cancellationToken);
     }
 
+    // ---- processes ---------------------------------------------------------
+
+    /// <summary>
+    /// The process table the picker offers. One line per executable with its
+    /// pids already merged by the core; the channel takes no arguments.
+    /// </summary>
+    public async Task<List<ProcessInfo>> ListProcessesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsync(
+            "process/list_processes",
+            new ByteArrayContent([]),
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await ReadListAsync<ProcessInfo>(response, cancellationToken);
+    }
+
     // ---- rule sets --------------------------------------------------------
 
     public async Task<List<RuleSet>> GetRuleSetsAsync(CancellationToken cancellationToken = default)

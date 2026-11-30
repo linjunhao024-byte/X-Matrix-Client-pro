@@ -59,7 +59,7 @@
 | Rust 单测 | **669 passed**（`ARCHITECTURE.md:278` 已同步；P0 +25、P1 A +26、B +32、C +15、D +10、P4 S1 +4、J1 +3、J3 +2、J4 +6） |
 | 前端检查 | `npm run check` 全绿：vue-tsc / architecture（72 文件）/ contract / vitest **139**（14 文件） |
 | 桌面单测 | **47 passed**（`desktop/XMatrix.Desktop.Tests`，xunit.v3 走 MTP：`dotnet run --project desktop\XMatrix.Desktop.Tests\XMatrix.Desktop.Tests.csproj -c Release`） |
-| i18n | **896** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
+| i18n | **906** 键 × 3 份字典（简/繁/英，`scripts/i18n-pairs.json` → `python scripts/gen_i18n.py`） |
 | 桌面产物 | 桌面上的旧副本**已不存在**；产物是 `src-tauri/target/release/x-matrix.exe`（11,115,008 B @2026-11-26 15:27，md5 `2b48cd496cca5602f609be5c0d729e25`，含 §62 那处订阅刷新修复），以及安装包 `src-tauri/target/release/bundle/msi/X-Matrix_0.1.0_x64_en-US.msi`（5,156,864 B，md5 `5ded88e8bac04a0d706b446d6fc9916c`）与 `bundle/nsis/X-Matrix_0.1.0_x64-setup.exe`（3,587,292 B）——两个包都是同一次带 bundle 的构建产的，§62 的 E2E 就是用这个 MSI 验的 |
 | 验收文档 | `docs/ACCEPTANCE.md` §0–§66（§7 历史空缺，编号不连续但内容完整；§66 是 Avalonia P0） |
 | 云电脑 | 干净：`ProxyEnable=0x0`、无 X-Matrix/sing-box/xray 进程、无 `xm*` 计划任务 |
@@ -821,6 +821,16 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - 新增 `desktop/XMatrix.Desktop.Tests/`（xunit.v3，29 项，`dotnet run --project desktop\XMatrix.Desktop.Tests\XMatrix.Desktop.Tests.csproj -c Release` 跑，MTP 进程内执行）与 `desktop/global.json`（只声明 test runner，不锁 SDK）。
 - 真机 12 条判据全过（§93）：四条注册、消息钩子、启停 0.2–0.7 s、显隐与前置、模式 `rule→global` 且 PID 变、测速 `delay_ms=30`、坏组合键隔离、`/shutdown` 干净、`ProxyEnable=0`。
 - 未验：真键盘（`PostMessage` 绕过键盘驱动与注册匹配）、1409 被占用时的页面提示、两条热键同值时 core 拒绝后壳的显示。
+
+### §0.52 P4 切片 10：进程选择器 + 路由动作真的指向策略组（2026-11-30）
+
+- 修掉一个既有真 bug：`RoutingMatchers.All` 里进程类的 wire kind 写成 `"process"`，core 的 `RuleMatcher` 是 serde snake_case，真实名是 **`process_name`**——修前发出去的进程规则会被 core 当未知类型拒掉。改成 `("process_name","进程","chrome.exe")`，其余 9 类标签与顺序未动（单测守着 `All.Length == 10`）。
+- 条件值右边新增「选择进程」（`rule-pick-process`）：模态 `process-picker` + `process-filter`（壳侧大小写不敏感过滤，不打通道）+ 行 `process-row-<n>`（1 起、上限 200、显示真实命中数）+ `process-cancel`；点行把名字写回条件值。读失败贴 core 原话，成功 0 行才说「core 这次没有返回任何进程」。
+- 动作 `.seg` 加第 4 段「策略组」（`rule-action-group`）+ 下拉 `rule-group`（显示 name、存 id）；保存发 `{"kind":"group","group_id":…}`。空列表时该段禁用并提示先去策略组页建；读失败不把空列表当真。
+- 行文字四种词：组名 / `组 <id>（已不存在）` / `组 <id>（这次没读到组列表）` / `策略组（这条规则没带组 id）`，任何情况都不静默显示「策略组」；编辑悬空规则时下拉保留合成项，保存不抹 id。
+- 真机（`./s10-accept.sh s10g`，`del/s10-s10g.txt`，§96）：建组 → core `group-acfdd6b0`；建规则带组 → `{"action":{"group_id":"group-acfdd6b0","kind":"group"}}`；进程 rule → `{"matcher":{"kind":"process_name","value":"explorer.exe"}}`，选择器搜 `explorer` 点行后值回填 `explorer.exe`；悬空规则行显示 `组 group-gone（已不存在）`；窗口 `1325×900@5,139`（屏 `1336×1228`）、`ProxyEnable=0`、无残留。
+- 门槛：`dotnet build -c Release` 0 警告 0 错误；桌面单测 **70**（47 + 23 新增 `RoutingChoiceTests.cs`）；`gen_i18n.py --check` 干净，i18n **906** 键。
+- 未验：成员多选（真机只吃到 1 个成员）、编辑一条已悬空规则并保存、无组时第 4 段禁用态；三语仍在目录层（路由页正文中文，S13 范围）。
 
 ### §0.51 默认端口改成 2077 / 7777 / 9090（2026-11-30）
 

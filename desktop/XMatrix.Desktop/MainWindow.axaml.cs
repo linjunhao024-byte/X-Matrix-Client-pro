@@ -246,6 +246,7 @@ public partial class MainWindow : Window
         _routingView.MoveRequested += async (_, args) => await MoveRuleAsync(args.Id, args.Delta);
         _routingView.ToggleRequested += async (_, id) => await ToggleRuleAsync(id);
         _routingView.DeleteRequested += async (_, rule) => await DeleteRuleAsync(rule);
+        _routingView.ProcessListRequested += async (_, _) => await PickProcessAsync();
 
         _ruleSetsView = new RuleSetsView();
         _ruleSetsView.RefreshRequested += async (_, _) => await RefreshAsync();
@@ -1344,6 +1345,14 @@ public partial class MainWindow : Window
         // lite_mode leaves the switches disabled, so these still do not leave a
         // timer running behind the page.
         _page = page;
+        if (page == "routing")
+        {
+            // The group list decides whether the group action is offered and
+            // whether a rule's group id still exists, so read it when the page
+            // comes into view. A failure is that page's sentence, not a dead
+            // core — every other page keeps its snapshot.
+            _ = RefreshRoutingGroupsAsync();
+        }
         if (page == "connections")
         {
             _ = RefreshTrafficAsync();
@@ -1471,6 +1480,10 @@ public partial class MainWindow : Window
             // to blank the rest of the window.
             _groups = await _client.GetGroupsAsync();
             RebuildGroupRows();
+            // The routing page needs the same list to print a group's name (and
+            // to tell a deleted group from an unread list); this snapshot just
+            // read it, so hand it over.
+            _routingView.SetGroups(true, _groups, null);
             await LoadTrafficSnapshotAsync(_client);
 
             // Slice 5. The settings document and the three About answers ride
@@ -1691,6 +1704,7 @@ public partial class MainWindow : Window
         _nodesView.Render(null, _nodes);
         _subscriptionsView.Render(false, _subscriptions);
         _profilesView.Render(false, _profiles);
+        _routingView.SetGroups(false, [], message);
         _routingView.Render(false, _rules);
         _ruleSetsView.Render(false, _ruleSets, _geoAssets);
         _groupsView.Render(false, _groupRows, _nodes);
@@ -3165,6 +3179,63 @@ public partial class MainWindow : Window
     }
 
     // ---- routing -----------------------------------------------------------
+
+    /// <summary>
+    /// Read the group list for the routing page's group action. Deliberately
+    /// separate from <see cref="RefreshAsync"/>: a failed group read must not
+    /// blank the routing table, it must say "this list was not read" in the
+    /// action area. The stale <see cref="_groups"/> is passed along with
+    /// <c>known: false</c>, and the view is told not to trust it.
+    /// </summary>
+    private async Task RefreshRoutingGroupsAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _routingView.SetGroups(
+                false,
+                [],
+                _coreDownMessage ?? "core 未连接，读不到策略组。");
+            return;
+        }
+        try
+        {
+            var groups = await client.GetGroupsAsync();
+            _groups = groups;
+            RebuildGroupRows();
+            _routingView.SetGroups(true, groups, null);
+        }
+        catch (Exception error)
+        {
+            Log($"读策略组列表失败（路由页）：{error.GetType().Name}: {error.Message}");
+            _routingView.SetGroups(false, _groups, error.Message);
+        }
+    }
+
+    /// <summary>
+    /// The process picker's one read. A failure shows the core's verbatim
+    /// sentence inside the dialog; an empty list would claim "no processes",
+    /// which is a different statement.
+    /// </summary>
+    private async Task PickProcessAsync()
+    {
+        var client = _client;
+        if (client is null)
+        {
+            _routingView.ShowProcessError("core 未连接，读不到进程列表。");
+            return;
+        }
+        try
+        {
+            var processes = await client.ListProcessesAsync();
+            _routingView.ShowProcesses(processes);
+        }
+        catch (Exception error)
+        {
+            Log($"读进程列表失败：{error.GetType().Name}: {error.Message}");
+            _routingView.ShowProcessError(error.Message);
+        }
+    }
 
     /// <summary>
     /// Upsert answers the whole table. The form stays open on failure (the core

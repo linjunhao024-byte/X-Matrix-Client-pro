@@ -12,6 +12,11 @@ namespace XMatrix.Desktop.Views;
 /// via <see cref="Render"/>; this view raises intents and shows the core's own
 /// sentences. Every mutation route answers the whole table, so the view never
 /// edits its rows locally.
+///
+/// The group list is the one piece of context the view needs in order to show a
+/// group action in words instead of an id; MainWindow feeds it through
+/// <see cref="SetGroups"/> with an explicit "known" flag, because an unreadable
+/// list is not an empty one.
 /// </summary>
 public partial class RoutingView : UserControl
 {
@@ -19,12 +24,31 @@ public partial class RoutingView : UserControl
     private RoutingRuleRow? _pendingDelete;
     private string _actionKind = "proxy";
 
+    // The group list as of the last read, plus whether that read succeeded.
+    private bool _groupsKnown;
+    private IReadOnlyList<ProxyGroup> _groups = [];
+    private string? _groupsError;
+    private IReadOnlyDictionary<string, string> _groupNames =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+    private List<GroupOption> _groupOptions = [];
+
+    private IReadOnlyList<ProcessInfo> _processes = [];
+
+    // The last table Render was given. Kept so a group-list change can rebuild
+    // the row words without waiting for the next full render: rows resolve
+    // "策略组「家」" / "组 …（已不存在）" against that list, and the list often
+    // arrives a moment after the page does.
+    private IReadOnlyList<RoutingRule> _lastRules = [];
+    private bool _hasRendered;
+
     public RoutingView()
     {
         InitializeComponent();
         FormKind.ItemsSource = RoutingMatchers.All;
         FormKind.SelectedIndex = 0;
         FormKind.SelectionChanged += (_, _) => ShowKindHint();
+        FormGroup.SelectionChanged += (_, _) => UpdateGroupHint();
+        PrepareGroupChoices(null);
     }
 
     public event EventHandler? RefreshRequested;
@@ -40,16 +64,54 @@ public partial class RoutingView : UserControl
 
     public event EventHandler<RoutingRule>? DeleteRequested;
 
+    /// <summary>The picker opened; MainWindow answers with the process table (or its error).</summary>
+    public event EventHandler? ProcessListRequested;
+
+    /// <summary>
+    /// Hand over the proxy-group list and whether the read succeeded. A failed
+    /// read (<paramref name="known"/> false) keeps <paramref name="error"/> as the
+    /// action area's sentence and must not be treated as "no groups exist".
+    /// </summary>
+    public void SetGroups(bool known, IReadOnlyList<ProxyGroup> groups, string? error)
+    {
+        _groupsKnown = known;
+        _groups = groups;
+        _groupsError = error;
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (known)
+        {
+            foreach (var group in groups)
+            {
+                if (!string.IsNullOrEmpty(group.Id))
+                {
+                    names[group.Id] = group.Name;
+                }
+            }
+        }
+        _groupNames = names;
+
+        // While the form is open, rebuild the choices but keep whatever the user
+        // had picked (or the rule's own id when editing).
+        string? keep = (FormGroup.SelectedItem as GroupOption)?.Id ?? _editing?.Action.GroupId;
+        PrepareGroupChoices(FormLayer.IsVisible ? keep : null);
+
+        // The table's action words depend on this list too. If it has already
+        // been painted (page opened, then the read came back), rebuild the rows
+        // now so they stop saying "not read" and start saying the group's name
+        // (or that it is gone) without needing another refresh.
+        if (_hasRendered)
+        {
+            RenderRows();
+        }
+    }
+
     public void Render(bool connected, IReadOnlyList<RoutingRule> rules)
     {
-        var rows = new List<RoutingRuleRow>(rules.Count);
-        for (var index = 0; index < rules.Count; index++)
-        {
-            rows.Add(new RoutingRuleRow(rules[index], index, rules.Count));
-        }
-        RuleList.ItemsSource = rows;
+        _lastRules = rules;
+        _hasRendered = true;
+        RenderRows();
 
-        bool hasRows = connected && rows.Count > 0;
+        bool hasRows = connected && _lastRules.Count > 0;
         RuleList.IsVisible = hasRows;
         EmptyState.IsVisible = !hasRows;
 
@@ -62,6 +124,26 @@ public partial class RoutingView : UserControl
         SummaryText.Text = rules.Count == 0
             ? "0 条规则"
             : $"{rules.Count} 条规则 · {enabled} 条启用";
+    }
+
+    /// <summary>
+    /// Rebuild only the rows (not the counts/empty state) from the last table
+    /// and the current group knowledge. Called by <see cref="Render"/> and again
+    /// when <see cref="SetGroups"/> arrives after the page was already painted.
+    /// </summary>
+    private void RenderRows()
+    {
+        var rows = new List<RoutingRuleRow>(_lastRules.Count);
+        for (var index = 0; index < _lastRules.Count; index++)
+        {
+            var rule = _lastRules[index];
+            rows.Add(new RoutingRuleRow(
+                rule,
+                index,
+                _lastRules.Count,
+                RoutingActions.ActionText(rule.Action, _groupsKnown, _groupNames)));
+        }
+        RuleList.ItemsSource = rows;
     }
 
     /// <summary>Where the core's own sentence goes when a channel failed.</summary>
@@ -83,10 +165,14 @@ public partial class RoutingView : UserControl
     /// <summary>
     /// The tester's answer stays on the page next to the input: the core names
     /// the rule that matched (by name, not id) and the action it would take.
+    /// A group action is resolved through the same words as the row.
     /// </summary>
     public void ShowTestResult(string domain, RuleTestResult result)
     {
-        TestText.Text = $"{domain} → {result.Describe()}";
+        string? actionText = result.Action is { } action
+            ? RoutingActions.ActionText(action, _groupsKnown, _groupNames)
+            : null;
+        TestText.Text = $"{domain} → {result.Describe(actionText)}";
         TestBar.IsVisible = true;
     }
 
@@ -95,6 +181,7 @@ public partial class RoutingView : UserControl
         FormLayer.IsVisible = false;
         FormSubmit.IsEnabled = true;
         FormError.IsVisible = false;
+        PickerLayer.IsVisible = false;
         _editing = null;
     }
 
@@ -140,7 +227,7 @@ public partial class RoutingView : UserControl
         FormKind.SelectedIndex = 0;
         FormValue.Text = string.Empty;
         SetAction("proxy");
-        FormActionHint.IsVisible = false;
+        PrepareGroupChoices(null);
         FormError.IsVisible = false;
         FormSubmit.IsEnabled = true;
         FormLayer.IsVisible = true;
@@ -162,13 +249,10 @@ public partial class RoutingView : UserControl
         FormKind.SelectedItem = RoutingMatchers.Find(rule.Matcher.Kind);
         FormValue.Text = rule.Matcher.ValueText;
         SetAction(rule.Action.Kind);
-        // A rule written by another client can point at a proxy group, which
-        // this slice cannot pick from. Saying so is better than silently
-        // rewriting it to 代理.
-        FormActionHint.Text = rule.Action.IsGroup
-            ? $"这条规则原本走{rule.Action.KindLabel}，选上面任一动作就会改掉它。"
-            : string.Empty;
-        FormActionHint.IsVisible = rule.Action.IsGroup;
+        // A rule written by another client can point at a group this page has
+        // not seen; PrepareGroupChoices keeps that id as a synthetic entry so a
+        // save cannot silently rewrite the action.
+        PrepareGroupChoices(rule.Action.GroupId);
         FormError.IsVisible = false;
         FormSubmit.IsEnabled = true;
         FormLayer.IsVisible = true;
@@ -187,17 +271,79 @@ public partial class RoutingView : UserControl
             {
                 "直连" => "direct",
                 "拦截" => "block",
+                "策略组" => "group",
                 _ => "proxy",
             });
+            PrepareGroupChoices((FormGroup.SelectedItem as GroupOption)?.Id);
         }
     }
 
     private void SetAction(string kind)
     {
+        if (kind is not ("proxy" or "direct" or "block" or "group"))
+        {
+            kind = "proxy";
+        }
         _actionKind = kind;
         SegProxy.Classes.Set("active", kind == "proxy");
         SegDirect.Classes.Set("active", kind == "direct");
         SegBlock.Classes.Set("active", kind == "block");
+        SegGroup.Classes.Set("active", kind == "group");
+        FormGroup.IsVisible = kind == "group";
+        UpdateGroupHint();
+    }
+
+    /// <summary>
+    /// Rebuild the group dropdown. <paramref name="keepId"/> is the group a rule
+    /// already uses (null when creating); a missing id stays selectable so the
+    /// editor never quietly turns a group action into something else.
+    /// </summary>
+    private void PrepareGroupChoices(string? keepId)
+    {
+        _groupOptions = RoutingActions.BuildOptions(_groupsKnown, _groups, keepId);
+        FormGroup.ItemsSource = _groupOptions;
+        FormGroup.SelectedItem = keepId is null
+            ? null
+            : _groupOptions.FirstOrDefault(option => option.Id == keepId);
+
+        // With no list and nothing to keep there is nothing to pick: the action
+        // is disabled and the sentence says where groups are made.
+        SegGroup.IsEnabled = _groupOptions.Count > 0 || (_groupsKnown && _groups.Count > 0);
+        UpdateGroupHint();
+    }
+
+    private void UpdateGroupHint()
+    {
+        if (!_groupsKnown)
+        {
+            FormGroupHint.Text = _groupsError ?? "这次没读到策略组列表。";
+            SetGroupHintError(true);
+            FormGroupHint.IsVisible = true;
+            return;
+        }
+        if (_groups.Count == 0 && _groupOptions.Count == 0)
+        {
+            FormGroupHint.Text = "还没有策略组，先去『策略组』页建一个";
+            SetGroupHintError(false);
+            FormGroupHint.IsVisible = true;
+            return;
+        }
+        if (_actionKind != "group")
+        {
+            FormGroupHint.IsVisible = false;
+            return;
+        }
+        SetGroupHintError(false);
+        FormGroupHint.Text = FormGroup.SelectedItem is GroupOption option
+            ? $"走策略组「{option.Name}」"
+            : "先在上面选一个策略组。";
+        FormGroupHint.IsVisible = true;
+    }
+
+    private void SetGroupHintError(bool error)
+    {
+        FormGroupHint.Classes.Set("field-error", error);
+        FormGroupHint.Classes.Set("muted", !error);
     }
 
     private void ShowKindHint()
@@ -206,6 +352,9 @@ public partial class RoutingView : UserControl
         {
             FormValueHint.Text = kind.Hint;
             FormValue.Watermark = kind.Hint;
+            // Only the process matcher has a table to pick from; the other nine
+            // keep a free-text value box.
+            PickProcessButton.IsVisible = kind.Kind == RoutingMatchers.ProcessKind;
         }
     }
 
@@ -234,6 +383,16 @@ public partial class RoutingView : UserControl
             ShowFormError("端口要填 1-65535 的数字。");
             return;
         }
+        GroupOption? group = null;
+        if (_actionKind == "group")
+        {
+            group = FormGroup.SelectedItem as GroupOption;
+            if (group is null)
+            {
+                ShowFormError("先选一个策略组。");
+                return;
+            }
+        }
 
         var rule = new RoutingRule
         {
@@ -253,7 +412,7 @@ public partial class RoutingView : UserControl
             Action = new RuleAction
             {
                 Kind = _actionKind,
-                GroupId = _actionKind == "group" ? _editing?.Action.GroupId : null,
+                GroupId = _actionKind == "group" ? group!.Id : null,
             },
         };
 
@@ -261,6 +420,89 @@ public partial class RoutingView : UserControl
         FormSubmit.IsEnabled = false;
         SaveRequested?.Invoke(this, rule);
     }
+
+    // ---- process picker ---------------------------------------------------
+
+    private void OnPickProcess(object? sender, RoutedEventArgs e)
+    {
+        ProcessFilter.Text = string.Empty;
+        ProcessCount.Text = string.Empty;
+        ProcessErrorBar.IsVisible = false;
+        ProcessEmpty.IsVisible = false;
+        ProcessList.IsVisible = false;
+        ProcessList.ItemsSource = null;
+        ProcessLoading.Text = "正在读进程列表…";
+        ProcessLoading.IsVisible = true;
+        PickerLayer.IsVisible = true;
+        SizeDialogs();
+        ProcessFilter.Focus();
+        ProcessListRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>One successful read. Filtering from here on is local.</summary>
+    public void ShowProcesses(IReadOnlyList<ProcessInfo> processes)
+    {
+        _processes = processes;
+        ProcessLoading.IsVisible = false;
+        ProcessErrorBar.IsVisible = false;
+        ProcessFilter.Text = string.Empty;
+        ApplyProcessFilter();
+    }
+
+    /// <summary>The core's own sentence, never an empty list pretending "none".</summary>
+    public void ShowProcessError(string message)
+    {
+        _processes = [];
+        ProcessLoading.IsVisible = false;
+        ProcessList.IsVisible = false;
+        ProcessCount.Text = string.Empty;
+        ProcessEmpty.IsVisible = false;
+        ProcessErrorText.Text = message;
+        ProcessErrorBar.IsVisible = true;
+    }
+
+    private void ApplyProcessFilter()
+    {
+        ProcessFilterResult result = RoutingProcesses.Filter(_processes, ProcessFilter.Text);
+        ProcessList.ItemsSource = result.Rows;
+        ProcessList.IsVisible = result.Rows.Count > 0;
+        ProcessEmpty.IsVisible = result.Rows.Count == 0;
+        ProcessEmpty.Text = _processes.Count == 0
+            ? "core 这次没有返回任何进程"
+            : "没有匹配的进程";
+        ProcessCount.Text = _processes.Count == 0
+            ? string.Empty
+            : result.Total > RoutingProcesses.MaxRows
+                ? $"匹配 {result.Total} 个，只显示前 {RoutingProcesses.MaxRows} 个，输入更多字收窄"
+                : $"匹配 {result.Total} 个进程";
+    }
+
+    private void OnProcessFilterChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (ProcessLoading.IsVisible || ProcessErrorBar.IsVisible)
+        {
+            return;
+        }
+        ApplyProcessFilter();
+    }
+
+    private void OnProcessPick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ProcessOption option })
+        {
+            FormValue.Text = option.Name;
+            ClosePicker();
+        }
+    }
+
+    private void OnProcessCancel(object? sender, RoutedEventArgs e) => ClosePicker();
+
+    private void ClosePicker()
+    {
+        PickerLayer.IsVisible = false;
+    }
+
+    // ---- row actions ------------------------------------------------------
 
     private void OnToggle(object? sender, RoutedEventArgs e)
     {
@@ -323,17 +565,18 @@ public partial class RoutingView : UserControl
     }
 
     /// <summary>
-    /// Neither overlay may be taller than the page, or a short window would cut
-    /// the buttons off. The inner ScrollViewer then scrolls the form.
+    /// No overlay may be taller than the page, or a short window would cut the
+    /// buttons off. The inner ScrollViewer then scrolls the dialog.
     /// </summary>
     private void SizeDialogs()
     {
-        if (FormCard is null || ConfirmCard is null)
+        if (FormCard is null || ConfirmCard is null || PickerCard is null)
         {
             return;
         }
         double max = Math.Max(180, Bounds.Height - 32);
         FormCard.MaxHeight = max;
         ConfirmCard.MaxHeight = max;
+        PickerCard.MaxHeight = max;
     }
 }

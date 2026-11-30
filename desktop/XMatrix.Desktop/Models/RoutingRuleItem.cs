@@ -58,8 +58,8 @@ public sealed class RuleMatcher
 
 /// <summary>
 /// The action half: `{"kind":"proxy"}` / `{"kind":"direct"}` /
-/// `{"kind":"block"}` / `{"kind":"group","group_id":"g-load"}`. This slice only
-/// offers the first three — there is no groups page yet to pick a group from.
+/// `{"kind":"block"}` / `{"kind":"group","group_id":"g-load"}`. All four are
+/// offered by the editor; a group action carries the chosen group's id.
 /// </summary>
 public sealed class RuleAction
 {
@@ -88,6 +88,85 @@ public sealed class RuleAction
 }
 
 /// <summary>
+/// One entry of the action's group dropdown. <see cref="Name"/> is what UIA and
+/// the ComboBox print; <see cref="Id"/> is what `{"kind":"group","group_id":…}`
+/// sends. The two are deliberately separate: the name is display, the id is the
+/// contract.
+/// </summary>
+public sealed record GroupOption(string Id, string Name)
+{
+    public override string ToString() => Name;
+}
+
+/// <summary>
+/// The pure part of the routing action UI: which words a rule row shows and
+/// which choices the group dropdown gets. Kept out of the view so both can be
+/// tested without a window (and so the "group no longer exists" wording has one
+/// home).
+/// </summary>
+public static class RoutingActions
+{
+    /// <summary>
+    /// The row/dialog words for an action. <paramref name="groupsKnown"/> is
+    /// false when the last `group/list_groups` call failed: an unknown list must
+    /// not be read as "the group was deleted", so it says so instead.
+    /// </summary>
+    public static string ActionText(
+        RuleAction action,
+        bool groupsKnown,
+        IReadOnlyDictionary<string, string>? groupNames)
+    {
+        if (!action.IsGroup)
+        {
+            return action.KindLabel;
+        }
+        string id = action.GroupId ?? string.Empty;
+        if (id.Length == 0)
+        {
+            return "策略组（这条规则没带组 id）";
+        }
+        if (!groupsKnown)
+        {
+            return $"组 {id}（这次没读到组列表）";
+        }
+        if (groupNames is not null
+            && groupNames.TryGetValue(id, out string? name)
+            && !string.IsNullOrEmpty(name))
+        {
+            return $"策略组「{name}」";
+        }
+        return $"组 {id}（已不存在）";
+    }
+
+    /// <summary>
+    /// The dropdown choices, in the core's order. A rule written elsewhere (or
+    /// whose group was deleted outside this app) keeps its dangling id as a
+    /// synthetic entry: the editor must not silently rewrite the id to nothing.
+    /// </summary>
+    public static List<GroupOption> BuildOptions(
+        bool groupsKnown,
+        IReadOnlyList<ProxyGroup> groups,
+        string? keepId)
+    {
+        var options = new List<GroupOption>(groups.Count + 1);
+        if (groupsKnown)
+        {
+            foreach (var group in groups)
+            {
+                options.Add(new GroupOption(group.Id, group.Name));
+            }
+        }
+        if (!string.IsNullOrEmpty(keepId) && options.All(option => option.Id != keepId))
+        {
+            options.Add(new GroupOption(
+                keepId,
+                groupsKnown ? $"组 {keepId}（已不存在）" : $"组 {keepId}（这次没读到组列表）"));
+        }
+        return options;
+    }
+}
+
+/// <summary>
 /// The bare object `POST /routing/test_domain` answers. `rule` is the matched
 /// rule's *name*; a null action means nothing matched; `skipped` counts the
 /// enabled rules this test could not decide (geoip / port / process).
@@ -104,10 +183,15 @@ public sealed class RuleTestResult
     public int Skipped { get; set; }
 
     /// <summary>One sentence in the core's own terms, skipped count included.</summary>
-    public string Describe()
+    /// <param name="actionText">
+    /// The resolved words for a group action ("策略组「x」" / "组 …（已不存在）").
+    /// Null keeps <see cref="RuleAction.KindLabel"/>, which has no group list to
+    /// resolve against.
+    /// </param>
+    public string Describe(string? actionText = null)
     {
         string hit = Action is { } action
-            ? $"命中「{Rule}」→ {action.KindLabel}"
+            ? $"命中「{Rule}」→ {actionText ?? action.KindLabel}"
             : "没有命中任何规则，走默认出口";
         return Skipped > 0
             ? $"{hit}（另有 {Skipped} 条规则只看域名判断不了，已跳过）"
@@ -124,12 +208,15 @@ public sealed class RoutingRuleRow
 {
     private readonly RoutingRule _rule;
 
-    public RoutingRuleRow(RoutingRule rule, int index, int count)
+    public RoutingRuleRow(RoutingRule rule, int index, int count, string actionText)
     {
         _rule = rule;
+        _actionText = actionText;
         Index = index;
         Count = count;
     }
+
+    private readonly string _actionText;
 
     public int Index { get; }
 
@@ -147,7 +234,12 @@ public sealed class RoutingRuleRow
 
     public RuleAction Action => _rule.Action;
 
-    public string ActionText => _rule.Action.KindLabel;
+    /// <summary>
+    /// The action in words, resolved against the group list when the row was
+    /// built: a name for a live group, `组 …（已不存在）` for a dangling id, and
+    /// "not read this time" when the list itself failed.
+    /// </summary>
+    public string ActionText => _actionText;
 
     public bool Enabled => _rule.Enabled;
 
@@ -190,6 +282,15 @@ public sealed record MatcherKind(string Kind, string Label, string Hint)
 /// </summary>
 public static class RoutingMatchers
 {
+    /// <summary>
+    /// The wire kind for a process matcher. It is `process_name`, not `process`:
+    /// the core's `RuleMatcher` is a serde enum with
+    /// `#[serde(rename_all = "snake_case")]`, so `process` is rejected as an
+    /// unknown variant. The shell used to offer the wrong token, which made
+    /// every process rule fail at upsert time.
+    /// </summary>
+    public const string ProcessKind = "process_name";
+
     public static readonly MatcherKind[] All =
     [
         new("domain_suffix", "域名后缀", "example.com（含所有子域）"),
@@ -200,7 +301,7 @@ public static class RoutingMatchers
         new("ip_cidr", "IP 段", "192.168.0.0/16"),
         new("geoip", "地区", "cn"),
         new("port", "端口", "443（只能是数字）"),
-        new("process", "进程", "chrome.exe"),
+        new("process_name", "进程", "chrome.exe"),
         new("rule_set", "规则集", "规则集的名字（先建规则集）"),
     ];
 
