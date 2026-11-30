@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
         x:Class="XMatrix.Desktop.MainWindow"
         Title="X-Matrix"
         Width="1100" Height="720"
@@ -34,13 +35,13 @@
         <Border Grid.Column="1" Background="Transparent" />
 
         <StackPanel Grid.Column="2" Orientation="Horizontal">
-          <Button Classes="titlebar" Click="OnMinimize" ToolTip.Tip="最小化">
+          <Button Classes="titlebar" Click="OnMinimize" ToolTip.Tip="{i18n:Tr chrome.minimize}">
             <Path Classes="titleicon" Data="M2,7 H12" />
           </Button>
-          <Button Classes="titlebar" Click="OnToggleMaximize" ToolTip.Tip="最大化 / 还原">
+          <Button Classes="titlebar" Click="OnToggleMaximize" ToolTip.Tip="{i18n:Tr chrome.maximize}">
             <Path Classes="titleicon" Data="M2,2 H12 V12 H2 Z" />
           </Button>
-          <Button Classes="titlebar close" Click="OnClose" ToolTip.Tip="关闭">
+          <Button Classes="titlebar close" Click="OnClose" ToolTip.Tip="{i18n:Tr common.close}">
             <Path Classes="titleicon" Data="M2,2 L12,12 M12,2 L2,12" />
           </Button>
         </StackPanel>
@@ -57,80 +58,80 @@
             <StackPanel Spacing="16" Margin="0,0,4,0">
 
               <StackPanel Spacing="2">
-                <TextBlock Text="总览" Classes="section" Margin="10,0,0,6" />
+                <TextBlock Text="{i18n:Tr nav.section.overview}" Classes="section" Margin="10,0,0,6" />
                 <Button x:Name="NavHome" AutomationProperties.AutomationId="nav-home" Classes="nav" Tag="home" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M2,7 L8,2 L14,7 M4,7 V14 H12 V7" />
-                    <TextBlock Classes="navlabel" Text="首页" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr nav.home}" />
                   </StackPanel>
                 </Button>
                 <Button x:Name="NavNodes" AutomationProperties.AutomationId="nav-nodes" Classes="nav" Tag="nodes" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon"
                           Data="M3,3 H6 V6 H3 Z M10,3 H13 V6 H10 Z M3,10 H6 V13 H3 Z M10,10 H13 V13 H10 Z" />
-                    <TextBlock Classes="navlabel" Text="节点" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr home.control.node}" />
                   </StackPanel>
                 </Button>
               </StackPanel>
 
               <StackPanel Spacing="2">
-                <TextBlock Text="配置" Classes="section" Margin="10,0,0,6" />
+                <TextBlock Text="{i18n:Tr about.paths.config}" Classes="section" Margin="10,0,0,6" />
                 <Button x:Name="NavRouting" AutomationProperties.AutomationId="nav-routing" Classes="nav" Tag="routing" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M2,8 H14 M10,4 L14,8 L10,12" />
-                    <TextBlock Classes="navlabel" Text="路由" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr nav.routing}" />
                   </StackPanel>
                 </Button>
                 <Button x:Name="NavGroups" AutomationProperties.AutomationId="nav-groups" Classes="nav" Tag="groups" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon"
                           Data="M8,2 L14,5 L8,8 L2,5 Z M3,8 L8,10.5 L13,8 M3,11 L8,13.5 L13,11" />
-                    <TextBlock Classes="navlabel" Text="策略组" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr about.caps.groups}" />
                   </StackPanel>
                 </Button>
                 <Button x:Name="NavProfiles" AutomationProperties.AutomationId="nav-profiles" Classes="nav" Tag="profiles" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M4,2 H10 L13,5 V14 H4 Z M10,2 V5 H13" />
-                    <TextBlock Classes="navlabel" Text="配置" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr about.paths.config}" />
                   </StackPanel>
                 </Button>
                 <Button x:Name="NavRuleSets" AutomationProperties.AutomationId="nav-rulesets" Classes="nav" Tag="ruleSets" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M3,4 H13 M3,8 H13 M3,12 H10" />
-                    <TextBlock Classes="navlabel" Text="规则集" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr match.rule_set}" />
                   </StackPanel>
                 </Button>
                 <Button x:Name="NavSubscriptions" AutomationProperties.AutomationId="nav-subscriptions" Classes="nav" Tag="subscriptions" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon"
                           Data="M3,12 H13 M3,12 C3,7 8,6 13,6 M3,8 C3,5 6,3 10,3" />
-                    <TextBlock Classes="navlabel" Text="订阅" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr about.caps.subscription}" />
                   </StackPanel>
                 </Button>
               </StackPanel>
 
               <StackPanel Spacing="2">
-                <TextBlock Text="运行" Classes="section" Margin="10,0,0,6" />
+                <TextBlock Text="{i18n:Tr nav.section.run}" Classes="section" Margin="10,0,0,6" />
                 <Button x:Name="NavConnections" AutomationProperties.AutomationId="nav-connections" Classes="nav" Tag="connections" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M3,13 L8,8 L13,3 M3,10 V13 H6 M10,3 H13 V6" />
-                    <TextBlock Classes="navlabel" Text="连接" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr nav.connections}" />
                   </StackPanel>
                 </Button>
                 <Button x:Name="NavLogs" AutomationProperties.AutomationId="nav-logs" Classes="nav" Tag="logs" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M3,3 H13 M3,7 H13 M3,11 H9" />
-                    <TextBlock Classes="navlabel" Text="日志" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr about.paths.logs}" />
                   </StackPanel>
                 </Button>
               </StackPanel>
 
               <StackPanel Spacing="2">
-                <TextBlock Text="系统" Classes="section" Margin="10,0,0,6" />
+                <TextBlock Text="{i18n:Tr nav.section.system}" Classes="section" Margin="10,0,0,6" />
                 <Button x:Name="NavSettings" AutomationProperties.AutomationId="nav-settings" Classes="nav" Tag="settings" Click="OnNavClick">
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <Path Classes="navicon" Data="M2,5 H14 M2,11 H14 M5,3 V7 M11,9 V13" />
-                    <TextBlock Classes="navlabel" Text="设置" />
+                    <TextBlock Classes="navlabel" Text="{i18n:Tr nav.settings}" />
                   </StackPanel>
                 </Button>
               </StackPanel>
@@ -143,14 +144,14 @@
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <Path Classes="navicon"
                       Data="M8,2 L14,8 L8,14 L2,8 Z M8,7 V10" />
-                <TextBlock Classes="navlabel" Text="关于" />
+                <TextBlock Classes="navlabel" Text="{i18n:Tr nav.about}" />
               </StackPanel>
             </Button>
             <Button x:Name="ThemeButton" Classes="nav" Click="OnToggleTheme">
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <Path Classes="navicon"
                       Data="M8,2 V14 M2,8 H14 M4,4 L12,12 M12,4 L4,12" />
-                <TextBlock x:Name="ThemeLabel" Classes="navlabel" Text="深色模式" />
+                <TextBlock x:Name="ThemeLabel" Classes="navlabel" Text="{i18n:Tr sidebar.themeDark}" />
               </StackPanel>
             </Button>
           </StackPanel>
@@ -161,11 +162,11 @@
 
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="26,22,26,14">
           <StackPanel Spacing="3">
-            <TextBlock x:Name="PageTitle" Classes="page-title" Text="首页" />
-            <TextBlock x:Name="PageSubtitle" Classes="page-subtitle" Text="运行状态总览" />
+            <TextBlock x:Name="PageTitle" Classes="page-title" Text="{i18n:Tr nav.home}" />
+            <TextBlock x:Name="PageSubtitle" Classes="page-subtitle" Text="{i18n:Tr page.home.subtitle}" />
           </StackPanel>
           <Border Grid.Column="1" x:Name="StatusPill" Classes="badge" VerticalAlignment="Center">
-            <TextBlock x:Name="StatusPillText" Text="未连接" />
+            <TextBlock x:Name="StatusPillText" Text="{i18n:Tr common.disconnected}" />
           </Border>
         </Grid>
 
@@ -179,7 +180,7 @@
           <Grid ColumnDefinitions="Auto,*,Auto">
             <Ellipse x:Name="StatusDot" Classes="dot" />
             <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="status-line" Grid.Column="1" Margin="10,0,0,0"
-                       Text="正在查找 core…" FontSize="12"
+                       Text="{i18n:Tr common.searchingCore}" FontSize="12"
                        Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
             <TextBlock x:Name="EndpointText" Grid.Column="2" Classes="mono"
                        VerticalAlignment="Center" />

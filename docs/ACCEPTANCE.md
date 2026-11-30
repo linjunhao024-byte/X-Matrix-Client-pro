@@ -4099,3 +4099,88 @@ P4 差距盘点里「托盘只有 4 项、换节点必须回窗口」和「出�
 「点得下去、文件落地 3020 字节、提示出现」**；但**「包里的清单与擦除」只有单测证据**，
 **托盘节点菜单一条都没在真机上验**（菜单没枚举到 `MenuItem`，随后测试机掉线）。这两项留在
 `docs/ISSUES.md` 的 I-18，等测试机回来补验，不在文档里假装通过。
+
+## §99 P4 切片 13：三语从外壳推进到页面内部（2026-12-01）
+
+### 为什么有这一节
+
+P3 切片 4 只让「侧栏 + 页面标题 + 状态栏 + 少量按钮」跟语言走，11 个页面的正文、卡片说明、
+空态、列名、对话框标签、托盘菜单仍是硬编码中文；英文/繁体用户进第二页就掉回中文。
+切片 13 要做的就是把这一圈补上，并把「还有多少中文没翻」变成可数的数字。
+
+### 验法
+
+1. 本机（开发机，只编译不运行产品）：`dotnet build -c Release`、`dotnet run --project
+   desktop/XMatrix.Desktop.Tests`、`python desktop/tools/gen_i18n.py --check`、`npm run check`
+   由我复跑一遍（子代理的原始输出见其报告）。
+2. 子代理逐文件清点硬编码中文 → 逐条改走 `Loc.T` / 新增 `{i18n:Tr}` 标记扩展 → 同步
+   `scripts/i18n-pairs.json` 四元组 → 重生成三份字典。
+3. 单测新增三组：`I18nTests`（三语非空、键集合一致、`zh`/`tw` 逐字相同的比例 < 25%、
+   XAML 去注释后无中文）、`PageLanguageTests`（首页/节点/路由/设置/关于各一条：切英文后
+   至少一半文案变化、中文残留 ≤ 25%、切回中文 ≥ 90% 恢复）、`RuntimeProbeTests`
+   （首绘即 `Loc.T`、切语言后文本变化）。三组按 `[Collection("i18n-live")]` 串行执行。
+
+### 判据（本机实测）
+
+| # | 判据 | 实测 |
+|---|---|---|
+| 1 | `dotnet build -c Release` 0 警告 0 错误 | ✅ `0 个警告 / 0 个错误`，1.70 s |
+| 2 | 桌面单测全绿（基线 129 → 141） | ✅ `Total: 141, Errors: 0, Failed: 0` |
+| 3 | 三语字典与生成物不漂移 | ✅ `all catalogs up to date` |
+| 4 | 契约与前端检查 | ✅ vitest `139 passed`（14 文件）、contract up to date、architecture 0 错 |
+| 5 | 字典规模与新增 key | ✅ 925 → **1757**（+832：XAML 批 +288、代码批 +544）；既有 925 键的 zh/en/tw 值一字未改（脚本比对 changed 0 / missing 0） |
+| 6 | 硬编码中文从 1368 处降到 132 处 | ✅ 保留项：日志正文 113（`MainWindow.Log` 81、`CoreProcess` 17、`Hotkeys` 6、`Program`/`App` 12、`LiteMode`/`TrayService` 各 1）、内部异常 7、调试/诊断 5、XAML XML 注释 3、语言自称 2、兜底句 |
+| 7 | 真机切 English / 繁體：五页正文与托盘菜单跟着变 | ❌ **未验**：`cloud-pc-test` 自 2026-11-30 19:47 起从 tailnet 掉线（`tailscale status` → `offline`），无法起壳；登记 I-19 |
+| 8 | 重启后仍是上次语言 | ⚠️ P3 切片 4 已验过同一路径（`shell-ui.json` 的 `language`），切片 13 未变这段逻辑，但**没有在新字典下重验** |
+| 9 | 全程不动系统代理 | ⚠️ 未跑真机（同上） |
+
+### 实现要点
+
+- 新标记扩展 `desktop/XMatrix.Desktop/Services/TrExtension.cs`：`{i18n:Tr key}` 在 XAML 里直接
+  取值，`ProvideValue` 时把目标登记为 `WeakReference`，由**一个**静态 `Loc.Changed` 处理器在
+  `UIThread.Post` 里重设文本；`DataTemplate` 重建出来的行不会泄漏。
+- `Loc.F(key, args…)`（InvariantCulture 的 `string.Format`）用于带占位符的句；与 Vue 共享、
+  用命名占位符（`{x}`）的键一律 `Loc.T(...).Replace("{x}", …)`，顺带修掉 8 处用错 `Loc.F`
+  或把整句缩成短语的调用（`logs.count`、`about.update.failed`×3、`settings.kernel.updated`、
+  `logs.filter`→新键 `logs.filtered`、`sub.status.disabled`→`sub.status.disabledNamed`、
+  `settings.kernel.installing`→`settings.kernel.installingKind`）。
+- `MainWindow.OnLanguageChanged()` 额外 `RepaintPages()`：连上 core 时 `RenderConnected`
+  重画全页，否则按断线态重画 10 页；`TrayService.Relocalize()` 重设托盘四项 Header、节点标题
+  与状态行。
+- 删掉 8 处「XAML 的 `{i18n:Tr}` 与代码 `LocUi.Bind` 同时写一个 `TextBlock`」的冲突属性
+  （`AboutView` 的 `DiagnosticsNote`；`SettingsView` 的 `AppearanceHint`/`PortsTitle`/`KernelTitle`/
+  `SystemProxyCheck`/`ServiceHint`/`ReloadButton`/`DefaultsButton`），保留代码绑定（与改动前
+  实际显示一致）；这 8 个旧 key 仍留在字典里（与 Vue 共享，不能删）。
+
+### 设计理由
+
+- **标记扩展而不是逐处 `Loc.T` 赋值**：XAML 里 300 多处文本，逐处写代码会把它变成半代码半
+  XAML 的杂糅；标记扩展让「文本在哪」保持可见，切换语言由一处广播。
+- **`WeakReference` 登记**：模板行会被反复重建，强引用会让每次重建都留下一个死目标，
+  切语言时越切越慢。
+- **保留 113 处日志正文中文**：日志是给人看的排障文本，里面混着 core 原话与路径；翻译它
+  既不可能完全（core 原话是中文），也会让「日志与 core 对不上」。
+- **繁中与简中逐字相同的比例设 < 25% 的门槛**：不做母语校对也可以，但不能靠「复制简中」
+  冒充繁体；当前 185/1757（10.5%）相同，主要是「节点」「内核」这类两岸同写的词。
+
+### 坑
+
+1. **`{i18n:Tr}` 与代码绑定同时写同一个 `TextBlock` 会打架**：XAML 值在加载时设一次，代码
+   绑定随后覆盖，切语言后 XAML 的处理器又把旧 key 的译文写回去 → 界面出现「半新半旧」。
+   只能保留一个来源（这轮保留代码绑定 8 处，因为那是改动前真实显示的内容）。
+2. **把带命名占位符的键塞进 `Loc.F`（数字格式化）会抛 `FormatException`**：`{x}` 不是合法
+   的数字占位符；这类键必须走 `Replace`。
+3. **`logs.filter` 这种「短语 + 参数」的旧键在 Vue 里是整句**：直接复用会让句子缺主语，
+   必须新增 `logs.filtered` 之类的整句键，而不是硬拼。
+4. **切语言会 `RepaintPages → LoadDocument`**：设置页未保存的编辑会被覆盖。这是已知取舍
+   （报告 §五-3），要修得先做 dirty 检查，留到下一片。
+5. **测试要串行**：`Loc` 是全局状态，三个测试类并行会互相切语言；用 `[Collection("i18n-live")]`
+   钉住顺序。
+
+### 一句实话
+
+字典从 925 涨到 1757 键、硬编码中文从 1368 处降到 132 处（其中 113 处是日志正文，任务书允许），
+本机 build / 141 个桌面单测 / 两套 i18n 检查全绿；但**「真机上切英文、切繁体，五个页面和托盘
+菜单真的变了」这一条没有验**——`cloud-pc-test` 从 2026-11-30 19:47 起离线，我拿不到机器。
+繁中只有 10.5% 与简中逐字相同（其余是人工按台湾用词写的），但**没有母语校对**；
+托盘 `Relocalize()` 只有代码级验证，没在真实 `TrayIcon` 上跑过。这些都记在 I-19。

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="using:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.LogsView">
 
@@ -23,15 +24,15 @@
           <ComboBox x:Name="LinesBox" Classes="input" Width="126"
                     AutomationProperties.AutomationId="logs-lines"
                     Margin="0,0,8,8" SelectionChanged="OnLinesChanged">
-            <ComboBoxItem Content="末 200 行" Tag="200" />
-            <ComboBoxItem Content="末 500 行" Tag="500" />
-            <ComboBoxItem Content="末 1000 行" Tag="1000" />
-            <ComboBoxItem Content="末 2000 行" Tag="2000" />
+            <ComboBoxItem Content="{i18n:Tr logs.tail.200}" Tag="200" />
+            <ComboBoxItem Content="{i18n:Tr logs.tail.500}" Tag="500" />
+            <ComboBoxItem Content="{i18n:Tr logs.tail.1000}" Tag="1000" />
+            <ComboBoxItem Content="{i18n:Tr logs.tail.2000}" Tag="2000" />
           </ComboBox>
-          <Button x:Name="RefreshButton" Classes="primary" Content="刷新一次"
+          <Button x:Name="RefreshButton" Classes="primary" Content="{i18n:Tr logs.refreshOnce}"
                   AutomationProperties.AutomationId="logs-refresh"
                   Margin="0,0,8,8" Click="OnRefresh" />
-          <CheckBox x:Name="FollowCheck" Content="实时追尾"
+          <CheckBox x:Name="FollowCheck" Content="{i18n:Tr logs.followLive}"
                     AutomationProperties.AutomationId="logs-follow"
                     Margin="0,0,12,8" VerticalAlignment="Center"
                     IsChecked="False" Checked="OnFollowChanged"
@@ -39,7 +40,7 @@
           <Button x:Name="CopyButton" Classes="btn"
                   AutomationProperties.AutomationId="logs-copy"
                   Margin="0,0,8,8" Click="OnCopy" />
-          <Button x:Name="ClearButton" Classes="danger" Content="清空日志"
+          <Button x:Name="ClearButton" Classes="danger" Content="{i18n:Tr logs.clearLog}"
                   AutomationProperties.AutomationId="logs-clear"
                   Margin="0,0,0,8" Click="OnClear" />
         </WrapPanel>
@@ -78,7 +79,7 @@
       </Border>
 
       <TextBlock Grid.Row="3" x:Name="FootNote" Classes="muted" TextWrapping="Wrap"
-                 Text="「刷新一次」读文件末尾若干行替换整屏；「实时追尾」先清屏再按字节游标只取新增内容（文件被截短时自动从当前末尾重读）。屏上最多保留 3000 行，超出的从最旧的丢；单行超过 20 万字符时只留末尾。「过滤」与「复制」都在壳侧完成，不会多问内核。" />
+                 Text="{i18n:Tr logs.intro}" />
 
     </Grid>
   </Grid>

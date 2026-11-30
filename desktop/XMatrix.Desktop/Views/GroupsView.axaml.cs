@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Views;
 
@@ -48,14 +49,14 @@ public partial class GroupsView : UserControl
 
         if (!connected)
         {
-            SummaryText.Text = "core 未连接，读不到策略组。";
+            SummaryText.Text = Loc.T("groups.error.coreDown");
             return;
         }
 
         int enabled = rows.Count(row => row.Enabled);
         SummaryText.Text = rows.Count == 0
-            ? "0 个策略组"
-            : $"{rows.Count} 个策略组（启用 {enabled} · 停用 {rows.Count - enabled}）· 共 {nodes.Count} 个节点可选";
+            ? Loc.T("groups.count.zero")
+            : Loc.F("groups.count.summary", rows.Count, enabled, rows.Count - enabled, nodes.Count);
     }
 
     public void ShowNotice(string text, bool error)
@@ -102,7 +103,7 @@ public partial class GroupsView : UserControl
     private void OnCreateOpen(object? sender, RoutedEventArgs e)
     {
         _editTarget = null;
-        EditorTitle.Text = "新建策略组";
+        EditorTitle.Text = Loc.T("groups.toolbar.new");
         EditorName.Text = string.Empty;
         EditorKind.SelectedIndex = 0;
         EditorError.IsVisible = false;
@@ -120,7 +121,7 @@ public partial class GroupsView : UserControl
             return;
         }
         _editTarget = row;
-        EditorTitle.Text = $"编辑「{row.Name}」";
+        EditorTitle.Text = Loc.F("groups.titleEdit", row.Name);
         EditorName.Text = row.Name;
         EditorKind.SelectedIndex = KindIndex(row.Kind);
         EditorError.IsVisible = false;
@@ -138,7 +139,7 @@ public partial class GroupsView : UserControl
         string name = (EditorName.Text ?? string.Empty).Trim();
         if (name.Length == 0)
         {
-            ShowEditorError("策略组名称不能为空。");
+            ShowEditorError(Loc.T("groups.validation.nameEmpty"));
             return;
         }
 
@@ -153,7 +154,7 @@ public partial class GroupsView : UserControl
         }
         if (members.Count == 0)
         {
-            ShowEditorError("至少要选一个成员节点；core 会拒绝空成员的策略组。");
+            ShowEditorError(Loc.T("groups.validation.emptyMembers"));
             return;
         }
 

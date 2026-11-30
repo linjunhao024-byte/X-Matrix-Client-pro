@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -132,7 +133,7 @@ public sealed class NodeDocument
 
     public static string SecurityLabelOf(string kind) => kind switch
     {
-        "None" => "无 TLS",
+        "None" => Loc.T("nodes.security.none"),
         "Tls" => "TLS",
         "Reality" => "Reality",
         _ => kind,

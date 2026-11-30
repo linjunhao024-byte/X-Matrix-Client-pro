@@ -88,7 +88,7 @@ public partial class MainWindow : Window
     // ---- shell lifetime (tray icon, single instance, close handling) -------
     private TrayService? _tray;
 
-    // Set only by the two sanctioned exit paths (tray "退出", close_to_tray=false).
+    // Set only by the two sanctioned exit paths (tray Loc.T("tray.quit"), close_to_tray=false).
     // Anything else reaching OnClosing is a hide-to-tray request instead.
     private bool _allowClose;
     private bool _exiting;
@@ -332,7 +332,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// The design size assumes a 1080p desktop at 100%. On a smaller or scaled
     /// screen that window would hang off the edge, taking the page buttons with
-    /// it — measured at 1280×800 and 200%, where "启动内核" sat outside the
+    /// it — measured at 1280×800 and 200%, where Loc.T("home.control.start") sat outside the
     /// display. Shrink to the working area instead, and lower the minimum the
     /// same way so the clamp can always win.
     /// </summary>
@@ -575,7 +575,7 @@ public partial class MainWindow : Window
         tray.NodeRequested += (id, name) => _ = SelectNodeFromTrayAsync(id, name);
         tray.NodesPageRequested += ShowNodesPageFromTray;
         // Re-read /status and the node list each time the menu opens: a menu built
-        // from the last render can offer "停止内核" for an engine that already
+        // from the last render can offer Loc.T("home.control.stop") for an engine that already
         // stopped, or check a node the core no longer uses.
         tray.MenuOpening += () => _ = RefreshTrayMenuAsync();
         _tray = tray;
@@ -611,9 +611,8 @@ public partial class MainWindow : Window
             IntPtr handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             if (handle == IntPtr.Zero)
             {
-                const string reason = "拿不到主窗口句柄，无法注册全局热键";
-                Log($"热键：{reason}。");
-                _settingsView.ShowHotkeyUnavailable("未注册（拿不到主窗口句柄）");
+                Log("热键：拿不到主窗口句柄，无法注册全局热键。");
+                _settingsView.ShowHotkeyUnavailable(Loc.T("hotkey.unregisteredNoHandle"));
                 return;
             }
 
@@ -624,7 +623,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Note(error);
-            _settingsView.ShowHotkeyUnavailable($"未注册（初始化失败：{error.Message}）");
+            _settingsView.ShowHotkeyUnavailable(Loc.F("hotkey.unregisteredInit", error.Message));
         }
     }
 
@@ -662,7 +661,7 @@ public partial class MainWindow : Window
         {
             Note(error);
             Log($"热键：{action.DisplayName()} 执行失败：{error.GetType().Name}: {error.Message}");
-            StatusText.Text = $"快捷键执行失败：{error.Message}";
+            StatusText.Text = Loc.F("hotkey.actionFailed", error.Message);
         }
     }
 
@@ -676,7 +675,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            StatusText.Text = "core 未连接，先点刷新。";
+            StatusText.Text = Loc.T("common.coreDownFirstRefresh");
             return;
         }
 
@@ -704,14 +703,14 @@ public partial class MainWindow : Window
         nodeId ??= _nodes.FirstOrDefault()?.Id;
         if (string.IsNullOrEmpty(nodeId))
         {
-            StatusText.Text = "没有可用的节点：先在节点页选一个，再按快捷键启停。";
+            StatusText.Text = Loc.T("hotkey.noNode");
             return;
         }
 
         string kind = _nodesView.EngineKind;
         string id = nodeId!;
         await RunBusyAsync(
-            $"快捷键启动内核（{(kind == "sing-box" ? "sing-box" : "Xray")}）…",
+            Loc.F("hotkey.startingKernel", (kind == "sing-box" ? "sing-box" : "Xray")),
             () => client.StartAsync(id, kind));
     }
 
@@ -738,12 +737,12 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            StatusText.Text = "core 未连接，先点刷新。";
+            StatusText.Text = Loc.T("common.coreDownFirstRefresh");
             return;
         }
         if (_settingsDocument is not { } current)
         {
-            StatusText.Text = "还没读到设置，先点刷新再切模式。";
+            StatusText.Text = Loc.T("hotkey.noSettings");
             return;
         }
 
@@ -776,11 +775,11 @@ public partial class MainWindow : Window
                 string kind = _status.Kind is { Length: > 0 } runningKind ? runningKind : _nodesView.EngineKind;
                 CoreStatus applied = await client.EngineApplyAsync(nodeId, kind);
                 _status = applied;
-                message = $"已切到代理模式 {CoreStatus.ModeLabel(next)}，内核已按新配置重启（{applied.KindLabel} · pid {applied.Pid}）。";
+                message = Loc.F("hotkey.modeSwitchedRunning", CoreStatus.ModeLabel(next), applied.KindLabel, applied.Pid);
             }
             else
             {
-                message = $"已切到代理模式 {CoreStatus.ModeLabel(next)}（内核没在跑，只落盘，下次启动生效）。";
+                message = Loc.F("hotkey.modeSwitchedSaved", CoreStatus.ModeLabel(next));
             }
 
             await RefreshAsync();
@@ -793,7 +792,7 @@ public partial class MainWindow : Window
         {
             Note(error);
             Log($"热键：切换代理模式失败：{error.GetType().Name}: {error.Message}");
-            StatusText.Text = $"切换模式失败：{error.Message}";
+            StatusText.Text = Loc.F("hotkey.modeFailed", error.Message);
         }
     }
 
@@ -928,7 +927,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Bring the existing window back: the tray icon, the tray's "显示主窗口", and a
+    /// Bring the existing window back: the tray icon, the tray's Loc.T("tray.showMain"), and a
     /// second process copy all end up here.
     /// </summary>
     internal void RestoreFromTray()
@@ -1019,7 +1018,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// The one exit path: stop the core this shell started (which is what restores
     /// the system proxy), drop the tray, then end the process. Idempotent — a double
-    /// click on "退出" runs the core call once. A core that was already running when
+    /// click on Loc.T("tray.quit") runs the core call once. A core that was already running when
     /// the shell started is nobody's to kill here: CoreProcess tracks ownership.
     /// </summary>
     internal async Task ExitApplicationAsync()
@@ -1063,7 +1062,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// "以管理员身份重启": relaunch this exe through the shell with the runas verb,
+    /// Loc.T("settings.elevate.restart"): relaunch this exe through the shell with the runas verb,
     /// then exit. The new copy waits for this pid (<c>--relaunch-wait</c>) and only
     /// then takes the single-instance mutex, so the handover never bounces off the
     /// guard. A cancelled UAC prompt (error 1223) or any other failure is shown in
@@ -1075,7 +1074,7 @@ public partial class MainWindow : Window
         string? exe = Environment.ProcessPath;
         if (string.IsNullOrEmpty(exe))
         {
-            _settingsView.ShowElevationFailure("找不到本程序的可执行文件路径，无法提权重启。");
+            _settingsView.ShowElevationFailure(Loc.T("elevate.noExe"));
             return;
         }
 
@@ -1096,13 +1095,13 @@ public partial class MainWindow : Window
         {
             // ERROR_CANCELLED: the user said no at the UAC prompt.
             Log("提权：用户在 UAC 里取消了授权，继续以普通权限运行。");
-            _settingsView.ShowElevationFailure("你取消了 UAC 授权，程序继续以普通权限运行（TUN 仍然不可用）。");
+            _settingsView.ShowElevationFailure(Loc.T("elevate.cancelled"));
             return;
         }
         catch (Exception error)
         {
             Log($"提权：重启失败：{error.GetType().Name}: {error.Message}");
-            _settingsView.ShowElevationFailure($"提权重启失败（{error.GetType().Name}: {error.Message}），程序继续以普通权限运行。");
+            _settingsView.ShowElevationFailure(Loc.F("elevate.failed", error.GetType().Name, error.Message));
             return;
         }
 
@@ -1183,7 +1182,7 @@ public partial class MainWindow : Window
         {
             _tray?.UpdateNodes(
                 TrayNodeMenuBuilder.Build([], null),
-                TrayNodeMenuBuilder.NodeErrorLabel("core 未连接"));
+                TrayNodeMenuBuilder.NodeErrorLabel(Loc.T("traffic.coreDownShort")));
             return;
         }
 
@@ -1218,7 +1217,7 @@ public partial class MainWindow : Window
         if (client is null)
         {
             _tray?.ShowNodeFailure(
-                TrayNodeMenuBuilder.SwitchErrorLabel("core 未连接"));
+                TrayNodeMenuBuilder.SwitchErrorLabel(Loc.T("traffic.coreDownShort")));
             return;
         }
         if (_busy)
@@ -1253,12 +1252,12 @@ public partial class MainWindow : Window
             if (IsVisible)
             {
                 StatusText.Text = reloadedKind is null
-                    ? $"已把 {name} 设为下次启动的节点。"
-                    : $"已切换到 {name}，内核（{reloadedKind}）按新节点重载。";
+                    ? Loc.F("tray.nodeSetNext", name)
+                    : Loc.F("tray.nodeSwitched", name, reloadedKind);
             }
             Log(reloadedKind is null
-                ? $"托盘：last_node_id={nodeId}（{name}），内核没在跑"
-                : $"托盘：last_node_id={nodeId}（{name}），内核 {reloadedKind} 已重载");
+                ? Loc.F("tray.log.nodeSaved", nodeId, name)
+                : Loc.F("tray.log.nodeReloaded", nodeId, name, reloadedKind));
         }
         catch (Exception error)
         {
@@ -1390,7 +1389,7 @@ public partial class MainWindow : Window
             _trafficView.SuspendAuto();
             StopTrayHeartbeat();
             Log("精简模式：已停托盘心跳（5 秒）、日志追尾与流量自动刷新（各 1 秒）。");
-            TrimWorkingSet("精简模式");
+            TrimWorkingSet(Loc.T("litemode.label"));
             return;
         }
 
@@ -1459,12 +1458,46 @@ public partial class MainWindow : Window
         LocalizeShell();
         ApplyPageHeader(_page);
         ApplyStatusText();
+        _tray?.Relocalize();
+        RepaintPages();
+    }
+
+    /// <summary>
+    /// Re-render every page from the snapshot the window already holds, so a
+    /// language switch re-words rows, notices and empty states without a core
+    /// round trip. A connected core takes the same path a normal refresh takes
+    /// (<see cref="RenderConnected"/>); a dead core repaints the "disconnected"
+    /// wording without clearing the caches first.
+    /// </summary>
+    private void RepaintPages()
+    {
+        if (_status is { } status && _endpoint is { } endpoint)
+        {
+            RenderConnected(endpoint, status);
+            return;
+        }
+
+        _homeView.Render(null, _nodes, null, null);
+        _nodesView.Render(null, _nodes);
+        _subscriptionsView.Render(false, _subscriptions);
+        _profilesView.Render(false, _profiles);
+        _routingView.Render(false, _rules);
+        _ruleSetsView.Render(false, _ruleSets, _geoAssets);
+        _groupsView.Render(false, _groupRows, _nodes);
+        _trafficView.Render(false, null, _trafficHistory);
+        _logsView.Render(false, null);
+        _settingsView.RenderDisconnected();
+        _settingsView.SetProxyStatus(null, canRestore: false);
+        _settingsView.SetModeRun(null, kernelRunning: false);
+        _settingsView.SetElevation(_elevated);
+        _aboutView.SetCoreConnected(false);
+        _aboutView.RenderElevated(_elevated);
     }
 
     /// <summary>
     /// The page title/subtitle. The subtitle comes from the catalog, which is a
     /// little more specific than the old inline strings (e.g. the Settings
-    /// subtitle is the catalog's "端口、模式与系统集成").
+    /// subtitle is the catalog's Loc.T("page.settings.subtitle")).
     /// </summary>
     private void ApplyPageHeader(string page)
     {
@@ -1566,7 +1599,7 @@ public partial class MainWindow : Window
         CoreStartResult ensured = await CoreProcess.EnsureRunningAsync();
         if (ensured.Endpoint is not { } endpoint)
         {
-            ShowCoreDown(ensured.Message ?? "core 起不来。");
+            ShowCoreDown(ensured.Message ?? Loc.T("core.notStarting"));
             return;
         }
 
@@ -1665,7 +1698,7 @@ public partial class MainWindow : Window
         {
             // A core that is up but unresponsive is a different sentence from
             // one that never started; both are shown verbatim.
-            ShowCoreDown($"连上了 {endpoint.Port} 但请求失败：{error.Message}" + (error.InnerException is null ? "" : $"（内层：{error.InnerException.Message}）"));
+            ShowCoreDown(Loc.F("core.connectedButFailed", endpoint.Port, error.Message) + (error.InnerException is null ? "" : Loc.F("core.innerError", error.InnerException.Message)));
         }
     }
 
@@ -1732,9 +1765,9 @@ public partial class MainWindow : Window
             string text = $"{Loc.T("home.control.engine")}：{status.EngineText} · {Loc.T("about.caps.proxy")}：{status.ProxyText}";
             if (status.Running && status.MixedPort > 0)
             {
-                // Bare "混合端口" has no catalog key (settings.mixed is "本地混合端口");
+                // Bare Loc.T("settings.mixedPortLabel") has no catalog key (settings.mixed is Loc.T("settings.mixed"));
                 // kept literal and declared in the report.
-                text += $" · 混合端口 {status.MixedPort}";
+                text += Loc.F("status.mixedSuffix", status.MixedPort);
             }
             StatusText.Text = text;
             if (_endpoint is { } endpoint)
@@ -1748,7 +1781,7 @@ public partial class MainWindow : Window
         StatusText.Text = _coreDownMessage ?? Loc.T("common.stopped");
         EndpointText.Text = CoreEndpoint.TryRead() is { } down
             ? $"127.0.0.1:{down.Port} · pid {down.Pid}"
-            : "core.endpoint 未找到";
+            : Loc.T("core.noEndpoint");
     }
 
     private void RenderConnected(CoreEndpoint endpoint, CoreStatus status)
@@ -1798,7 +1831,7 @@ public partial class MainWindow : Window
         {
             // Verbatim: the core's sentence explains whether the token was
             // rejected or the registry could not be read.
-            _settingsView.ShowProxyFailure($"读系统代理状态失败（core 原文）：{proxyError}");
+            _settingsView.ShowProxyFailure(Loc.F("sysproxy.readFailed", proxyError));
         }
         UpdateStaleNotice(_settingsDocument, status);
         // The elevation line is answered by /elevate/app_elevated, not by the
@@ -1847,7 +1880,7 @@ public partial class MainWindow : Window
         _autostart = null;
         _appInfo = null;
         _elevated = null;
-        // Stale rows would look like live data; an empty list plus "未连接" is
+        // Stale rows would look like live data; an empty list plus Loc.T("common.disconnected") is
         // the honest state.
         _nodes.Clear();
         _subscriptions.Clear();
@@ -1931,7 +1964,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _settingsView.ShowNotice("core 未连接，先点刷新。", true);
+            _settingsView.ShowNotice(Loc.T("common.coreDownFirstRefresh"), true);
             return;
         }
         string? previousLanguage = _settingsDocument is { } before
@@ -1987,7 +2020,7 @@ public partial class MainWindow : Window
             {
                 // Saving again while lite stays on still trims once more: the point
                 // of the switch is the memory, not a one-off gesture.
-                TrimWorkingSet("保存");
+                TrimWorkingSet(Loc.T("common.save"));
             }
             _autostart = AutostartService.ReadEnabled();
             _settingsView.SetAutostartHint(_autostart);
@@ -2009,7 +2042,7 @@ public partial class MainWindow : Window
             _settingsView.SetProxyStatus(_proxy, canRestore: true);
             if (_proxyError is { } saveProxyError)
             {
-                _settingsView.ShowProxyFailure($"读系统代理状态失败（core 原文）：{saveProxyError}");
+                _settingsView.ShowProxyFailure(Loc.F("sysproxy.readFailed", saveProxyError));
             }
             // 已保存 ≠ 已生效: /status is the kernel that is still up, and this is
             // where the difference turns into a list under the save row.
@@ -2035,18 +2068,18 @@ public partial class MainWindow : Window
             int effectiveHttp = http == 0 ? mixed : http;
             int effectiveSocks = socks == 0 ? mixed : socks;
             _settingsView.ShowSaved(
-                "已保存。core 回读："
+                Loc.T("settings.savedHeader")
                 + $"mixed_port={mixed}、system_proxy={SettingsDocument.Flag(saved, "system_proxy", false)}、"
                 + $"log_level={SettingsDocument.Str(saved, "log_level", "warn")}、"
                 + $"lite_mode={SettingsDocument.Flag(saved, "lite_mode", false)}、"
                 + $"test_timeout_ms={SettingsDocument.Int(saved, "test_timeout_ms", 0)}、"
                 + $"dns_servers=\"{SettingsDocument.Str(saved, "dns_servers", string.Empty)}\"；"
-                + $"生效端口 混合 {mixed} · HTTP {effectiveHttp} · SOCKS {effectiveSocks}；"
-                + "壳自启（X-Matrix Desktop）："
+                + Loc.F("settings.savedPorts", mixed, effectiveHttp, effectiveSocks)
+                + Loc.T("settings.savedAutostart")
                 + (autostartWritten
-                    ? $@"已写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName}（值 {autostartValue ?? "空"}）"
-                    : $@"写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName} 失败（{autostartError}）")
-                + $"，core 的 auto_start={SettingsDocument.Flag(saved, "auto_start", false)}（Tauri 版自启 X-Matrix 值，壳不改）。");
+                    ? Loc.F("settings.savedAutostartWritten", AutostartService.RunKeyPath, AutostartService.ValueName, autostartValue ?? Loc.T("common.emptyValue"))
+                    : Loc.F("settings.savedAutostartFailed", AutostartService.RunKeyPath, AutostartService.ValueName, autostartError))
+                + Loc.F("settings.savedAutoStart", SettingsDocument.Flag(saved, "auto_start", false)));
             // P4-S8: the user just edited chords — re-register from the saved
             // document (forced, since the string compare may not see a swap of
             // two identical-looking values); hints show 已注册 or the real reason.
@@ -2070,7 +2103,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Note(error);
-            _settingsView.ShowNotice($"保存失败：{error.Message}", true);
+            _settingsView.ShowNotice(Loc.F("settings.saveFailed", error.Message), true);
         }
         finally
         {
@@ -2084,7 +2117,7 @@ public partial class MainWindow : Window
         if (client is null)
         {
             _settingsView.RenderDisconnected();
-            _settingsView.ShowNotice("core 未连接，先点刷新。", true);
+            _settingsView.ShowNotice(Loc.T("common.coreDownFirstRefresh"), true);
             return;
         }
         _settingsView.SetBusy(true);
@@ -2103,7 +2136,7 @@ public partial class MainWindow : Window
             }
             _autostart = AutostartService.ReadEnabled();
             _settingsView.SetAutostartHint(_autostart);
-            _settingsView.ShowSaved("已重新读取 core 的设置。");
+            _settingsView.ShowSaved(Loc.T("settings.reloaded"));
             // P4-S8: the reloaded document may carry different chords; re-apply.
             RegisterHotkeysFromDocument(force: true);
         }
@@ -2114,7 +2147,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Note(error);
-            _settingsView.ShowNotice($"重新读取失败：{error.Message}", true);
+            _settingsView.ShowNotice(Loc.F("settings.reloadFailed", error.Message), true);
         }
         finally
         {
@@ -2134,7 +2167,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _settingsView.ShowNotice("core 未连接，先点刷新。", true);
+            _settingsView.ShowNotice(Loc.T("common.coreDownFirstRefresh"), true);
             return;
         }
 
@@ -2155,7 +2188,7 @@ public partial class MainWindow : Window
         }
         if (nodeId is null)
         {
-            _settingsView.ShowNotice("没有可用的节点：先在节点页选一个，再让内核按新设置重启。", true);
+            _settingsView.ShowNotice(Loc.T("settings.noNodeForRestart"), true);
             return;
         }
 
@@ -2176,9 +2209,9 @@ public partial class MainWindow : Window
             // kernel is started from the stored settings, so the list is empty.
             await RefreshAsync();
             _settingsView.ShowSaved(
-                $"内核已按新设置重启（{applied.KindLabel} · 节点 {applied.NodeName ?? nodeId} · pid {applied.Pid} · "
-                + $"代理模式 {CoreStatus.ModeLabel(applied.Mode)}）。"
-                + "这条来自 core 回读的 /status，不是壳的推断。");
+                Loc.F("settings.restarted", applied.KindLabel, applied.NodeName ?? nodeId, applied.Pid)
+                + Loc.F("settings.restartedMode", CoreStatus.ModeLabel(applied.Mode))
+                + Loc.T("settings.restartedSource"));
         }
         catch (CoreException error)
         {
@@ -2187,7 +2220,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Note(error);
-            _settingsView.ShowNotice($"重启内核失败：{error.Message}", true);
+            _settingsView.ShowNotice(Loc.F("settings.restartFailed", error.Message), true);
         }
         finally
         {
@@ -2205,7 +2238,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _settingsView.ShowNotice("core 未连接：还原系统代理要由 core 改注册表，先点刷新连上它。", true);
+            _settingsView.ShowNotice(Loc.T("settings.sysproxy.coreDownRestore"), true);
             return;
         }
 
@@ -2228,28 +2261,28 @@ public partial class MainWindow : Window
             string head;
             if (final.Active)
             {
-                head = "core 仍报「由 X-Matrix 接管」：这次点击没有还原成功。";
+                head = Loc.T("sysproxy.stillTaken");
             }
             else if (before is { Enabled: true } && !final.Enabled)
             {
                 head = before.SnapshotPresent && held
-                    ? "已还原系统代理：注册表回到了接管前的样子。"
-                    : $"已清除残留的系统代理：它指向 {before.Server}，而那个端口已经没有进程在听，"
-                        + "所以恢复成直连；接管前的设置本来就是它，回不到比这更早的样子。";
+                    ? Loc.T("sysproxy.restored")
+                    : Loc.F("sysproxy.clearedStale", before.Server)
+                        + Loc.T("sysproxy.clearedWhy");
             }
             else if (before is { Enabled: false } && !final.Enabled)
             {
-                head = "系统代理本来就是关着的，这次点击没有改动注册表。";
+                head = Loc.T("sysproxy.wasOff");
             }
             else
             {
                 head = final.Enabled
-                    ? $"系统代理仍指向 {final.Server}，不是本程序写的——没有动它。"
-                    : "已放开系统代理。";
+                    ? Loc.F("sysproxy.notOurs", final.Server)
+                    : Loc.T("sysproxy.released");
             }
             string tail =
-                $"core 回读：接管={(final.Active ? "是" : "否")}、系统代理={(final.Enabled ? "开" : "关")}、"
-                + $"ProxyServer={(string.IsNullOrEmpty(final.Server) ? "空" : final.Server)}。";
+                Loc.F("sysproxy.readback", (final.Active ? Loc.T("common.yes") : Loc.T("common.no")), (final.Enabled ? Loc.T("common.on") : Loc.T("common.off")))
+                + Loc.F("sysproxy.server", string.IsNullOrEmpty(final.Server) ? Loc.T("common.emptyValue") : final.Server);
             _settingsView.ShowSaved(head + tail);
         }
         catch (CoreException error)
@@ -2260,7 +2293,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Note(error);
-            _settingsView.ShowNotice($"还原失败：{error.Message}", true);
+            _settingsView.ShowNotice(Loc.F("sysproxy.restoreFailed", error.Message), true);
             _settingsView.ShowProxyFailure(error.Message);
         }
         finally
@@ -2385,7 +2418,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _aboutView.ShowUpdateError("core 未连接：问版本要先连上 core。");
+            _aboutView.ShowUpdateError(Loc.T("about.update.coreDown"));
             return;
         }
         try
@@ -2400,7 +2433,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Note(error);
-            _aboutView.ShowUpdateError($"检查更新失败：{error.Message}");
+            _aboutView.ShowUpdateError(Loc.T("about.update.failed").Replace("{reason}", error.Message));
         }
     }
 
@@ -2409,7 +2442,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _aboutView.ShowExitIpError("core 未连接：出口 IP 要 core 去问。");
+            _aboutView.ShowExitIpError(Loc.T("about.exitIp.coreDown"));
             return;
         }
         try
@@ -2425,7 +2458,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Note(error);
-            _aboutView.ShowExitIpError($"问不到出口 IP：{error.Message}");
+            _aboutView.ShowExitIpError(Loc.F("about.exitIp.failed", error.Message));
         }
     }
 
@@ -2482,7 +2515,7 @@ public partial class MainWindow : Window
             {
                 Note(error);
                 updateError = error is OperationCanceledException
-                    ? "检查更新超时（20 秒）：这个包不等它，其余内容已经写好了。"
+                    ? Loc.T("about.update.timeout")
                     : error.Message;
             }
 
@@ -2554,7 +2587,7 @@ public partial class MainWindow : Window
         var node = _nodesView.SelectedNode ?? _nodes.FirstOrDefault();
         if (node is null)
         {
-            StatusText.Text = "没有可选节点：先给当前配置加节点。";
+            StatusText.Text = Loc.T("home.noNode");
             return;
         }
         await StartNodeAsync(node);
@@ -2565,12 +2598,12 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            StatusText.Text = "core 未连接，先点刷新。";
+            StatusText.Text = Loc.T("common.coreDownFirstRefresh");
             return;
         }
         var kind = _nodesView.EngineKind;
         await RunBusyAsync(
-            $"正在启动 {node.Name}（{(kind == "sing-box" ? "sing-box" : "Xray")}）…",
+            Loc.F("home.starting", node.Name, (kind == "sing-box" ? "sing-box" : "Xray")),
             async () => await client.StartAsync(node.Id, kind));
     }
 
@@ -2581,7 +2614,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        await RunBusyAsync("正在停止内核…", async () => await client.StopAsync());
+        await RunBusyAsync(Loc.T("home.stopping"), async () => await client.StopAsync());
     }
 
     // ---- proxy groups ------------------------------------------------------
@@ -2615,7 +2648,7 @@ public partial class MainWindow : Window
                 {
                     GroupId = group.Id,
                     Id = id,
-                    Name = byId.TryGetValue(id, out var node) ? node.Name : $"{id}（节点已删除）",
+                    Name = byId.TryGetValue(id, out var node) ? node.Name : Loc.F("home.nodeDeleted", id),
                     IsCurrent = id == current,
                 });
             }
@@ -2628,7 +2661,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            _groupsView.ShowNotice(Loc.T("common.coreDownFirstRefresh"), true);
             return;
         }
         if (_busy)
@@ -2637,7 +2670,7 @@ public partial class MainWindow : Window
         }
         _busy = true;
         _groupsView.SetBusy(true);
-        StatusText.Text = "正在新建策略组…";
+        StatusText.Text = Loc.T("groups.status.creating");
         try
         {
             var group = new ProxyGroup
@@ -2653,7 +2686,7 @@ public partial class MainWindow : Window
             RebuildGroupRows();
             _groupsView.CloseEditor();
             await RefreshAsync();
-            _groupsView.ShowNotice($"已新建策略组「{draft.Name}」（{ProxyGroup.KindLabelOf(draft.Kind)}，{draft.Members.Count} 个成员）。", false);
+            _groupsView.ShowNotice(Loc.F("groups.status.created", draft.Name, ProxyGroup.KindLabelOf(draft.Kind), draft.Members.Count), false);
         }
         catch (Exception error)
         {
@@ -2672,7 +2705,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            _groupsView.ShowNotice(Loc.T("common.coreDownFirstRefresh"), true);
             return;
         }
         if (_busy || draft.Id is not { } id)
@@ -2690,7 +2723,7 @@ public partial class MainWindow : Window
 
         _busy = true;
         _groupsView.SetBusy(true);
-        StatusText.Text = "正在保存策略组…";
+        StatusText.Text = Loc.T("groups.status.saving");
         try
         {
             var group = new ProxyGroup
@@ -2706,7 +2739,7 @@ public partial class MainWindow : Window
             RebuildGroupRows();
             _groupsView.CloseEditor();
             await RefreshAsync();
-            _groupsView.ShowNotice($"已保存策略组「{draft.Name}」。", false);
+            _groupsView.ShowNotice(Loc.F("groups.status.saved", draft.Name), false);
         }
         catch (Exception error)
         {
@@ -2725,7 +2758,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            _groupsView.ShowNotice(Loc.T("common.coreDownFirstRefresh"), true);
             return;
         }
         string name = _groups.FirstOrDefault(group => group.Id == id)?.Name ?? id;
@@ -2734,12 +2767,12 @@ public partial class MainWindow : Window
             _groups = await client.ToggleGroupAsync(id);
             RebuildGroupRows();
             _groupsView.Render(true, _groupRows, _nodes);
-            _groupsView.ShowNotice($"已切换「{name}」的启用状态。", false);
+            _groupsView.ShowNotice(Loc.F("groups.status.toggled", name), false);
         }
         catch (Exception error)
         {
             Log($"切换策略组失败：{error.GetType().Name}: {error.Message}");
-            _groupsView.ShowNotice($"切换失败：{error.Message}", true);
+            _groupsView.ShowNotice(Loc.F("common.switchFailed", error.Message), true);
         }
     }
 
@@ -2748,7 +2781,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            _groupsView.ShowNotice(Loc.T("common.coreDownFirstRefresh"), true);
             return;
         }
         string groupName = _groups.FirstOrDefault(group => group.Id == groupId)?.Name ?? groupId;
@@ -2758,12 +2791,12 @@ public partial class MainWindow : Window
             _groups = await client.SelectGroupMemberAsync(groupId, nodeId);
             RebuildGroupRows();
             _groupsView.Render(true, _groupRows, _nodes);
-            _groupsView.ShowNotice($"已把「{groupName}」的出口切到「{nodeName}」。", false);
+            _groupsView.ShowNotice(Loc.F("groups.status.exitSet", groupName, nodeName), false);
         }
         catch (Exception error)
         {
             Log($"切换成员失败：{error.GetType().Name}: {error.Message}");
-            _groupsView.ShowNotice($"切换成员失败：{error.Message}", true);
+            _groupsView.ShowNotice(Loc.F("groups.status.exitFailed", error.Message), true);
         }
     }
 
@@ -2777,22 +2810,22 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            _groupsView.ShowNotice(Loc.T("common.coreDownFirstRefresh"), true);
             return;
         }
         string name = _groups.FirstOrDefault(group => group.Id == id)?.Name ?? id;
-        StatusText.Text = $"正在测「{name}」的整组延迟…";
+        StatusText.Text = Loc.F("groups.status.testing", name);
         try
         {
             int milliseconds = await client.GroupDelayAsync(id);
-            _groupsView.ShowNotice($"「{name}」整组延迟 {milliseconds} ms（core 只给整组一个数，不拆分到成员）。", false);
-            StatusText.Text = $"「{name}」整组延迟 {milliseconds} ms";
+            _groupsView.ShowNotice(Loc.F("groups.status.delayDetail", name, milliseconds), false);
+            StatusText.Text = Loc.F("groups.status.delay", name, milliseconds);
         }
         catch (Exception error)
         {
             Log($"测组延迟失败：{error.GetType().Name}: {error.Message}");
-            _groupsView.ShowNotice($"测不到：{error.Message}", true);
-            StatusText.Text = $"测组延迟失败：{error.Message}";
+            _groupsView.ShowNotice(Loc.F("groups.status.delayFailed", error.Message), true);
+            StatusText.Text = Loc.F("groups.status.delayError", error.Message);
         }
     }
 
@@ -2801,7 +2834,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _groupsView.ShowNotice("core 未连接，先点刷新。", true);
+            _groupsView.ShowNotice(Loc.T("common.coreDownFirstRefresh"), true);
             return;
         }
         string name = _groups.FirstOrDefault(group => group.Id == id)?.Name ?? id;
@@ -2811,13 +2844,13 @@ public partial class MainWindow : Window
             RebuildGroupRows();
             _groupsView.CloseConfirm();
             await RefreshAsync();
-            _groupsView.ShowNotice($"已删除策略组「{name}」；指向它的规则已改回当前节点。", false);
+            _groupsView.ShowNotice(Loc.F("groups.status.deleted", name), false);
         }
         catch (Exception error)
         {
             Log($"删除策略组失败：{error.GetType().Name}: {error.Message}");
             _groupsView.CloseConfirm();
-            _groupsView.ShowNotice($"删除失败：{error.Message}", true);
+            _groupsView.ShowNotice(Loc.F("common.deleteFailedDetail", error.Message), true);
         }
     }
 
@@ -2863,19 +2896,19 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _trafficView.ShowNotice("core 未连接，断不开连接。", true);
+            _trafficView.ShowNotice(Loc.T("traffic.status.coreDownClose"), true);
             return;
         }
         try
         {
             await client.CloseConnectionAsync(id);
             await RefreshTrafficAsync();
-            _trafficView.ShowNotice("已断开这条连接。", false);
+            _trafficView.ShowNotice(Loc.T("traffic.status.closed"), false);
         }
         catch (Exception error)
         {
             Log($"断开连接失败：{error.GetType().Name}: {error.Message}");
-            _trafficView.ShowNotice($"断开失败：{error.Message}", true);
+            _trafficView.ShowNotice(Loc.F("traffic.status.closeFailed", error.Message), true);
         }
     }
 
@@ -2884,25 +2917,25 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _trafficView.ShowNotice("core 未连接，断不开连接。", true);
+            _trafficView.ShowNotice(Loc.T("traffic.status.coreDownClose"), true);
             return;
         }
         var ids = _trafficSample?.Connections.Select(item => item.Id).ToList() ?? [];
         if (ids.Count == 0)
         {
-            _trafficView.ShowNotice("当前没有可断开的连接。", true);
+            _trafficView.ShowNotice(Loc.T("traffic.status.noneToClose"), true);
             return;
         }
         try
         {
             await client.CloseConnectionsAsync(ids);
             await RefreshTrafficAsync();
-            _trafficView.ShowNotice($"已请求断开 {ids.Count} 条连接。", false);
+            _trafficView.ShowNotice(Loc.F("traffic.status.closeAll", ids.Count), false);
         }
         catch (Exception error)
         {
             Log($"断开全部失败：{error.GetType().Name}: {error.Message}");
-            _trafficView.ShowNotice($"断开全部失败：{error.Message}", true);
+            _trafficView.ShowNotice(Loc.F("traffic.status.closeAllFailed", error.Message), true);
         }
     }
 
@@ -2911,19 +2944,19 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _trafficView.ShowNotice("core 未连接，清不了历史。", true);
+            _trafficView.ShowNotice(Loc.T("traffic.status.coreDownClear"), true);
             return;
         }
         try
         {
             await client.ClearTrafficHistoryAsync();
             await RefreshTrafficAsync();
-            _trafficView.ShowNotice("已清空流量历史；内核还在跑的话，下一分钟重新开始记录。", false);
+            _trafficView.ShowNotice(Loc.T("traffic.status.historyCleared"), false);
         }
         catch (Exception error)
         {
             Log($"清空流量历史失败：{error.GetType().Name}: {error.Message}");
-            _trafficView.ShowNotice($"清空失败：{error.Message}", true);
+            _trafficView.ShowNotice(Loc.F("traffic.status.clearFailed", error.Message), true);
         }
     }
 
@@ -2934,7 +2967,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _logsView.ShowNotice("core 未连接，读不到内核日志。", true);
+            _logsView.ShowNotice(Loc.T("logs.error.coreDown"), true);
             return;
         }
         try
@@ -2945,7 +2978,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"读日志失败：{error.GetType().Name}: {error.Message}");
-            _logsView.ShowNotice($"读日志失败：{error.Message}", true);
+            _logsView.ShowNotice(Loc.F("logs.status.readFailed", error.Message), true);
         }
     }
 
@@ -2955,7 +2988,7 @@ public partial class MainWindow : Window
         if (client is null)
         {
             _logsView.StopFollow();
-            _logsView.ShowNotice("core 未连接，读不到内核日志。", true);
+            _logsView.ShowNotice(Loc.T("logs.error.coreDown"), true);
             return;
         }
         try
@@ -2967,7 +3000,7 @@ public partial class MainWindow : Window
         {
             Log($"追尾日志失败：{error.GetType().Name}: {error.Message}");
             _logsView.StopFollow();
-            _logsView.ShowNotice($"追尾失败：{error.Message}", true);
+            _logsView.ShowNotice(Loc.F("logs.status.tailFailed", error.Message), true);
         }
     }
 
@@ -2976,19 +3009,19 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _logsView.ShowNotice("core 未连接，清不了日志。", true);
+            _logsView.ShowNotice(Loc.T("logs.status.coreDown"), true);
             return;
         }
         try
         {
             await client.ClearLogAsync(kind);
             _logsView.ClearLocal();
-            _logsView.ShowNotice($"已清空 {kind} 日志。", false);
+            _logsView.ShowNotice(Loc.F("logs.status.cleared", kind), false);
         }
         catch (Exception error)
         {
             Log($"清空日志失败：{error.GetType().Name}: {error.Message}");
-            _logsView.ShowNotice($"清空失败：{error.Message}", true);
+            _logsView.ShowNotice(Loc.F("traffic.status.clearFailed", error.Message), true);
         }
     }
 
@@ -3015,7 +3048,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _subscriptionsView.ShowEditorError("core 未连接，先点刷新列表。");
+            _subscriptionsView.ShowEditorError(Loc.T("sub.status.coreDownList"));
             return;
         }
 
@@ -3047,10 +3080,10 @@ public partial class MainWindow : Window
             }
             _subscriptionsView.CloseEditor();
             await RefreshAsync();
-            string saved = $"已保存订阅「{draft.Name}」。";
+            string saved = Loc.F("sub.status.saved", draft.Name);
             if (filtersChanged)
             {
-                saved += "改名前缀与包含/排除只在下一次拉取时生效，已有节点不会改名或删除。";
+                saved += Loc.T("sub.status.saveNote");
             }
             _subscriptionsView.ShowNotice(saved, false);
             return;
@@ -3073,7 +3106,7 @@ public partial class MainWindow : Window
         {
             _subscriptionsView.CloseEditor();
             await RefreshAsync();
-            _subscriptionsView.ShowNotice("已创建，但 core 返回的列表里找不到新增项；点「更新」手动拉一次。", true);
+            _subscriptionsView.ShowNotice(Loc.T("sub.status.createdMissing"), true);
             return;
         }
 
@@ -3111,7 +3144,7 @@ public partial class MainWindow : Window
                 catch (Exception undo)
                 {
                     Log($"回滚新建订阅失败 {created.Id}：{undo.GetType().Name}: {undo.Message}");
-                    message += $"（这条订阅已建出来，但设置没写进去，也删不掉：{undo.Message}）";
+                    message += Loc.F("sub.status.undoNote", undo.Message);
                 }
                 _subscriptionsView.ShowEditorError(message);
                 return;
@@ -3120,7 +3153,7 @@ public partial class MainWindow : Window
 
         _subscriptionsView.CloseEditor();
         await RefreshAsync();
-        _subscriptionsView.ShowNotice($"已添加「{draft.Name}」；正在按地址拉取…", false);
+        _subscriptionsView.ShowNotice(Loc.F("sub.status.added", draft.Name), false);
         await RefreshSubscriptionAsync(created.Id);
     }
 
@@ -3137,7 +3170,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _subscriptionsView.ShowNotice("core 未连接，无法检查到期订阅。", true);
+            _subscriptionsView.ShowNotice(Loc.T("sub.status.coreDownDue"), true);
             return;
         }
 
@@ -3152,7 +3185,7 @@ public partial class MainWindow : Window
             item => (item.LastError, item.UpdatedAtMs),
             StringComparer.Ordinal);
 
-        _subscriptionsView.ShowNotice("正在检查到期订阅…", false);
+        _subscriptionsView.ShowNotice(Loc.T("sub.status.checkingDue"), false);
         List<RefreshOutcome> outcomes;
         try
         {
@@ -3161,7 +3194,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"检查到期订阅失败：{error.GetType().Name}: {error.Message}");
-            _subscriptionsView.ShowNotice($"检查到期失败：{error.Message}", true);
+            _subscriptionsView.ShowNotice(Loc.F("sub.status.dueFailed", error.Message), true);
             return;
         }
 
@@ -3176,7 +3209,7 @@ public partial class MainWindow : Window
                 continue;
             }
             covered.Add(subscription.Id);
-            lines.Add($"「{subscription.Name}」更新了 {outcome.Imported} 个节点");
+            lines.Add(Loc.F("sub.status.rowUpdated", subscription.Name, outcome.Imported));
         }
         bool anyFailure = false;
         foreach (var id in due.Select(item => item.Id).Where(id => !covered.Contains(id)))
@@ -3193,17 +3226,17 @@ public partial class MainWindow : Window
             if (failedNow)
             {
                 anyFailure = true;
-                lines.Add($"「{row.Name}」失败：{row.LastError}");
+                lines.Add(Loc.F("sub.status.rowFailed", row.Name, row.LastError));
             }
             else
             {
-                lines.Add($"「{row.Name}」这次没有结果：core 没返回它，也没记下错误。");
+                lines.Add(Loc.F("sub.status.rowNoResult", row.Name));
             }
         }
 
         if (lines.Count == 0)
         {
-            _subscriptionsView.ShowNotice("没有到期的订阅", false);
+            _subscriptionsView.ShowNotice(Loc.T("sub.note.noneDue"), false);
             return;
         }
         _subscriptionsView.ShowNotice(string.Join("\n", lines), anyFailure);
@@ -3221,7 +3254,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _subscriptionsView.ShowNotice("core 未连接，无法切换订阅。", true);
+            _subscriptionsView.ShowNotice(Loc.T("sub.status.coreDownToggle"), true);
             return;
         }
         bool wanted = !item.Enabled;
@@ -3234,14 +3267,14 @@ public partial class MainWindow : Window
         {
             item.Enabled = !wanted;
             Log($"切换订阅状态失败 {item.Name}：{error.GetType().Name}: {error.Message}");
-            _subscriptionsView.ShowNotice($"切换失败：{error.Message}", true);
+            _subscriptionsView.ShowNotice(Loc.F("common.switchFailed", error.Message), true);
             return;
         }
         await RefreshAsync();
         _subscriptionsView.ShowNotice(
             wanted
-                ? $"已启用订阅「{item.Name}」。"
-                : $"已停用订阅「{item.Name}」；已经导入的节点保持不变。",
+                ? Loc.F("sub.status.enabled", item.Name)
+                : Loc.F("sub.status.disabledNamed", item.Name),
             false);
     }
 
@@ -3250,7 +3283,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _subscriptionsView.ShowNotice("core 未连接，无法更新订阅。", true);
+            _subscriptionsView.ShowNotice(Loc.T("sub.status.coreDownUpdate"), true);
             return;
         }
         var item = _subscriptions.FirstOrDefault(row => row.Id == id);
@@ -3265,20 +3298,20 @@ public partial class MainWindow : Window
             var outcome = await client.RefreshSubscriptionAsync(id);
             await RefreshAsync();
 
-            var parts = new List<string> { $"新导入 {outcome.Imported} 个节点" };
+            var parts = new List<string> { Loc.F("sub.status.newNodes", outcome.Imported) };
             if (outcome.Removed > 0)
             {
-                parts.Add($"替换掉 {outcome.Removed} 个旧节点");
+                parts.Add(Loc.F("sub.status.replaced", outcome.Removed));
             }
             if (outcome.Filtered > 0)
             {
-                parts.Add($"按名字过滤 {outcome.Filtered} 个");
+                parts.Add(Loc.F("sub.status.filtered", outcome.Filtered));
             }
             if (outcome.Skipped is { Count: > 0 } skipped)
             {
-                parts.Add($"{skipped.Count} 行解析不了");
+                parts.Add(Loc.F("sub.status.unparsed", skipped.Count));
             }
-            string done = $"「{name}」更新完成：{string.Join("，", parts)}";
+            string done = Loc.F("sub.status.updated", name, string.Join("，", parts));
             if (!string.IsNullOrEmpty(outcome.Note))
             {
                 done += $" · {outcome.Note}";
@@ -3296,7 +3329,7 @@ public partial class MainWindow : Window
             {
                 live.LastError = error.Message;
             }
-            _subscriptionsView.ShowNotice($"「{name}」更新失败：{error.Message}", true);
+            _subscriptionsView.ShowNotice(Loc.F("sub.status.updateFailed", name, error.Message), true);
         }
     }
 
@@ -3306,7 +3339,7 @@ public partial class MainWindow : Window
         if (client is null)
         {
             _subscriptionsView.CloseConfirm();
-            _subscriptionsView.ShowNotice("core 未连接，无法删除订阅。", true);
+            _subscriptionsView.ShowNotice(Loc.T("sub.status.coreDownDelete"), true);
             return;
         }
         try
@@ -3314,12 +3347,12 @@ public partial class MainWindow : Window
             await client.DeleteSubscriptionAsync(item.Id);
             _subscriptionsView.CloseConfirm();
             await RefreshAsync();
-            _subscriptionsView.ShowNotice($"已删除订阅「{item.Name}」及其导入的节点。", false);
+            _subscriptionsView.ShowNotice(Loc.F("sub.status.deleted", item.Name), false);
         }
         catch (Exception error)
         {
             _subscriptionsView.CloseConfirm();
-            _subscriptionsView.ShowNotice($"删除失败：{error.Message}", true);
+            _subscriptionsView.ShowNotice(Loc.F("common.deleteFailedDetail", error.Message), true);
         }
     }
 
@@ -3330,7 +3363,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _profilesView.ShowDialogError("core 未连接，先点刷新。");
+            _profilesView.ShowDialogError(Loc.T("common.coreDownFirstRefresh"));
             return;
         }
         try
@@ -3345,7 +3378,7 @@ public partial class MainWindow : Window
         }
         _profilesView.CloseDialog();
         await RefreshAsync();
-        _profilesView.ShowNotice($"已新建空配置「{name}」。它还没有节点：先有节点再切换，否则内核会停。", false);
+        _profilesView.ShowNotice(Loc.F("profiles.status.created", name), false);
     }
 
     private async Task RenameProfileAsync(ProfileItem item, string name)
@@ -3353,7 +3386,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _profilesView.ShowDialogError("core 未连接，先点刷新。");
+            _profilesView.ShowDialogError(Loc.T("common.coreDownFirstRefresh"));
             return;
         }
         string oldName = item.Name;
@@ -3369,7 +3402,7 @@ public partial class MainWindow : Window
         }
         _profilesView.CloseDialog();
         await RefreshAsync();
-        _profilesView.ShowNotice($"已把「{oldName}」改名为「{name}」。", false);
+        _profilesView.ShowNotice(Loc.F("profiles.status.renamed", oldName, name), false);
     }
 
     private async Task DeleteProfileAsync(ProfileItem item)
@@ -3378,7 +3411,7 @@ public partial class MainWindow : Window
         if (client is null)
         {
             _profilesView.CloseConfirm();
-            _profilesView.ShowNotice("core 未连接，无法删除配置。", true);
+            _profilesView.ShowNotice(Loc.T("profiles.status.coreDownDelete"), true);
             return;
         }
         try
@@ -3386,14 +3419,14 @@ public partial class MainWindow : Window
             await client.DeleteProfileAsync(item.Id);
             _profilesView.CloseConfirm();
             await RefreshAsync();
-            _profilesView.ShowNotice($"已删除配置「{item.Name}」。", false);
+            _profilesView.ShowNotice(Loc.F("profiles.status.deleted", item.Name), false);
         }
         catch (Exception error)
         {
             // Deleting the active profile is refused by the core with its own
             // 400 sentence; show it, do not pre-disable the button.
             _profilesView.CloseConfirm();
-            _profilesView.ShowNotice($"删除失败：{error.Message}", true);
+            _profilesView.ShowNotice(Loc.F("common.deleteFailedDetail", error.Message), true);
         }
     }
 
@@ -3402,23 +3435,23 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _profilesView.ShowNotice("core 未连接，无法切换配置。", true);
+            _profilesView.ShowNotice(Loc.T("profiles.status.coreDownSwitch"), true);
             return;
         }
-        StatusText.Text = $"正在切换到「{item.Name}」…";
+        StatusText.Text = Loc.F("profiles.status.switching", item.Name);
         try
         {
             var report = await client.SwitchProfileAsync(item.Id);
             await RefreshAsync();
 
-            var parts = new List<string> { $"已切换到「{report.Active.Name}」" };
+            var parts = new List<string> { Loc.F("profiles.status.switched", report.Active.Name) };
             if (report.Restarted)
             {
-                parts.Add("内核已按新配置重启");
+                parts.Add(Loc.T("profiles.status.kernelRestarted"));
             }
             if (report.Stopped)
             {
-                parts.Add("内核已停止（这套配置没有可启动的节点）");
+                parts.Add(Loc.T("profiles.status.kernelStopped"));
             }
             if (!string.IsNullOrEmpty(report.Note))
             {
@@ -3431,8 +3464,8 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"切换配置失败 {item.Name}：{error.GetType().Name}: {error.Message}");
-            _profilesView.ShowNotice($"切换失败：{error.Message}", true);
-            StatusText.Text = $"切换失败：{error.Message}";
+            _profilesView.ShowNotice(Loc.F("common.switchFailed", error.Message), true);
+            StatusText.Text = Loc.F("common.switchFailed", error.Message);
         }
     }
 
@@ -3446,7 +3479,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _profilesView.ShowMergeError("core 未连接，先点刷新。");
+            _profilesView.ShowMergeError(Loc.T("common.coreDownFirstRefresh"));
             return;
         }
         try
@@ -3455,8 +3488,8 @@ public partial class MainWindow : Window
             _profilesView.CloseMerge();
             await RefreshAsync();
             _profilesView.ShowNotice(updated.HasMerge
-                ? $"已保存「{item.Name}」的合并覆盖（{updated.MergeLineCount} 行）。"
-                : $"已清空「{item.Name}」的合并覆盖。", false);
+                ? Loc.F("profiles.status.mergeSaved", item.Name, updated.MergeLineCount)
+                : Loc.F("profiles.status.mergeCleared", item.Name), false);
         }
         catch (Exception error)
         {
@@ -3482,7 +3515,7 @@ public partial class MainWindow : Window
             _routingView.SetGroups(
                 false,
                 [],
-                _coreDownMessage ?? "core 未连接，读不到策略组。");
+                _coreDownMessage ?? Loc.T("groups.error.coreDown"));
             return;
         }
         try
@@ -3509,7 +3542,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _routingView.ShowProcessError("core 未连接，读不到进程列表。");
+            _routingView.ShowProcessError(Loc.T("routing.status.coreDownProcess"));
             return;
         }
         try
@@ -3534,7 +3567,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _routingView.ShowFormError("core 未连接，先点刷新。");
+            _routingView.ShowFormError(Loc.T("common.coreDownFirstRefresh"));
             return;
         }
         _routingView.SetBusy(true);
@@ -3552,7 +3585,7 @@ public partial class MainWindow : Window
         _routingView.SetBusy(false);
         _routingView.CloseForm();
         await RefreshAsync();
-        _routingView.ShowNotice($"已保存规则「{rule.Name}」。", false);
+        _routingView.ShowNotice(Loc.F("routing.status.saved", rule.Name), false);
     }
 
     private async Task TestDomainAsync(string domain)
@@ -3560,7 +3593,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _routingView.ShowNotice("core 未连接，无法测试域名。", true);
+            _routingView.ShowNotice(Loc.T("routing.status.coreDownTest"), true);
             return;
         }
         _routingView.SetBusy(true);
@@ -3572,7 +3605,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"测试域名失败 {domain}：{error.GetType().Name}: {error.Message}");
-            _routingView.ShowNotice($"测试失败：{error.Message}", true);
+            _routingView.ShowNotice(Loc.F("routing.status.testFailed", error.Message), true);
         }
         finally
         {
@@ -3585,7 +3618,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _routingView.ShowNotice("core 未连接，无法调整顺序。", true);
+            _routingView.ShowNotice(Loc.T("routing.status.coreDownMove"), true);
             return;
         }
         try
@@ -3598,7 +3631,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"调整规则顺序失败 {id}：{error.GetType().Name}: {error.Message}");
-            _routingView.ShowNotice($"调整顺序失败：{error.Message}", true);
+            _routingView.ShowNotice(Loc.F("routing.status.moveFailed", error.Message), true);
         }
     }
 
@@ -3607,7 +3640,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _routingView.ShowNotice("core 未连接，无法停用规则。", true);
+            _routingView.ShowNotice(Loc.T("routing.status.coreDownToggle"), true);
             return;
         }
         try
@@ -3618,7 +3651,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"切换规则启用状态失败 {id}：{error.GetType().Name}: {error.Message}");
-            _routingView.ShowNotice($"切换失败：{error.Message}", true);
+            _routingView.ShowNotice(Loc.F("common.switchFailed", error.Message), true);
         }
     }
 
@@ -3628,7 +3661,7 @@ public partial class MainWindow : Window
         if (client is null)
         {
             _routingView.CloseConfirm();
-            _routingView.ShowNotice("core 未连接，无法删除规则。", true);
+            _routingView.ShowNotice(Loc.T("routing.status.coreDownDelete"), true);
             return;
         }
         try
@@ -3636,12 +3669,12 @@ public partial class MainWindow : Window
             await client.DeleteRuleAsync(rule.Id);
             _routingView.CloseConfirm();
             await RefreshAsync();
-            _routingView.ShowNotice($"已删除规则「{rule.Name}」。", false);
+            _routingView.ShowNotice(Loc.F("routing.status.deleted", rule.Name), false);
         }
         catch (Exception error)
         {
             _routingView.CloseConfirm();
-            _routingView.ShowNotice($"删除失败：{error.Message}", true);
+            _routingView.ShowNotice(Loc.F("common.deleteFailedDetail", error.Message), true);
         }
     }
 
@@ -3652,7 +3685,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _ruleSetsView.ShowCreateError("core 未连接，先点刷新。");
+            _ruleSetsView.ShowCreateError(Loc.T("common.coreDownFirstRefresh"));
             return;
         }
         _ruleSetsView.SetBusy(true);
@@ -3671,8 +3704,8 @@ public partial class MainWindow : Window
         _ruleSetsView.CloseCreate();
         await RefreshAsync();
         _ruleSetsView.ShowNotice(string.IsNullOrWhiteSpace(url)
-            ? $"已新建本地集「{name}」：用「编辑正文」往里填域名或 IP。"
-            : $"已新建远程集「{name}」：点「刷新」把列表拉下来。", false);
+            ? Loc.F("rs.status.localCreated", name)
+            : Loc.F("rs.status.remoteCreated", name), false);
     }
 
     private async Task ToggleRuleSetAsync(string id)
@@ -3680,7 +3713,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _ruleSetsView.ShowNotice("core 未连接，无法停用规则集。", true);
+            _ruleSetsView.ShowNotice(Loc.T("rs.status.coreDownToggle"), true);
             return;
         }
         try
@@ -3691,7 +3724,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"切换规则集启用状态失败 {id}：{error.GetType().Name}: {error.Message}");
-            _ruleSetsView.ShowNotice($"切换失败：{error.Message}", true);
+            _ruleSetsView.ShowNotice(Loc.F("common.switchFailed", error.Message), true);
         }
     }
 
@@ -3705,20 +3738,20 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _ruleSetsView.ShowNotice("core 未连接，无法更新规则集。", true);
+            _ruleSetsView.ShowNotice(Loc.T("rs.status.coreDownUpdate"), true);
             return;
         }
         var set = _ruleSets.FirstOrDefault(item => item.Id == id);
         _ruleSetsView.SetBusy(true);
-        StatusText.Text = $"正在拉取「{set?.Name}」的列表…";
+        StatusText.Text = Loc.F("rs.status.fetching", set?.Name);
         try
         {
             var updated = await client.RefreshRuleSetAsync(id);
             await RefreshAsync();
-            string done = $"已更新「{updated.Name}」：{updated.EntryText} · {updated.UpdatedText}";
+            string done = Loc.F("rs.status.updated", updated.Name, updated.EntryText, updated.UpdatedText);
             if (!string.IsNullOrEmpty(updated.LastError))
             {
-                done += $"（core 记录了：{updated.LastError}）";
+                done += Loc.F("rs.status.coreNote", updated.LastError);
             }
             _ruleSetsView.ShowNotice(done, false);
             StatusText.Text = done;
@@ -3726,8 +3759,8 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"更新规则集失败 {id}：{error.GetType().Name}: {error.Message}");
-            _ruleSetsView.ShowNotice($"更新失败：{error.Message}", true);
-            StatusText.Text = $"更新规则集失败：{error.Message}";
+            _ruleSetsView.ShowNotice(Loc.F("common.updateFailed", error.Message), true);
+            StatusText.Text = Loc.F("rs.status.updateFailed", error.Message);
         }
         finally
         {
@@ -3740,7 +3773,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _ruleSetsView.ShowTextError("core 未连接，先点刷新。");
+            _ruleSetsView.ShowTextError(Loc.T("common.coreDownFirstRefresh"));
             return;
         }
         _ruleSetsView.SetBusy(true);
@@ -3750,7 +3783,7 @@ public partial class MainWindow : Window
             _ruleSetsView.SetBusy(false);
             _ruleSetsView.CloseText();
             await RefreshAsync();
-            _ruleSetsView.ShowNotice($"已整份替换「{updated.Name}」的正文：现在 {updated.EntryCount} 条。", false);
+            _ruleSetsView.ShowNotice(Loc.F("rs.status.bodySaved", updated.Name, updated.EntryCount), false);
         }
         catch (Exception error)
         {
@@ -3772,7 +3805,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _ruleSetsView.ShowRenameError("core 未连接，先点刷新。");
+            _ruleSetsView.ShowRenameError(Loc.T("common.coreDownFirstRefresh"));
             return;
         }
         string trimmed = (url ?? string.Empty).Trim();
@@ -3803,7 +3836,7 @@ public partial class MainWindow : Window
         _ruleSetsView.SetBusy(false);
         _ruleSetsView.CloseRename();
         await RefreshAsync();
-        _ruleSetsView.ShowNotice($"已把规则集「{set.Name}」改成「{name}」。", false);
+        _ruleSetsView.ShowNotice(Loc.F("rs.status.renamed", set.Name, name), false);
     }
 
     private async Task DeleteRuleSetAsync(RuleSet set)
@@ -3812,7 +3845,7 @@ public partial class MainWindow : Window
         if (client is null)
         {
             _ruleSetsView.CloseConfirm();
-            _ruleSetsView.ShowNotice("core 未连接，无法删除规则集。", true);
+            _ruleSetsView.ShowNotice(Loc.T("rs.status.coreDownDelete"), true);
             return;
         }
         try
@@ -3820,12 +3853,12 @@ public partial class MainWindow : Window
             await client.DeleteRuleSetAsync(set.Id);
             _ruleSetsView.CloseConfirm();
             await RefreshAsync();
-            _ruleSetsView.ShowNotice($"已删除规则集「{set.Name}」。", false);
+            _ruleSetsView.ShowNotice(Loc.F("rs.status.deleted", set.Name), false);
         }
         catch (Exception error)
         {
             _ruleSetsView.CloseConfirm();
-            _ruleSetsView.ShowNotice($"删除失败：{error.Message}", true);
+            _ruleSetsView.ShowNotice(Loc.F("common.deleteFailedDetail", error.Message), true);
         }
     }
 
@@ -3839,7 +3872,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _ruleSetsView.ShowNotice("core 未连接，无法更新 geo 文件。", true);
+            _ruleSetsView.ShowNotice(Loc.T("rs.geo.status.coreDown"), true);
             return;
         }
         if (_busy)
@@ -3848,7 +3881,7 @@ public partial class MainWindow : Window
         }
         _busy = true;
         _ruleSetsView.SetBusy(true);
-        StatusText.Text = "正在更新 Geo 数据文件（要联网下载，可能几分钟）…";
+        StatusText.Text = Loc.T("rs.geo.status.updating");
         try
         {
             var result = await client.UpdateGeoAssetsAsync();
@@ -3859,8 +3892,8 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"更新 geo 文件失败：{error.GetType().Name}: {error.Message}");
-            _ruleSetsView.ShowNotice($"更新失败：{error.Message}", true);
-            StatusText.Text = $"更新 geo 文件失败：{error.Message}";
+            _ruleSetsView.ShowNotice(Loc.F("common.updateFailed", error.Message), true);
+            StatusText.Text = Loc.F("rs.geo.status.failed", error.Message);
         }
         finally
         {
@@ -3874,7 +3907,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            StatusText.Text = "core 未连接，无法测速。";
+            StatusText.Text = Loc.T("nodes.status.coreDownTest");
             return;
         }
         if (node.IsProbing)
@@ -3890,7 +3923,7 @@ public partial class MainWindow : Window
         {
             var milliseconds = await client.TestNodeLatencyAsync(node.Id);
             node.LatencyMs = milliseconds;
-            node.LatencyError = milliseconds is null ? "core 没有返回毫秒数" : null;
+            node.LatencyError = milliseconds is null ? Loc.T("nodes.status.noMs") : null;
         }
         catch (Exception error)
         {
@@ -3909,7 +3942,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            StatusText.Text = "core 未连接，无法测速。";
+            StatusText.Text = Loc.T("nodes.status.coreDownTest");
             return;
         }
         if (_probing || _nodes.Count == 0)
@@ -3924,7 +3957,7 @@ public partial class MainWindow : Window
             node.IsProbing = true;
             node.LatencyKind = "tcp";
         }
-        StatusText.Text = $"正在测试 {snapshot.Count} 个节点…";
+        StatusText.Text = Loc.F("nodes.status.testing", snapshot.Count);
         try
         {
             var rows = await client.TestNodesLatencyAsync(snapshot.Select(node => node.Id).ToList());
@@ -3939,15 +3972,15 @@ public partial class MainWindow : Window
                 else
                 {
                     node.LatencyMs = null;
-                    node.LatencyError = "core 没有返回这一项";
+                    node.LatencyError = Loc.T("nodes.status.noField");
                 }
             }
-            StatusText.Text = $"测速完成：{rows.Count(row => row.Ms is not null)}/{snapshot.Count} 个节点有结果";
+            StatusText.Text = Loc.F("nodes.status.testDone", rows.Count(row => row.Ms is not null), snapshot.Count);
         }
         catch (Exception error)
         {
             Log($"批量测速失败：{error.GetType().Name}: {error.Message}");
-            StatusText.Text = $"测速失败：{error.Message}";
+            StatusText.Text = Loc.F("nodes.status.testFailed", error.Message);
         }
         finally
         {
@@ -4035,7 +4068,7 @@ public partial class MainWindow : Window
             }
 
             // Stored probes: /node/node_probes is the only place a measurement
-            // survives a restart (and the only trace of a "真实延迟" run). Fill a
+            // survives a restart (and the only trace of a Loc.T("nodes.realDelay") run). Fill a
             // row only when this session has no newer answer for it, so an
             // older record can never overwrite a fresh click.
             try
@@ -4066,7 +4099,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Re-read /status after a write so "运行中" is not left stale.</summary>
+    /// <summary>Re-read /status after a write so Loc.T("settings.service.runningOn") is not left stale.</summary>
     private async Task SyncNodeStatusAsync()
     {
         var client = _client;
@@ -4095,7 +4128,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowEditorError("core 未连接，无法保存。");
+            _nodesView.ShowEditorError(Loc.T("nodes.status.coreDownSave"));
             return;
         }
         if (_busy)
@@ -4105,14 +4138,14 @@ public partial class MainWindow : Window
 
         _busy = true;
         _nodesView.SetBusy(true);
-        StatusText.Text = $"正在保存「{request.Node.Name}」…";
+        StatusText.Text = Loc.F("nodes.status.saving", request.Node.Name);
         try
         {
             var list = await client.UpsertNodeAsync(request.Node);
             ApplyNodeList(list);
             _nodesView.CloseEditor();
             await SyncNodeStatusAsync();
-            _nodesView.ShowNotice($"已保存节点「{request.Node.Name}」。", false);
+            _nodesView.ShowNotice(Loc.F("nodes.status.saved", request.Node.Name), false);
         }
         catch (Exception error)
         {
@@ -4120,7 +4153,7 @@ public partial class MainWindow : Window
             // The core's sentence goes to the form untouched: it names the field
             // that is wrong far more precisely than "保存失败" could.
             _nodesView.ShowEditorError(error.Message);
-            StatusText.Text = "保存失败。";
+            StatusText.Text = Loc.T("nodes.status.saveFailed");
         }
         finally
         {
@@ -4138,7 +4171,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowImportError("core 未连接，无法预览。");
+            _nodesView.ShowImportError(Loc.T("nodes.status.coreDownPreview"));
             return;
         }
         if (_busy)
@@ -4148,21 +4181,21 @@ public partial class MainWindow : Window
 
         _busy = true;
         _nodesView.SetBusy(true);
-        StatusText.Text = "正在解析导入内容…";
+        StatusText.Text = Loc.T("nodes.status.parsing");
         try
         {
             var preview = await client.ImportPreviewAsync(request.Text);
             _nodesView.ShowImportPreview(preview);
             StatusText.Text = preview.Nodes.Count == 0
-                ? "预览完成：没有解析出节点。"
-                : $"预览完成：可导入 {preview.Nodes.Count} 个节点。";
+                ? Loc.T("nodes.status.previewEmpty")
+                : Loc.F("nodes.status.previewOk", preview.Nodes.Count);
         }
         catch (Exception error)
         {
             Note(error);
             // The core's sentence, untouched — it names the offending line.
             _nodesView.ShowImportError(error.Message);
-            StatusText.Text = "预览失败。";
+            StatusText.Text = Loc.T("nodes.status.previewFailed");
         }
         finally
         {
@@ -4176,7 +4209,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowImportError("core 未连接，无法导入。");
+            _nodesView.ShowImportError(Loc.T("nodes.status.coreDownImport"));
             return;
         }
         if (_busy)
@@ -4186,7 +4219,7 @@ public partial class MainWindow : Window
 
         _busy = true;
         _nodesView.SetBusy(true);
-        StatusText.Text = "正在导入节点…";
+        StatusText.Text = Loc.T("nodes.status.importing");
         try
         {
             var outcome = await client.ImportNodesAsync(request.Text);
@@ -4196,22 +4229,22 @@ public partial class MainWindow : Window
 
             // One sentence, built from the core's own four counters. Zero parts
             // are omitted so "新增 0 个策略组" never appears as noise.
-            var sentence = new StringBuilder($"导入了 {outcome.Imported} 个节点");
+            var sentence = new StringBuilder(Loc.F("nodes.status.imported", outcome.Imported));
             if (outcome.Duplicates > 0)
             {
-                sentence.Append($"，跳过 {outcome.Duplicates} 个已存在的");
+                sentence.Append(Loc.F("nodes.status.importSkipped", outcome.Duplicates));
             }
             if (outcome.Groups > 0 && outcome.Rules > 0)
             {
-                sentence.Append($"，新增 {outcome.Groups} 个策略组、{outcome.Rules} 条规则");
+                sentence.Append(Loc.F("nodes.status.importGroupsRules", outcome.Groups, outcome.Rules));
             }
             else if (outcome.Groups > 0)
             {
-                sentence.Append($"，新增 {outcome.Groups} 个策略组");
+                sentence.Append(Loc.F("nodes.status.importGroups", outcome.Groups));
             }
             else if (outcome.Rules > 0)
             {
-                sentence.Append($"，新增 {outcome.Rules} 条规则");
+                sentence.Append(Loc.F("nodes.status.importRules", outcome.Rules));
             }
             sentence.Append('。');
 
@@ -4222,7 +4255,7 @@ public partial class MainWindow : Window
         {
             Note(error);
             _nodesView.ShowImportError(error.Message);
-            StatusText.Text = "导入失败。";
+            StatusText.Text = Loc.T("nodes.status.importFailed");
         }
         finally
         {
@@ -4235,7 +4268,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowNotice("core 未连接，无法删除。", true);
+            _nodesView.ShowNotice(Loc.T("nodes.status.coreDownDelete"), true);
             return;
         }
         if (_busy || ids.Count == 0)
@@ -4245,19 +4278,19 @@ public partial class MainWindow : Window
 
         _busy = true;
         _nodesView.SetBusy(true);
-        StatusText.Text = ids.Count == 1 ? "正在删除 1 个节点…" : $"正在删除 {ids.Count} 个节点…";
+        StatusText.Text = ids.Count == 1 ? Loc.T("nodes.status.deletingOne") : Loc.F("nodes.status.deletingN", ids.Count);
         try
         {
             var list = await client.DeleteNodesAsync(ids);
             ApplyNodeList(list);
             await SyncNodeStatusAsync();
-            _nodesView.ShowNotice(ids.Count == 1 ? "已删除 1 个节点。" : $"已删除 {ids.Count} 个节点。", false);
+            _nodesView.ShowNotice(ids.Count == 1 ? Loc.T("nodes.status.deletedOne") : Loc.F("nodes.status.deletedN", ids.Count), false);
         }
         catch (Exception error)
         {
             Note(error);
-            _nodesView.ShowNotice($"删除失败：{error.Message}", true);
-            StatusText.Text = "删除失败。";
+            _nodesView.ShowNotice(Loc.F("common.deleteFailedDetail", error.Message), true);
+            StatusText.Text = Loc.T("nodes.status.deleteFailed");
         }
         finally
         {
@@ -4276,7 +4309,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowLinkError("core 未连接，无法导出。");
+            _nodesView.ShowLinkError(Loc.T("nodes.status.coreDownExport"));
             return;
         }
         if (_busy || ids.Count == 0)
@@ -4286,18 +4319,18 @@ public partial class MainWindow : Window
 
         _busy = true;
         _nodesView.SetBusy(true);
-        StatusText.Text = ids.Count == 1 ? "正在导出 1 条链接…" : $"正在导出 {ids.Count} 条链接…";
+        StatusText.Text = ids.Count == 1 ? Loc.T("nodes.status.exportingOne") : Loc.F("nodes.status.exportingN", ids.Count);
         try
         {
             var links = await client.ExportNodeLinksAsync(ids);
             _nodesView.OpenLinkDialog(links);
-            StatusText.Text = "已导出链接。";
+            StatusText.Text = Loc.T("nodes.status.exported");
         }
         catch (Exception error)
         {
             Note(error);
             _nodesView.ShowLinkError(error.Message);
-            StatusText.Text = "导出失败。";
+            StatusText.Text = Loc.T("nodes.status.exportFailed");
         }
         finally
         {
@@ -4317,7 +4350,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowQrError("core 未连接，无法导出。");
+            _nodesView.ShowQrError(Loc.T("nodes.status.coreDownExport"));
             return;
         }
         if (_busy)
@@ -4327,7 +4360,7 @@ public partial class MainWindow : Window
 
         _busy = true;
         _nodesView.SetBusy(true);
-        StatusText.Text = $"正在生成「{node.Name}」的二维码…";
+        StatusText.Text = Loc.F("nodes.status.qrGenerating", node.Name);
         try
         {
             var links = await client.ExportNodeLinksAsync([node.Id]);
@@ -4336,19 +4369,19 @@ public partial class MainWindow : Window
                 .FirstOrDefault();
             if (string.IsNullOrEmpty(link))
             {
-                _nodesView.ShowQrError("core 没有返回链接。");
-                StatusText.Text = "导出失败。";
+                _nodesView.ShowQrError(Loc.T("nodes.status.qrNoLink"));
+                StatusText.Text = Loc.T("nodes.status.exportFailed");
                 return;
             }
 
             _nodesView.OpenQrDialog(link);
-            StatusText.Text = "已生成二维码。";
+            StatusText.Text = Loc.T("nodes.status.qrDone");
         }
         catch (Exception error)
         {
             Note(error);
             _nodesView.ShowQrError(error.Message);
-            StatusText.Text = "导出失败。";
+            StatusText.Text = Loc.T("nodes.status.exportFailed");
         }
         finally
         {
@@ -4362,7 +4395,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowNotice("core 未连接，无法排序。", true);
+            _nodesView.ShowNotice(Loc.T("nodes.status.coreDownMove"), true);
             return;
         }
         if (_busy)
@@ -4387,22 +4420,22 @@ public partial class MainWindow : Window
                 }
             }
 
-            var verb = request.Delta < 0 ? "上移" : "下移";
+            var verb = request.Delta < 0 ? Loc.T("routing.moveUp") : Loc.T("routing.moveDown");
             // apply_move clamps at the ends by returning the list unchanged. Saying
             // "已上移" there would be a lie, so compare the server's order first.
             var moved = !before.SequenceEqual(_nodes.Select(item => item.Id));
             _nodesView.ShowNotice(
                 position == 0
-                    ? $"「{request.Node.Name}」{verb}后 core 的列表里没有它了。"
+                    ? Loc.F("nodes.status.movedMissing", request.Node.Name, verb)
                     : moved
-                        ? $"「{request.Node.Name}」{verb}后在第 {position} 位。"
-                        : $"「{request.Node.Name}」已经在{(request.Delta < 0 ? "第一位" : "最后一位")}，core 没有移动它。",
+                        ? Loc.F("nodes.status.movedTo", request.Node.Name, verb, position)
+                        : Loc.F("nodes.status.alreadyEdge", request.Node.Name, (request.Delta < 0 ? Loc.T("nodes.edge.first") : Loc.T("nodes.edge.last"))),
                 position == 0);
         }
         catch (Exception error)
         {
             Note(error);
-            _nodesView.ShowNotice($"排序失败：{error.Message}", true);
+            _nodesView.ShowNotice(Loc.F("nodes.status.moveFailed", error.Message), true);
         }
         finally
         {
@@ -4416,7 +4449,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowTagError("core 未连接，无法改标签。");
+            _nodesView.ShowTagError(Loc.T("nodes.status.coreDownTag"));
             return;
         }
         if (_busy)
@@ -4431,8 +4464,8 @@ public partial class MainWindow : Window
             ApplyNodeList(list);
             _nodesView.CloseTagDialog();
             _nodesView.ShowNotice(request.Remove
-                ? $"已移除标签「{request.Tag}」。"
-                : $"已加上标签「{request.Tag}」。", false);
+                ? Loc.F("nodes.status.tagRemoved", request.Tag)
+                : Loc.F("nodes.status.tagAdded", request.Tag), false);
         }
         catch (Exception error)
         {
@@ -4450,7 +4483,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowNotice("core 未连接，无法清理测速记录。", true);
+            _nodesView.ShowNotice(Loc.T("nodes.status.coreDownPurge"), true);
             return;
         }
         if (_busy)
@@ -4464,14 +4497,14 @@ public partial class MainWindow : Window
             var remaining = await client.ClearNodeProbesAsync([]);
             _nodesView.ShowNotice(
                 remaining.Count == 0
-                    ? "已清空 core 的测速记录。"
-                    : $"core 还留着 {remaining.Count} 条测速记录，没有清干净。",
+                    ? Loc.T("nodes.status.purgeDone")
+                    : Loc.F("nodes.status.purgeRemaining", remaining.Count),
                 remaining.Count != 0);
         }
         catch (Exception error)
         {
             Note(error);
-            _nodesView.ShowNotice($"清理测速记录失败：{error.Message}", true);
+            _nodesView.ShowNotice(Loc.F("nodes.status.purgeFailed", error.Message), true);
         }
         finally
         {
@@ -4485,14 +4518,14 @@ public partial class MainWindow : Window
     /// two neighbours: it needs the kernel up, the node must be the current one
     /// or a member of an enabled group, and only sing-box can do it. Each of
     /// those refusals is the core's own sentence, shown as is with no number —
-    /// this button never turns "测不到" into 0 ms.
+    /// this button never turns Loc.T("nodes.probe.miss") into 0 ms.
     /// </summary>
     private async Task ProbeNodeRealAsync(NodeItem node)
     {
         var client = _client;
         if (client is null)
         {
-            StatusText.Text = "core 未连接，无法测真实延迟。";
+            StatusText.Text = Loc.T("nodes.status.coreDownReal");
             return;
         }
         if (node.IsProbing)
@@ -4502,22 +4535,22 @@ public partial class MainWindow : Window
 
         node.IsProbing = true;
         node.LatencyKind = "real";
-        StatusText.Text = $"正在测「{node.Name}」的真实延迟（走正在运行的内核）…";
+        StatusText.Text = Loc.F("nodes.status.realTesting", node.Name);
         try
         {
             var milliseconds = await client.NodeDelayAsync(node.Id);
             node.LatencyMs = milliseconds;
-            node.LatencyError = milliseconds is null ? "core 没有返回毫秒数" : null;
+            node.LatencyError = milliseconds is null ? Loc.T("nodes.status.noMs") : null;
             StatusText.Text = milliseconds is null
-                ? $"「{node.Name}」没有测出真实延迟。"
-                : $"「{node.Name}」真实延迟 {milliseconds} ms（内核实测）。";
+                ? Loc.F("nodes.status.realFailed", node.Name)
+                : Loc.F("nodes.status.realDone", node.Name, milliseconds);
         }
         catch (Exception error)
         {
             Log($"真实延迟失败 {node.Name}：{error.GetType().Name}: {error.Message}");
             node.LatencyMs = null;
             node.LatencyError = error.Message;
-            StatusText.Text = $"真实延迟失败：{error.Message}";
+            StatusText.Text = Loc.F("nodes.status.realError", error.Message);
         }
         finally
         {
@@ -4536,7 +4569,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            StatusText.Text = "core 未连接，无法测离线真实延迟。";
+            StatusText.Text = Loc.T("nodes.status.coreDownOffline");
             return;
         }
         if (node.IsProbing)
@@ -4546,22 +4579,22 @@ public partial class MainWindow : Window
 
         node.IsProbing = true;
         node.LatencyKind = "offline";
-        StatusText.Text = $"正在测「{node.Name}」的离线真实延迟（要起临时内核，可能十几秒）…";
+        StatusText.Text = Loc.F("nodes.status.offlineTesting", node.Name);
         try
         {
             var milliseconds = await client.NodeDelayOfflineAsync(node.Id);
             node.LatencyMs = milliseconds;
-            node.LatencyError = milliseconds is null ? "core 没有返回毫秒数" : null;
+            node.LatencyError = milliseconds is null ? Loc.T("nodes.status.noMs") : null;
             StatusText.Text = milliseconds is null
-                ? $"「{node.Name}」没有测出离线真实延迟。"
-                : $"「{node.Name}」离线真实延迟 {milliseconds} ms。";
+                ? Loc.F("nodes.status.offlineFailed", node.Name)
+                : Loc.F("nodes.status.offlineDone", node.Name, milliseconds);
         }
         catch (Exception error)
         {
             Log($"离线真实延迟失败 {node.Name}：{error.GetType().Name}: {error.Message}");
             node.LatencyMs = null;
             node.LatencyError = error.Message;
-            StatusText.Text = $"离线真实延迟失败：{error.Message}";
+            StatusText.Text = Loc.F("nodes.status.offlineError", error.Message);
         }
         finally
         {
@@ -4582,25 +4615,25 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _homeView.ShowProbeResult("core 没连上，没有可测的通道。");
+            _homeView.ShowProbeResult(Loc.T("home.probe.coreDownNoChannel"));
             return;
         }
 
         _homeView.SetProbeBusy(true);
-        _homeView.ShowProbeResult("正在测延迟…");
-        StatusText.Text = "正在测延迟…";
+        _homeView.ShowProbeResult(Loc.T("home.probe.latencyTesting"));
+        StatusText.Text = Loc.T("home.probe.latencyTesting");
         try
         {
             int? milliseconds = await client.ProxyLatencyAsync();
             if (milliseconds is int value)
             {
-                _homeView.ShowProbeResult($"延迟 {value} ms");
-                StatusText.Text = $"真实延迟 {value} ms（经内核 HTTP 入站）。";
+                _homeView.ShowProbeResult(Loc.F("home.probe.latency", value));
+                StatusText.Text = Loc.F("home.probe.latencyDetail", value);
             }
             else
             {
-                _homeView.ShowProbeResult("core 返回的延迟不是数字，测不到。");
-                StatusText.Text = "这次没有测出真实延迟。";
+                _homeView.ShowProbeResult(Loc.T("home.probe.latencyNotNumber"));
+                StatusText.Text = Loc.T("home.probe.latencyMissing");
             }
         }
         catch (CoreException error)
@@ -4612,8 +4645,8 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"测延迟失败：{error.GetType().Name}: {error.Message}");
-            _homeView.ShowProbeResult($"测延迟失败：{error.Message}");
-            StatusText.Text = $"测延迟失败：{error.Message}";
+            _homeView.ShowProbeResult(Loc.F("home.probe.latencyFailed", error.Message));
+            StatusText.Text = Loc.F("home.probe.latencyFailed", error.Message);
         }
         finally
         {
@@ -4636,26 +4669,26 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _homeView.ShowProbeResult("core 没连上，没有可测的通道。");
+            _homeView.ShowProbeResult(Loc.T("home.probe.coreDownNoChannel"));
             return;
         }
 
         _homeView.SetProbeBusy(true);
-        _homeView.ShowProbeResult("正在测速…");
-        StatusText.Text = "正在测速…";
+        _homeView.ShowProbeResult(Loc.T("home.probe.speedTesting"));
+        StatusText.Text = Loc.T("home.probe.speedTesting");
         try
         {
             double? bytesPerSecond = await client.ProxySpeedAsync();
             if (bytesPerSecond is double value)
             {
                 double mbps = value / 125_000d;
-                _homeView.ShowProbeResult($"带宽 {mbps.ToString("0.0", CultureInfo.InvariantCulture)} Mbps");
-                StatusText.Text = $"带宽 {mbps.ToString("0.0", CultureInfo.InvariantCulture)} Mbps（经内核下载测速）。";
+                _homeView.ShowProbeResult(Loc.F("home.probe.speed", mbps.ToString("0.0", CultureInfo.InvariantCulture)));
+                StatusText.Text = Loc.F("home.probe.speedDetail", mbps.ToString("0.0", CultureInfo.InvariantCulture));
             }
             else
             {
-                _homeView.ShowProbeResult("core 返回的速度不是正数，测不到。");
-                StatusText.Text = "这次没有测出带宽。";
+                _homeView.ShowProbeResult(Loc.T("home.probe.speedNotPositive"));
+                StatusText.Text = Loc.T("home.probe.speedMissing");
             }
         }
         catch (CoreException error)
@@ -4666,8 +4699,8 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"测速失败：{error.GetType().Name}: {error.Message}");
-            _homeView.ShowProbeResult($"测速失败：{error.Message}");
-            StatusText.Text = $"测速失败：{error.Message}";
+            _homeView.ShowProbeResult(Loc.F("nodes.status.testFailed", error.Message));
+            StatusText.Text = Loc.F("nodes.status.testFailed", error.Message);
         }
         finally
         {
@@ -4765,18 +4798,18 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _settingsView.ShowKernelFailure(kind, "core 未连接，检查更新要由 core 去上游查。");
+            _settingsView.ShowKernelFailure(kind, Loc.T("settings.kernel.coreDownCheck"));
             return;
         }
 
-        await RunBusyAsync($"正在检查 {kind} 上游…", async () =>
+        await RunBusyAsync(Loc.F("settings.kernel.upstreamChecking", kind), async () =>
         {
             _settingsView.BeginKernelCheck(kind);
             try
             {
                 KernelRelease release = await client.KernelCheckAsync(kind);
                 _settingsView.SetKernelRelease(release);
-                StatusText.Text = $"已查到 {kind} 上游 {release.Tag}（{KernelFormat.ByteCount(release.Bytes)} 字节）。";
+                StatusText.Text = Loc.F("settings.kernel.upstreamFound", kind, release.Tag, KernelFormat.ByteCount(release.Bytes));
             }
             catch (CoreException error)
             {
@@ -4786,8 +4819,9 @@ public partial class MainWindow : Window
             catch (Exception error)
             {
                 Log($"检查内核更新失败：{error.GetType().Name}: {error.Message}");
-                _settingsView.ShowKernelFailure(kind, $"检查更新失败：{error.Message}");
-                StatusText.Text = $"检查更新失败：{error.Message}";
+                string updateFailure = Loc.T("about.update.failed").Replace("{reason}", error.Message);
+                _settingsView.ShowKernelFailure(kind, updateFailure);
+                StatusText.Text = updateFailure;
             }
             finally
             {
@@ -4807,18 +4841,18 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _settingsView.ShowKernelFailure(kind, "core 未连接，下载内核要由 core 完成。");
+            _settingsView.ShowKernelFailure(kind, Loc.T("settings.kernel.coreDownInstall"));
             return;
         }
 
-        await RunBusyAsync($"正在下载并替换 {kind} 内核…", async () =>
+        await RunBusyAsync(Loc.F("settings.kernel.installingKind", kind), async () =>
         {
             _settingsView.BeginKernelInstall(kind);
             try
             {
                 KernelUpdate update = await client.KernelInstallAsync(kind);
                 _settingsView.SetKernelUpdate(update);
-                StatusText.Text = $"内核已更新到 {update.Version}。";
+                StatusText.Text = Loc.T("settings.kernel.updated").Replace("{version}", update.Version);
                 // The binary changed, so the version the engine block cached is
                 // stale: re-read it so the two cards agree.
                 _engineVersions.Clear();
@@ -4832,8 +4866,8 @@ public partial class MainWindow : Window
             catch (Exception error)
             {
                 Log($"更新内核失败：{error.GetType().Name}: {error.Message}");
-                _settingsView.ShowKernelFailure(kind, $"更新内核失败：{error.Message}");
-                StatusText.Text = $"更新内核失败：{error.Message}";
+                _settingsView.ShowKernelFailure(kind, Loc.F("settings.kernel.updateFailed", error.Message));
+                StatusText.Text = Loc.F("settings.kernel.updateFailed", error.Message);
             }
             finally
             {
@@ -4869,7 +4903,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Log($"读服务状态失败：{error.GetType().Name}: {error.Message}");
-            _settingsView.ShowServiceFailure($"读服务状态失败：{error.Message}");
+            _settingsView.ShowServiceFailure(Loc.F("settings.service.readFailed", error.Message));
         }
         finally
         {
@@ -4887,11 +4921,11 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _settingsView.ShowServiceFailure("core 未连接，安装服务要由 core 去做。");
+            _settingsView.ShowServiceFailure(Loc.T("settings.service.coreDownInstall"));
             return;
         }
 
-        await RunBusyAsync("正在安装内核服务（需要管理员权限）…", async () =>
+        await RunBusyAsync(Loc.T("settings.service.installing"), async () =>
         {
             _settingsView.SetServiceBusy(true, Loc.T("settings.service.installing"));
             try
@@ -4909,8 +4943,8 @@ public partial class MainWindow : Window
             catch (Exception error)
             {
                 Log($"安装服务失败：{error.GetType().Name}: {error.Message}");
-                _settingsView.ShowServiceFailure($"安装服务失败：{error.Message}");
-                StatusText.Text = $"安装服务失败：{error.Message}";
+                _settingsView.ShowServiceFailure(Loc.F("settings.service.installFailed", error.Message));
+                StatusText.Text = Loc.F("settings.service.installFailed", error.Message);
             }
             finally
             {
@@ -4925,11 +4959,11 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _settingsView.ShowServiceFailure("core 未连接，卸载服务要由 core 去做。");
+            _settingsView.ShowServiceFailure(Loc.T("settings.service.coreDownUninstall"));
             return;
         }
 
-        await RunBusyAsync("正在卸载内核服务…", async () =>
+        await RunBusyAsync(Loc.T("settings.service.uninstalling"), async () =>
         {
             _settingsView.SetServiceBusy(true, Loc.T("settings.service.removing"));
             try
@@ -4947,8 +4981,8 @@ public partial class MainWindow : Window
             catch (Exception error)
             {
                 Log($"卸载服务失败：{error.GetType().Name}: {error.Message}");
-                _settingsView.ShowServiceFailure($"卸载服务失败：{error.Message}");
-                StatusText.Text = $"卸载服务失败：{error.Message}";
+                _settingsView.ShowServiceFailure(Loc.F("settings.service.uninstallFailed", error.Message));
+                StatusText.Text = Loc.F("settings.service.uninstallFailed", error.Message);
             }
             finally
             {
@@ -4993,7 +5027,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _settingsView.ShowPreviewFailure("core 没连上，预览要 core 现场渲染。");
+            _settingsView.ShowPreviewFailure(Loc.T("settings.preview.coreDownShort"));
             return;
         }
 
@@ -5003,12 +5037,12 @@ public partial class MainWindow : Window
             : _nodesView.EngineKind;
         if (node is null)
         {
-            _settingsView.ShowPreviewFailure("没有可预览的节点：先在节点页选一个节点。");
+            _settingsView.ShowPreviewFailure(Loc.T("settings.preview.noNode"));
             return;
         }
         if (string.IsNullOrEmpty(kind))
         {
-            _settingsView.ShowPreviewFailure("还不知道该用哪种内核，预览先禁用。");
+            _settingsView.ShowPreviewFailure(Loc.T("settings.preview.unknownKind"));
             return;
         }
 
@@ -5016,18 +5050,18 @@ public partial class MainWindow : Window
         {
             string text = await client.PreviewEngineConfigAsync(kind!, node.Id);
             _settingsView.ShowPreview(kind!, node.Name, text);
-            StatusText.Text = $"已渲染 {kind} 给「{node.Name}」的配置预览（未写盘）。";
+            StatusText.Text = Loc.F("settings.preview.rendered", kind, node.Name);
         }
         catch (CoreException error)
         {
             _settingsView.ShowPreviewFailure(error.Message);
-            StatusText.Text = $"预览失败：{error.Message}";
+            StatusText.Text = Loc.F("settings.preview.failed", error.Message);
         }
         catch (Exception error)
         {
             Log($"预览失败：{error.GetType().Name}: {error.Message}");
-            _settingsView.ShowPreviewFailure($"预览失败：{error.Message}");
-            StatusText.Text = $"预览失败：{error.Message}";
+            _settingsView.ShowPreviewFailure(Loc.F("settings.preview.failed", error.Message));
+            StatusText.Text = Loc.F("settings.preview.failed", error.Message);
         }
     }
 
@@ -5036,7 +5070,7 @@ public partial class MainWindow : Window
         var client = _client;
         if (client is null)
         {
-            _nodesView.ShowNotice("core 未连接，读不到节点。", true);
+            _nodesView.ShowNotice(Loc.T("nodes.status.coreDownRead"), true);
             return;
         }
 
@@ -5047,7 +5081,7 @@ public partial class MainWindow : Window
             if (document is null)
             {
                 // The row on screen is a GET /nodes row; the document may be gone.
-                _nodesView.ShowNotice("这个节点已经不在 core 里了，列表已刷新。", true);
+                _nodesView.ShowNotice(Loc.T("nodes.status.gone"), true);
                 await RefreshAsync();
                 return;
             }
@@ -5057,7 +5091,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             Note(error);
-            _nodesView.ShowNotice($"读取节点失败：{error.Message}", true);
+            _nodesView.ShowNotice(Loc.F("nodes.status.readFailed", error.Message), true);
         }
     }
 
@@ -5084,7 +5118,7 @@ public partial class MainWindow : Window
             // Refresh first, then speak: /status re-renders the status line, so an
             // error written before it was erased by the next tick (measured).
             await RefreshAsync();
-            StatusText.Text = $"操作失败：{error.Message}";
+            StatusText.Text = Loc.F("common.actionFailed", error.Message);
             return;
         }
         finally

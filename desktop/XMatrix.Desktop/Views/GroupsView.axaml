@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="using:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.GroupsView">
 
@@ -9,9 +10,9 @@
 
       <StackPanel Spacing="8">
         <WrapPanel Orientation="Horizontal">
-          <Button x:Name="CreateButton" Classes="primary" Content="新建策略组"
+          <Button x:Name="CreateButton" Classes="primary" Content="{i18n:Tr groups.toolbar.new}"
                   Margin="0,0,8,8" Click="OnCreateOpen" />
-          <Button x:Name="RefreshButton" Classes="btn" Content="刷新"
+          <Button x:Name="RefreshButton" Classes="btn" Content="{i18n:Tr common.refresh}"
                   Margin="0,0,0,8" Click="OnRefresh" />
         </WrapPanel>
         <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
@@ -41,14 +42,14 @@
                       </Border>
                       <Border Classes="badge warning"
                               IsVisible="{Binding DisabledBadgeVisible}">
-                        <TextBlock Text="已停用" />
+                        <TextBlock Text="{i18n:Tr common.disabled}" />
                       </Border>
                     </StackPanel>
                   </Grid>
 
                   <TextBlock Classes="muted" TextWrapping="Wrap">
                     <Run Text="{Binding MembersText}" />
-                    <Run Text=" · 当前：" />
+                    <Run Text="{i18n:Tr groups.members.currentSep}" />
                     <Run Text="{Binding CurrentText}" />
                   </TextBlock>
 
@@ -62,9 +63,9 @@
                           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
                                       Margin="6,0,0,0">
                             <Border Classes="badge success" IsVisible="{Binding ShowCurrent}">
-                              <TextBlock Text="当前" />
+                              <TextBlock Text="{i18n:Tr groups.header.current}" />
                             </Border>
-                            <Button Classes="btn sm" Content="选它"
+                            <Button Classes="btn sm" Content="{i18n:Tr groups.pick}"
                                     AutomationProperties.AutomationId="{Binding SelectAutomationId}"
                                     Click="OnSelectMember" />
                           </StackPanel>
@@ -77,16 +78,16 @@
                              TextWrapping="Wrap" />
 
                   <WrapPanel Orientation="Horizontal">
-                    <Button Classes="btn sm" Content="测整组延迟"
+                    <Button Classes="btn sm" Content="{i18n:Tr groups.delayAll}"
                             AutomationProperties.AutomationId="{Binding DelayAutomationId}"
                             Margin="0,0,6,6" Click="OnDelay" />
                     <Button Classes="btn sm" Content="{Binding ToggleLabel}"
                             AutomationProperties.AutomationId="{Binding ToggleAutomationId}"
                             Margin="0,0,6,6" Click="OnToggle" />
-                    <Button Classes="btn sm" Content="编辑"
+                    <Button Classes="btn sm" Content="{i18n:Tr common.edit}"
                             AutomationProperties.AutomationId="{Binding EditAutomationId}"
                             Margin="0,0,6,6" Click="OnEdit" />
-                    <Button Classes="danger sm" Content="删除"
+                    <Button Classes="danger sm" Content="{i18n:Tr common.delete}"
                             AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                             Margin="0,0,0,6" Click="OnDelete" />
                   </WrapPanel>
@@ -98,8 +99,8 @@
         </ListBox>
 
         <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
-          <TextBlock Text="还没有策略组" Classes="card-title" HorizontalAlignment="Center" />
-          <TextBlock Text="把几个节点打包成一个出口：手动选择、自动测速、故障转移或负载均衡。"
+          <TextBlock Text="{i18n:Tr groups.empty.title}" Classes="card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="{i18n:Tr groups.intro}"
                      Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
         </StackPanel>
       </Grid>
@@ -114,25 +115,25 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock x:Name="EditorTitle" Text="新建策略组" FontSize="16"
+            <TextBlock x:Name="EditorTitle" Text="{i18n:Tr groups.toolbar.new}" FontSize="16"
                        FontWeight="SemiBold" />
-            <TextBlock Text="成员就是出口节点，按下面的顺序排列；一个组至少要有一个节点。"
+            <TextBlock Text="{i18n:Tr groups.members.note}"
                        Classes="muted" TextWrapping="Wrap" />
             <StackPanel>
-              <TextBlock Text="名称" Classes="field-label" />
-              <TextBox x:Name="EditorName" Classes="input" Watermark="例如 自动选择" />
+              <TextBlock Text="{i18n:Tr about.version.name}" Classes="field-label" />
+              <TextBox x:Name="EditorName" Classes="input" Watermark="{i18n:Tr groups.nameWatermark}" />
             </StackPanel>
             <StackPanel>
-              <TextBlock Text="类型" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr groups.col.kind}" Classes="field-label" />
               <ComboBox x:Name="EditorKind" Classes="input">
-                <ComboBoxItem Content="手动选择（select）" Tag="select" />
-                <ComboBoxItem Content="自动测速（url-test）" Tag="url-test" />
-                <ComboBoxItem Content="故障转移（fallback）" Tag="fallback" />
-                <ComboBoxItem Content="负载均衡（load-balance）" Tag="load-balance" />
+                <ComboBoxItem Content="{i18n:Tr groups.kind.selectLabel}" Tag="select" />
+                <ComboBoxItem Content="{i18n:Tr groups.kind.urlTestLabel}" Tag="url-test" />
+                <ComboBoxItem Content="{i18n:Tr groups.kind.fallbackLabel}" Tag="fallback" />
+                <ComboBoxItem Content="{i18n:Tr groups.kind.loadBalanceLabel}" Tag="load-balance" />
               </ComboBox>
             </StackPanel>
             <StackPanel>
-              <TextBlock Text="成员节点（可多选，按列表顺序）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr groups.members.title}" Classes="field-label" />
               <Border Classes="panel" Padding="6">
                 <ListBox x:Name="MemberPicker" Classes="transparent"
                          SelectionMode="Multiple" MaxHeight="220"
@@ -148,8 +149,8 @@
             </StackPanel>
             <TextBlock x:Name="EditorError" Classes="field-error" IsVisible="False" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-              <Button Classes="btn" Content="取消" Click="OnEditorCancel" />
-              <Button x:Name="EditorSubmit" Classes="primary" Content="保存"
+              <Button Classes="btn" Content="{i18n:Tr common.cancel}" Click="OnEditorCancel" />
+              <Button x:Name="EditorSubmit" Classes="primary" Content="{i18n:Tr common.save}"
                       Click="OnEditorSubmit" />
             </StackPanel>
           </StackPanel>
@@ -161,13 +162,13 @@
       <Border x:Name="ConfirmCard" Classes="dialog" MaxWidth="420" Margin="16"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Classes="form">
-          <TextBlock Text="删除这个策略组？" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="{i18n:Tr groups.confirm.title}" FontSize="16" FontWeight="SemiBold" />
           <TextBlock x:Name="ConfirmText" Classes="muted" TextWrapping="Wrap" />
-          <TextBlock Text="指向这个组的规则会被改回「当前节点」，不会留下空指向。"
+          <TextBlock Text="{i18n:Tr groups.confirm.body}"
                      Classes="muted" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Classes="btn" Content="取消" Click="OnConfirmCancel" />
-            <Button x:Name="ConfirmDelete" Classes="danger" Content="删除"
+            <Button Classes="btn" Content="{i18n:Tr common.cancel}" Click="OnConfirmCancel" />
+            <Button x:Name="ConfirmDelete" Classes="danger" Content="{i18n:Tr common.delete}"
                     Click="OnConfirmDelete" />
           </StackPanel>
         </StackPanel>

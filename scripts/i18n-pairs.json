@@ -5548,5 +5548,4997 @@
     "导出失败：{error}",
     "Export failed: {error}",
     "匯出失敗：{error}"
+  ],
+  [
+    "page.placeholder.title",
+    "P2 之后接入",
+    "Arrives after P2",
+    "P2 之後接上"
+  ],
+  [
+    "page.placeholder.note",
+    "这一页没有可点的功能，也不放假开关。",
+    "Nothing on this page is clickable, and there are no dead switches.",
+    "這一頁沒有可點的按鈕，也不放假開關。"
+  ],
+  [
+    "chrome.minimize",
+    "最小化",
+    "Minimize",
+    "最小化"
+  ],
+  [
+    "chrome.maximize",
+    "最大化 / 还原",
+    "Maximize / restore",
+    "最大化 / 還原"
+  ],
+  [
+    "nav.section.overview",
+    "总览",
+    "Overview",
+    "總覽"
+  ],
+  [
+    "nav.section.run",
+    "运行",
+    "Running",
+    "執行"
+  ],
+  [
+    "nav.section.system",
+    "系统",
+    "System",
+    "系統"
+  ],
+  [
+    "sidebar.themeDark",
+    "深色模式",
+    "Dark mode",
+    "深色模式"
+  ],
+  [
+    "common.disconnected",
+    "未连接",
+    "Not connected",
+    "未連線"
+  ],
+  [
+    "common.searchingCore",
+    "正在查找 core…",
+    "Looking for the core…",
+    "正在尋找 core…"
+  ],
+  [
+    "about.intro",
+    "这里的东西都来自 core：版本、引擎、出口 IP 由 core 现场回答；路径是本程序自己算的，因为 core 没有这条通道。",
+    "Everything here comes from the core: version, engine and exit IP are answered live; the paths are computed by this app because the core has no route for them.",
+    "這裡的東西都來自 core：版本、引擎、出口 IP 由 core 現場回答；路徑是本程式自己算的，因為 core 沒有這條通道。"
+  ],
+  [
+    "about.badge.shell",
+    "桌面壳",
+    "Desktop shell",
+    "桌面殼"
+  ],
+  [
+    "about.coreVersion",
+    "core 版本",
+    "Core version",
+    "core 版本"
+  ],
+  [
+    "about.buildTime",
+    "编译时间",
+    "Build time",
+    "編譯時間"
+  ],
+  [
+    "about.buildTime.note",
+    "core 的 app_info 只给名称、版本、平台、架构，没有编译时间字段——不编一个出来。",
+    "The core's app_info only reports name, version, platform and architecture; it has no build-time field, so none is invented here.",
+    "core 的 app_info 只給名稱、版本、平台、架構，沒有編譯時間欄位——不編一個出來。"
+  ],
+  [
+    "about.coreVersion.note",
+    "版本号取自 core 的 CARGO_PKG_VERSION，也就是你正在连的这个 core 可执行文件的版本，不是壳的版本。",
+    "The version comes from the core's CARGO_PKG_VERSION: it is the version of the core executable you are talking to, not the shell's version.",
+    "版本號取自 core 的 CARGO_PKG_VERSION，也就是你正在連的這個 core 執行檔的版本，不是殼的版本。"
+  ],
+  [
+    "about.live.title",
+    "现场问答",
+    "Asked live",
+    "現場問答"
+  ],
+  [
+    "about.live.note",
+    "下面三件事都直接问 core：问不到就照 core 的原话显示，不假装成功。",
+    "All three items below are asked of the core directly; if it cannot answer, its own words are shown and no success is faked.",
+    "下面三件事都直接問 core：問不到就照 core 的原話顯示，不假裝成功。"
+  ],
+  [
+    "about.never",
+    "还没问过。",
+    "Not asked yet.",
+    "還沒問過。"
+  ],
+  [
+    "about.exitIp.check",
+    "看出口 IP",
+    "Check exit IP",
+    "看出口 IP"
+  ],
+  [
+    "about.elevation.title",
+    "当前进程提权状态",
+    "Elevation of this process",
+    "目前行程的提權狀態"
+  ],
+  [
+    "about.diag.note",
+    "把版本、设置、节点清单和最近的日志打进一个 zip。设置里本来就没有密码字段；日志里的敏感字样会替换成 ***。",
+    "Packs the version, settings, node list and recent logs into one zip. Settings have no password field to begin with, and sensitive words in the logs are replaced with ***.",
+    "把版本、設定、節點清單和最近的記錄打包成一個 zip。設定裡本來就沒有密碼欄位；記錄裡的敏感字樣會替換成 ***。"
+  ],
+  [
+    "about.diag.wait",
+    "core 连上以后才能导出。",
+    "Export becomes available once the core is connected.",
+    "core 連上以後才能匯出。"
+  ],
+  [
+    "about.paths.heading",
+    "本机路径",
+    "Local paths",
+    "本機路徑"
+  ],
+  [
+    "about.paths.note",
+    "数据都在本机，没有云端账号。改坏了直接删掉对应文件即可回到默认。路径由壳用 Environment.GetFolderPath 算出（core 没有 app_paths 通道）。",
+    "Everything lives on this machine; there is no cloud account. If something breaks, delete the file and it falls back to defaults. The paths are computed by the shell with Environment.GetFolderPath, because the core has no app_paths route.",
+    "資料都在本機，沒有雲端帳號。改壞了直接刪掉對應檔案即可回到預設。路徑由殼用 Environment.GetFolderPath 算出（core 沒有 app_paths 通道）。"
+  ],
+  [
+    "about.dir.data",
+    "数据目录",
+    "Data directory",
+    "資料目錄"
+  ],
+  [
+    "about.dir.engines",
+    "内核目录",
+    "Engine directory",
+    "內核目錄"
+  ],
+  [
+    "about.dir.configs",
+    "配置目录",
+    "Config directory",
+    "設定目錄"
+  ],
+  [
+    "about.dir.logs",
+    "日志目录",
+    "Log directory",
+    "記錄目錄"
+  ],
+  [
+    "about.dir.enginesNote",
+    "内核目录说明",
+    "Engine directory note",
+    "內核目錄說明"
+  ],
+  [
+    "about.license.heading",
+    "许可与出处",
+    "License and credits",
+    "授權與出處"
+  ],
+  [
+    "about.license.limits",
+    "TUI 命令行界面：本项目不提供。macOS / Linux：不提供，仅 Windows。订阅转换的 merge 覆盖写的是 YAML，不是 JS。",
+    "TUI command-line interface: not offered. macOS / Linux: not offered, Windows only. The subscription overlay in merge mode is YAML, not JS.",
+    "TUI 命令列介面：本專案不提供。macOS / Linux：不提供，僅 Windows。訂閱轉換的 merge 覆寫寫的是 YAML，不是 JS。"
+  ],
+  [
+    "home.node.current",
+    "当前节点",
+    "Current node",
+    "目前節點"
+  ],
+  [
+    "home.control.quick",
+    "快速启停",
+    "Quick start and stop",
+    "快速啟停"
+  ],
+  [
+    "home.control.quick.note",
+    "启动使用节点页选中的节点；停止会释放系统代理。",
+    "Starting uses the node selected on the Nodes page; stopping releases the system proxy.",
+    "啟動使用節點頁選取的節點；停止會釋放系統代理。"
+  ],
+  [
+    "home.control.start",
+    "启动内核",
+    "Start core",
+    "啟動內核"
+  ],
+  [
+    "home.control.stop",
+    "停止内核",
+    "Stop core",
+    "停止內核"
+  ],
+  [
+    "home.control.wait",
+    "等待 core…",
+    "Waiting for the core…",
+    "等待 core…"
+  ],
+  [
+    "home.real.title",
+    "真实连通性",
+    "Real connectivity",
+    "真實連線能力"
+  ],
+  [
+    "home.real.note",
+    "经正在运行的内核发一次请求：延迟是一次往返，带宽是下载测速（可能十几秒）。两者都不是 TCP 握手，内核没跑就没有可测的东西。",
+    "Sends one request through the running core: latency is a round trip, bandwidth is a download test (which can take ten-odd seconds). Neither is a TCP handshake, and with no core running there is nothing to measure.",
+    "經正在執行的內核送一次請求：延遲是一次往返，頻寬是下載測速（可能十幾秒）。兩者都不是 TCP 握手，內核沒跑就沒有可測的東西。"
+  ],
+  [
+    "home.real.delay",
+    "测延迟",
+    "Measure latency",
+    "測延遲"
+  ],
+  [
+    "home.real.speed",
+    "测带宽",
+    "Measure bandwidth",
+    "測頻寬"
+  ],
+  [
+    "home.engine.title",
+    "内核状态",
+    "Engine status",
+    "內核狀態"
+  ],
+  [
+    "home.engine.channel",
+    "通道",
+    "Channel",
+    "通道"
+  ],
+  [
+    "home.engine.endpointFile",
+    "core 端点文件",
+    "Core endpoint file",
+    "core 端點檔案"
+  ],
+  [
+    "home.engine.transport",
+    "连接方式",
+    "Transport",
+    "連線方式"
+  ],
+  [
+    "home.engine.transport.note",
+    "loopback HTTP + X-Core-Token，core 以独立进程运行（P0 通道）。",
+    "loopback HTTP + X-Core-Token, with the core running as a separate process (the P0 channel).",
+    "loopback HTTP + X-Core-Token，core 以獨立行程執行（P0 通道）。"
+  ],
+  [
+    "groups.toolbar.new",
+    "新建策略组",
+    "New group",
+    "新增策略組"
+  ],
+  [
+    "groups.members.currentSep",
+    " · 当前：",
+    " · current: ",
+    " · 目前："
+  ],
+  [
+    "groups.header.current",
+    "当前",
+    "Current",
+    "目前"
+  ],
+  [
+    "groups.delayAll",
+    "测整组延迟",
+    "Test group latency",
+    "測整組延遲"
+  ],
+  [
+    "groups.intro",
+    "把几个节点打包成一个出口：手动选择、自动测速、故障转移或负载均衡。",
+    "Bundles several nodes into one exit: manual, auto-test, failover or load balanced.",
+    "把幾個節點打包成一個出口：手動選擇、自動測速、故障轉移或負載平衡。"
+  ],
+  [
+    "groups.members.note",
+    "成员就是出口节点，按下面的顺序排列；一个组至少要有一个节点。",
+    "Members are the exit nodes, in the order shown below; a group needs at least one node.",
+    "成員就是出口節點，按下面的順序排列；一個組至少要有一個節點。"
+  ],
+  [
+    "groups.nameWatermark",
+    "例如 自动选择",
+    "e.g. Auto select",
+    "例如 自動選擇"
+  ],
+  [
+    "groups.kind.selectLabel",
+    "手动选择（select）",
+    "Manual (select)",
+    "手動選擇（select）"
+  ],
+  [
+    "groups.kind.urlTestLabel",
+    "自动测速（url-test）",
+    "Auto-test (url-test)",
+    "自動測速（url-test）"
+  ],
+  [
+    "groups.kind.fallbackLabel",
+    "故障转移（fallback）",
+    "Failover (fallback)",
+    "故障轉移（fallback）"
+  ],
+  [
+    "groups.kind.loadBalanceLabel",
+    "负载均衡（load-balance）",
+    "Load balance (load-balance)",
+    "負載平衡（load-balance）"
+  ],
+  [
+    "groups.members.title",
+    "成员节点（可多选，按列表顺序）",
+    "Member nodes (multi-select, in list order)",
+    "成員節點（可多選，按清單順序）"
+  ],
+  [
+    "groups.confirm.title",
+    "删除这个策略组？",
+    "Delete this group?",
+    "刪除這個策略組？"
+  ],
+  [
+    "groups.confirm.body",
+    "指向这个组的规则会被改回「当前节点」，不会留下空指向。",
+    "Rules pointing at this group are changed back to \"current node\"; no dangling references are left.",
+    "指向這個組的規則會被改回「目前節點」，不會留下空指向。"
+  ],
+  [
+    "logs.tail.200",
+    "末 200 行",
+    "Last 200 lines",
+    "末 200 行"
+  ],
+  [
+    "logs.tail.500",
+    "末 500 行",
+    "Last 500 lines",
+    "末 500 行"
+  ],
+  [
+    "logs.tail.1000",
+    "末 1000 行",
+    "Last 1000 lines",
+    "末 1000 行"
+  ],
+  [
+    "logs.tail.2000",
+    "末 2000 行",
+    "Last 2000 lines",
+    "末 2000 行"
+  ],
+  [
+    "logs.refreshOnce",
+    "刷新一次",
+    "Refresh once",
+    "重新整理一次"
+  ],
+  [
+    "logs.followLive",
+    "实时追尾",
+    "Follow live",
+    "即時跟隨"
+  ],
+  [
+    "logs.clearLog",
+    "清空日志",
+    "Clear log",
+    "清除記錄"
+  ],
+  [
+    "logs.intro",
+    "「刷新一次」读文件末尾若干行替换整屏；「实时追尾」先清屏再按字节游标只取新增内容（文件被截短时自动从当前末尾重读）。屏上最多保留 3000 行，超出的从最旧的丢；单行超过 20 万字符时只留末尾。「过滤」与「复制」都在壳侧完成，不会多问内核。",
+    "Refresh once reads the tail of the file and replaces the screen; Follow live clears it, then takes only new bytes after a cursor (and re-reads from the current end if the file shrank). Up to 3000 lines are kept, oldest dropped first; a line over 200k characters keeps only its tail. Filter and Copy happen in the shell and never ask the core.",
+    "「重新整理一次」讀檔案末尾若干行替換整屏；「即時跟隨」先清屏再按位元組游標只取新增內容（檔案被截短時自動從目前末尾重讀）。畫面上最多保留 3000 行，超出的從最舊的丟；單行超過 20 萬字元時只留末尾。「篩選」與「複製」都在殼側完成，不會多問內核。"
+  ],
+  [
+    "profiles.intro",
+    "切换会让 core 按这套节点重启；正在使用的配置不能删除。合并覆盖（merge）是一段 YAML，会并到内核配置的顶层。",
+    "Switching makes the core restart on this profile's nodes; the profile in use cannot be deleted. The merge overlay is a YAML snippet appended at the top level of the engine config.",
+    "切換會讓 core 按這套節點重啟；正在使用的設定檔不能刪除。合併覆寫（merge）是一段 YAML，會併到內核設定的最上層。"
+  ],
+  [
+    "profiles.mergeLabel",
+    "合并覆盖",
+    "Merge overlay",
+    "合併覆寫"
+  ],
+  [
+    "profiles.useAction",
+    "使用",
+    "Use",
+    "使用"
+  ],
+  [
+    "profiles.renameAction",
+    "改名",
+    "Rename",
+    "重新命名"
+  ],
+  [
+    "profiles.readError",
+    "读不到配置",
+    "Cannot read profiles",
+    "讀不到設定檔"
+  ],
+  [
+    "profiles.empty.note",
+    "core 里至少有一个「默认」配置。列表为空通常是 core 没连上，点上面的「刷新」重试。",
+    "The core always has at least one \"default\" profile. An empty list usually means the core is not connected; press Refresh above to retry.",
+    "core 裡至少有一個「預設」設定檔。清單為空通常是 core 沒連上，點上面的「重新整理」重試。"
+  ],
+  [
+    "profiles.nameWatermark",
+    "例如：工作",
+    "e.g. Work",
+    "例如：工作"
+  ],
+  [
+    "profiles.create",
+    "创建",
+    "Create",
+    "建立"
+  ],
+  [
+    "profiles.delete.title",
+    "删除配置",
+    "Delete profile",
+    "刪除設定檔"
+  ],
+  [
+    "profiles.delete.body",
+    "只删这份配置，其他配置和节点不受影响；无法撤回。",
+    "Deletes only this profile; other profiles and their nodes are unaffected. This cannot be undone.",
+    "只刪這份設定檔，其他設定檔和節點不受影響；無法復原。"
+  ],
+  [
+    "profiles.merge.note",
+    "这不是 JSON，是 YAML 片段：会并到内核配置的顶层（和顶层 dns:、routing: 同级）。",
+    "This is not JSON but a YAML snippet: it is merged at the top level of the engine config (beside dns: and routing:).",
+    "這不是 JSON，是 YAML 片段：會併到內核設定的最上層（和頂層 dns:、routing: 同級）。"
+  ],
+  [
+    "profiles.merge.emptyNote",
+    "清空后保存等于去掉覆盖。",
+    "Saving an empty box removes the overlay.",
+    "清空後儲存等於去掉覆寫。"
+  ],
+  [
+    "routing.toolbar.new",
+    "新建规则",
+    "New rule",
+    "新增規則"
+  ],
+  [
+    "routing.testDomain",
+    "测试域名",
+    "Test domain",
+    "測試網域"
+  ],
+  [
+    "routing.blank.title",
+    "还没有分流规则",
+    "No routing rules yet",
+    "還沒有分流規則"
+  ],
+  [
+    "routing.blank.body",
+    "新建一条，比如「域名后缀 example.com → 直连」。",
+    "Create one, for example \"domain suffix example.com -> direct\".",
+    "新增一條，例如「網域後綴 example.com → 直連」。"
+  ],
+  [
+    "routing.flowHint",
+    "规则按列表顺序从上往下匹配，第一条命中的决定出口。",
+    "Rules match top to bottom in list order; the first hit decides the exit.",
+    "規則按清單順序從上往下比對，第一條命中的決定出口。"
+  ],
+  [
+    "routing.field.name",
+    "规则名",
+    "Rule name",
+    "規則名稱"
+  ],
+  [
+    "routing.nameWatermark",
+    "例如 公司内网直连",
+    "e.g. Office LAN direct",
+    "例如 公司內網直連"
+  ],
+  [
+    "routing.field.kind",
+    "条件类型",
+    "Match type",
+    "條件類型"
+  ],
+  [
+    "routing.field.value",
+    "条件值",
+    "Value",
+    "條件值"
+  ],
+  [
+    "routing.processNote",
+    "按进程分流在 sing-box 上走 process_name 字段；Xray 的 process 匹配取决于内核版本与平台，本项目没在真机上验过。",
+    "Per-process routing uses the process_name field on sing-box; Xray's process match depends on the engine version and platform, and this project has not verified it on real hardware.",
+    "按行程分流在 sing-box 上走 process_name 欄位；Xray 的 process 比對取決於內核版本與平台，本專案沒在實機上驗過。"
+  ],
+  [
+    "routing.confirm.title",
+    "删除这条规则？",
+    "Delete this rule?",
+    "刪除這條規則？"
+  ],
+  [
+    "rs.updateFailed",
+    "更新失败",
+    "Update failed",
+    "更新失敗"
+  ],
+  [
+    "rs.editBody",
+    "编辑正文",
+    "Edit body",
+    "編輯正文"
+  ],
+  [
+    "rs.newLocal.note",
+    "新建一个本地集，把域名或 IP 段一行一条贴进去。",
+    "Create a local set and paste one domain or IP range per line.",
+    "建立一個本機集，把網域或 IP 段一行一條貼進去。"
+  ],
+  [
+    "rs.geo.heading",
+    "Geo 数据文件",
+    "Geo data files",
+    "Geo 資料檔案"
+  ],
+  [
+    "rs.geo.updateBtn",
+    "更新资产",
+    "Update assets",
+    "更新資產"
+  ],
+  [
+    "rs.geo.ready",
+    "已就绪",
+    "Ready",
+    "已就緒"
+  ],
+  [
+    "rs.geo.missingLabel",
+    "缺失",
+    "Missing",
+    "缺少"
+  ],
+  [
+    "rs.geo.note",
+    "「更新资产」会联网下载这几个文件（通常几十 MB，可能要几分钟）；正在使用的内核要重启才会用上新数据。",
+    "Update assets downloads these files (usually tens of MB, which can take minutes); a running engine must be restarted before it uses the new data.",
+    "「更新資產」會連網下載這幾個檔案（通常幾十 MB，可能要幾分鐘）；正在使用的內核要重啟才會用上新資料。"
+  ],
+  [
+    "rs.source.note",
+    "填了下载地址就是远程集（刷新时按地址拉取）；地址留空就是本地集，正文在这个应用里编辑。",
+    "With a download URL the set is remote (fetched on refresh); with an empty URL it is local and its body is edited in this app.",
+    "填了下載位址就是遠端集（重新整理時按位址拉取）；位址留空就是本機集，正文在這個應用程式裡編輯。"
+  ],
+  [
+    "rs.nameWatermark",
+    "例如 广告域名",
+    "e.g. Ad domains",
+    "例如 廣告網域"
+  ],
+  [
+    "rs.field.url",
+    "下载地址（可留空）",
+    "Download URL (optional)",
+    "下載位址（可留空）"
+  ],
+  [
+    "rs.replaceAll",
+    "整份替换",
+    "Replace whole file",
+    "整份替換"
+  ],
+  [
+    "rs.replaceAll.note",
+    "其他字段（启用状态、条数、更新时间）保持不变。",
+    "Other fields (enabled state, entry count, update time) stay as they are.",
+    "其他欄位（啟用狀態、條數、更新時間）保持不變。"
+  ],
+  [
+    "rs.field.urlLocal",
+    "下载地址（本地集留空）",
+    "Download URL (leave empty for a local set)",
+    "下載位址（本機集留空）"
+  ],
+  [
+    "rs.confirm.title",
+    "删除这个规则集？",
+    "Delete this rule set?",
+    "刪除這個規則集？"
+  ],
+  [
+    "rs.confirm.body",
+    "引用它的规则会因此匹配不到东西。",
+    "Rules that reference it will no longer match anything.",
+    "引用它的規則會因此比對不到東西。"
+  ],
+  [
+    "sub.toolbar.new",
+    "新建订阅",
+    "New subscription",
+    "新增訂閱"
+  ],
+  [
+    "sub.checkDue",
+    "检查到期",
+    "Check due",
+    "檢查到期"
+  ],
+  [
+    "sub.updated.never",
+    "未更新",
+    "Never updated",
+    "未更新"
+  ],
+  [
+    "sub.disabled.tip",
+    "停用后这条订阅不再参与自动更新；已经导入的节点保持不变",
+    "Once disabled this subscription takes no part in auto-updates; nodes already imported stay as they are",
+    "停用後這條訂閱不再參與自動更新；已經匯入的節點保持不變"
+  ],
+  [
+    "sub.empty.note",
+    "用上面的「新建订阅」添加一条 http(s) 链接。更新只替换这条订阅导入的节点，不会动别的来源。",
+    "Add an http(s) link with New subscription above. A refresh replaces only the nodes imported by this subscription and leaves other sources alone.",
+    "用上面的「新增訂閱」新增一條 http(s) 連結。更新只替換這條訂閱匯入的節點，不會動別的來源。"
+  ],
+  [
+    "sub.importOnly.note",
+    "只导入节点。创建后会立刻按地址拉取一次；拉不到会保留这条并显示 core 的原话。",
+    "Nodes only. Creating it fetches the URL once right away; if that fails the entry is kept and the core's own words are shown.",
+    "只匯入節點。建立後會立刻按位址拉取一次；拉不到會保留這條並顯示 core 的原話。"
+  ],
+  [
+    "sub.nameWatermark",
+    "例如：机场 A",
+    "e.g. Airport A",
+    "例如：機場 A"
+  ],
+  [
+    "sub.field.renamePrefix",
+    "改名前缀（留空 = 不改名）",
+    "Rename prefix (empty = keep names)",
+    "改名前綴（留空 = 不改名）"
+  ],
+  [
+    "sub.renamePrefix.note",
+    "只在名字前面加一次，不会叠加；停在留空就保持节点原名。",
+    "Added once in front of the name, never stacked; leaving it empty keeps the node's own name.",
+    "只在名字前面加一次，不會疊加；停在留空就保持節點原名。"
+  ],
+  [
+    "sub.field.include",
+    "包含正则（留空 = 不过滤）",
+    "Include regex (empty = no filter)",
+    "包含正則（留空 = 不過濾）"
+  ],
+  [
+    "sub.include.note",
+    "按 Rust 正则匹配节点名；写错会被 core 拒绝并显示它的原话。",
+    "Matches node names with a Rust regex; a bad pattern is rejected by the core, whose own words are shown.",
+    "按 Rust 正則比對節點名稱；寫錯會被 core 拒絕並顯示它的原話。"
+  ],
+  [
+    "sub.field.exclude",
+    "排除正则（留空 = 不过滤）",
+    "Exclude regex (empty = no filter)",
+    "排除正則（留空 = 不過濾）"
+  ],
+  [
+    "sub.exclude.note",
+    "排除优先于包含：同时匹配时这条节点不导入。",
+    "Exclude wins over include: a node matching both is not imported.",
+    "排除優先於包含：同時比對到時這條節點不匯入。"
+  ],
+  [
+    "sub.field.interval",
+    "更新间隔（分钟，0 = 只在手动时刷新）",
+    "Update interval (minutes; 0 = manual only)",
+    "更新間隔（分鐘，0 = 只在手動時重新整理）"
+  ],
+  [
+    "sub.enabled",
+    "启用这条订阅",
+    "Enable this subscription",
+    "啟用這條訂閱"
+  ],
+  [
+    "sub.enabled.note",
+    "新建时默认启用，与 core 的新订阅默认一致；停用后不再自动刷新，也不进内核。",
+    "Enabled by default, matching the core's default for a new subscription; when disabled it stops auto-refreshing and stays out of the engine.",
+    "新增時預設啟用，與 core 的新訂閱預設一致；停用後不再自動重新整理，也不進內核。"
+  ],
+  [
+    "sub.confirm.body",
+    "这条订阅导入的节点会一起消失；无法撤回。",
+    "The nodes this subscription imported disappear with it, and this cannot be undone.",
+    "這條訂閱匯入的節點會一起消失；無法復原。"
+  ],
+  [
+    "traffic.sampleOnce",
+    "采样一次",
+    "Sample once",
+    "取樣一次"
+  ],
+  [
+    "traffic.autoSample",
+    "每秒自动采样",
+    "Sample every second",
+    "每秒自動取樣"
+  ],
+  [
+    "traffic.disconnectAll",
+    "断开全部",
+    "Disconnect all",
+    "中斷全部"
+  ],
+  [
+    "traffic.clearHistory",
+    "清空历史",
+    "Clear history",
+    "清除歷史"
+  ],
+  [
+    "traffic.empty.title",
+    "没有活动连接",
+    "No active connections",
+    "沒有使用中的連線"
+  ],
+  [
+    "traffic.empty.body",
+    "有流量经过内核时，这里会列出每条连接。",
+    "Once traffic flows through the core, every connection is listed here.",
+    "有流量經過內核時，這裡會列出每條連線。"
+  ],
+  [
+    "traffic.history.title",
+    "最近历史",
+    "Recent history",
+    "最近歷史"
+  ],
+  [
+    "traffic.history.empty",
+    "还没有历史记录（内核跑过流量后才有分钟级数据）。",
+    "No history yet (per-minute data appears once the core has carried traffic).",
+    "還沒有歷史記錄（內核跑過流量後才有分鐘級資料）。"
+  ],
+  [
+    "traffic.intro",
+    "流量是内核自启动以来的累计值；这里的「实时」是按相邻两次采样的差除以真实间隔算出来的速率，不是内核直接给的。搜索、两种视图、排序与 CSV 导出都在壳侧完成；按域名聚合时导出的是聚合行背后的每条连接。",
+    "Traffic totals are cumulative since the core started; the live figure here is the difference between two samples divided by the real elapsed time, not a number the core hands over. Search, both views, sorting and CSV export all happen in the shell; exporting an aggregated domain writes the connections behind those rows.",
+    "流量是內核自啟動以來的累計值；這裡的「即時」是按相鄰兩次取樣的差除以真實間隔算出來的速率，不是內核直接給的。搜尋、兩種檢視、排序與 CSV 匯出都在殼側完成；按網域彙總時匯出的是彙總列背後的每條連線。"
+  ],
+  [
+    "nodes.toolbar.new",
+    "新建节点",
+    "New node",
+    "新增節點"
+  ],
+  [
+    "nodes.testAllTcp",
+    "全部测速（TCP）",
+    "Test all (TCP)",
+    "全部測速（TCP）"
+  ],
+  [
+    "nodes.searchPlaceholder",
+    "搜索节点 / 地址 / 协议 / 标签",
+    "Search node / server / protocol / tag",
+    "搜尋節點 / 位址 / 協定 / 標籤"
+  ],
+  [
+    "nodes.bulkDelete",
+    "删除勾选",
+    "Delete selected",
+    "刪除勾選"
+  ],
+  [
+    "nodes.bulkTag",
+    "给勾选打标签",
+    "Tag selected",
+    "給勾選打標籤"
+  ],
+  [
+    "nodes.bulkExport",
+    "导出勾选",
+    "Export selected",
+    "匯出勾選"
+  ],
+  [
+    "nodes.checkbox.name",
+    "勾选这个节点",
+    "Select this node",
+    "勾選這個節點"
+  ],
+  [
+    "nodes.checkbox.tip",
+    "勾选后可以批量删除、批量打标签",
+    "Select to delete or tag several at once",
+    "勾選後可以批次刪除、批次打標籤"
+  ],
+  [
+    "nodes.tagList",
+    "标签：",
+    "Tags: ",
+    "標籤："
+  ],
+  [
+    "nodes.delayTcp",
+    "连通延迟",
+    "Reachability",
+    "連通延遲"
+  ],
+  [
+    "nodes.delayTcp.tip",
+    "TCP 握手延迟：core 直连这个地址，只说明通不通",
+    "TCP handshake latency: the core connects to this address directly, so it only says whether it is reachable",
+    "TCP 握手延遲：core 直連這個位址，只說明通不通"
+  ],
+  [
+    "nodes.delayReal.tip",
+    "走正在运行的内核测这个节点；内核没跑、节点不是当前节点又不在启用的策略组里、或内核是 Xray 时，照抄 core 的拒绝原话",
+    "Measures this node through the running core; if the core is not running, the node is neither current nor in an enabled group, or the engine is Xray, the core's refusal is copied verbatim",
+    "走正在執行的內核測這個節點；內核沒跑、節點不是目前節點又不在啟用的策略組裡、或內核是 Xray 時，照抄 core 的拒絕原話"
+  ],
+  [
+    "nodes.delayOffline",
+    "离线真实延迟",
+    "Offline latency",
+    "離線真實延遲"
+  ],
+  [
+    "nodes.delayOffline.tip",
+    "core 起一个临时内核单测这个节点（不用先启动内核），慢，可能十几秒",
+    "The core spins up a temporary engine to measure this node alone (no need to start the engine first); slow, possibly ten-odd seconds",
+    "core 起一個臨時內核單測這個節點（不用先啟動內核），慢，可能十幾秒"
+  ],
+  [
+    "nodes.link",
+    "链接",
+    "Link",
+    "連結"
+  ],
+  [
+    "nodes.link.tip",
+    "导出这个节点的分享链接",
+    "Export this node's share link",
+    "匯出這個節點的分享連結"
+  ],
+  [
+    "nodes.qr.tip",
+    "把分享链接画成二维码",
+    "Draw the share link as a QR code",
+    "把分享連結畫成 QR code"
+  ],
+  [
+    "nodes.blank.title",
+    "没有节点",
+    "No nodes",
+    "沒有節點"
+  ],
+  [
+    "nodes.blank.body",
+    "点「新建节点」手动加一个；从订阅导入的节点也会出现在这里。",
+    "Press New node to add one by hand; nodes imported from a subscription appear here too.",
+    "點「新增節點」手動加一個；從訂閱匯入的節點也會出現在這裡。"
+  ],
+  [
+    "nodes.editor.note",
+    "字段跟着协议、传输、安全变；提交后 core 会校验，不通过就把它的原话显示在这里。",
+    "Fields follow the protocol, transport and security; the core validates on submit and its own words appear here when validation fails.",
+    "欄位跟著協定、傳輸、安全變；提交後 core 會驗證，不通過就把它的原話顯示在這裡。"
+  ],
+  [
+    "nodes.namePlaceholder",
+    "例如 S2-ONE",
+    "e.g. S2-ONE",
+    "例如 S2-ONE"
+  ],
+  [
+    "nodes.serverPlaceholder",
+    "域名或 IP，例如 203.0.113.9",
+    "Host or IP, e.g. 203.0.113.9",
+    "網域或 IP，例如 203.0.113.9"
+  ],
+  [
+    "nodes.protocol.hysteria2",
+    "Hysteria2（只 sing-box）",
+    "Hysteria2 (sing-box only)",
+    "Hysteria2（只 sing-box）"
+  ],
+  [
+    "nodes.protocol.tuic",
+    "TUIC v5（只 sing-box）",
+    "TUIC v5 (sing-box only)",
+    "TUIC v5（只 sing-box）"
+  ],
+  [
+    "nodes.uuidPlaceholder",
+    "用户 ID / uuid",
+    "User ID / uuid",
+    "使用者 ID / uuid"
+  ],
+  [
+    "nodes.flowPlaceholder",
+    "可空，例如 xtls-rprx-vision",
+    "Optional, e.g. xtls-rprx-vision",
+    "可留空，例如 xtls-rprx-vision"
+  ],
+  [
+    "nodes.methodPlaceholder",
+    "例如 aes-256-gcm",
+    "e.g. aes-256-gcm",
+    "例如 aes-256-gcm"
+  ],
+  [
+    "nodes.field.obfsPassword",
+    "混淆密码（obfs_password）",
+    "Obfs password (obfs_password)",
+    "混淆密碼（obfs_password）"
+  ],
+  [
+    "nodes.obfsPasswordPlaceholder",
+    "可空；服务器不混淆就留空",
+    "Optional; leave empty if the server does not obfuscate",
+    "可留空；伺服器不混淆就留空"
+  ],
+  [
+    "nodes.field.upMbps",
+    "上行 Mbps",
+    "Uplink Mbps",
+    "上行 Mbps"
+  ],
+  [
+    "nodes.optionalPlaceholder",
+    "可空",
+    "Optional",
+    "可留空"
+  ],
+  [
+    "nodes.field.downMbps",
+    "下行 Mbps",
+    "Downlink Mbps",
+    "下行 Mbps"
+  ],
+  [
+    "nodes.congestionPlaceholder",
+    "可空；cubic / new_reno / bbr",
+    "Optional; cubic / new_reno / bbr",
+    "可留空；cubic / new_reno / bbr"
+  ],
+  [
+    "nodes.field.udpRelay",
+    "UDP relay 模式",
+    "UDP relay mode",
+    "UDP relay 模式"
+  ],
+  [
+    "nodes.udpRelayPlaceholder",
+    "可空；native / quic",
+    "Optional; native / quic",
+    "可留空；native / quic"
+  ],
+  [
+    "nodes.field.wsPath",
+    "WS 路径（path）",
+    "WS path (path)",
+    "WS 路徑（path）"
+  ],
+  [
+    "nodes.field.wsHost",
+    "WS Host（可空）",
+    "WS Host (optional)",
+    "WS Host（可留空）"
+  ],
+  [
+    "nodes.security.none",
+    "无 TLS",
+    "No TLS",
+    "無 TLS"
+  ],
+  [
+    "nodes.security.reality",
+    "Reality（Xray 用）",
+    "Reality (for Xray)",
+    "Reality（Xray 用）"
+  ],
+  [
+    "nodes.field.sni",
+    "SNI（可空）",
+    "SNI (optional)",
+    "SNI（可留空）"
+  ],
+  [
+    "nodes.field.alpn",
+    "ALPN（逗号分隔，可空）",
+    "ALPN (comma separated, optional)",
+    "ALPN（逗號分隔，可留空）"
+  ],
+  [
+    "nodes.security.skipVerify",
+    "跳过证书校验",
+    "Skip certificate check",
+    "跳過憑證檢查"
+  ],
+  [
+    "nodes.security.skipVerify.note",
+    "sing-box 认这个开关；Xray 26 起不认，Xray 下要填证书指纹。",
+    "sing-box honours this switch; Xray 26 and later do not, so a certificate fingerprint is required under Xray.",
+    "sing-box 認這個開關；Xray 26 起不認，Xray 下要填憑證指紋。"
+  ],
+  [
+    "nodes.field.certPin",
+    "证书指纹（每行一个，64 位十六进制）",
+    "Certificate fingerprint (one per line, 64 hex digits)",
+    "憑證指紋（每行一個，64 位十六進位）"
+  ],
+  [
+    "nodes.field.fingerprint",
+    "fingerprint（可空，默认 chrome）",
+    "fingerprint (optional, defaults to chrome)",
+    "fingerprint（可留空，預設 chrome）"
+  ],
+  [
+    "nodes.field.spiderX",
+    "spider_x（可空，默认 /）",
+    "spider_x (optional, defaults to /)",
+    "spider_x（可留空，預設 /）"
+  ],
+  [
+    "nodes.field.tags",
+    "标签（逗号分隔，可空）",
+    "Tags (comma separated, optional)",
+    "標籤（逗號分隔，可留空）"
+  ],
+  [
+    "nodes.tagsPlaceholder",
+    "例如 s2tag, home",
+    "e.g. s2tag, home",
+    "例如 s2tag, home"
+  ],
+  [
+    "nodes.tags.note",
+    "不能以 sub: 开头——那是订阅自己用的标签。",
+    "A tag cannot start with sub: — that prefix belongs to subscriptions.",
+    "不能以 sub: 開頭——那是訂閱自己用的標籤。"
+  ],
+  [
+    "nodes.deleteNote",
+    "这一步不能撤销：core 会同时把它从策略组里摘掉、清掉它的测速记录。",
+    "This cannot be undone: the core also removes it from groups and clears its latency records.",
+    "這一步不能復原：core 會同時把它從策略組裡移除、清掉它的測速記錄。"
+  ],
+  [
+    "nodes.tagPlaceholder",
+    "例如 s2tag",
+    "e.g. s2tag",
+    "例如 s2tag"
+  ],
+  [
+    "nodes.removeTag",
+    "移除标签",
+    "Remove tag",
+    "移除標籤"
+  ],
+  [
+    "nodes.addTag",
+    "添加标签",
+    "Add tag",
+    "新增標籤"
+  ],
+  [
+    "nodes.import.title",
+    "导入节点",
+    "Import nodes",
+    "匯入節點"
+  ],
+  [
+    "nodes.import.note",
+    "一行一条分享链接（vless / vmess / ss / trojan / hysteria2 / tuic），或者整段 Clash / sing-box 配置。支持哪些由 core 判断。",
+    "One share link per line (vless / vmess / ss / trojan / hysteria2 / tuic), or a whole Clash / sing-box config. What is supported is up to the core.",
+    "一行一條分享連結（vless / vmess / ss / trojan / hysteria2 / tuic），或者整段 Clash / sing-box 設定。支援哪些由 core 判斷。"
+  ],
+  [
+    "nodes.import.content",
+    "要导入的内容",
+    "Content to import",
+    "要匯入的內容"
+  ],
+  [
+    "nodes.import.placeholder",
+    "粘贴分享链接或整段配置…",
+    "Paste share links or a whole config…",
+    "貼上分享連結或整段設定…"
+  ],
+  [
+    "nodes.import.paste",
+    "从剪贴板粘贴",
+    "Paste from clipboard",
+    "從剪貼簿貼上"
+  ],
+  [
+    "nodes.import.file",
+    "选择文件…",
+    "Choose file…",
+    "選擇檔案…"
+  ],
+  [
+    "nodes.import.preview",
+    "预览",
+    "Preview",
+    "預覽"
+  ],
+  [
+    "nodes.import.confirm",
+    "确认导入",
+    "Import",
+    "確認匯入"
+  ],
+  [
+    "nodes.share.title",
+    "分享链接",
+    "Share link",
+    "分享連結"
+  ],
+  [
+    "nodes.share.note",
+    "一行一条，由 core 生成；协议不同，链接格式也不同。",
+    "One per line, generated by the core; the link format differs per protocol.",
+    "一行一條，由 core 產生；協定不同，連結格式也不同。"
+  ],
+  [
+    "settings.intro",
+    "这里的字段就是 core 设置文件里的全部内容：改完点「保存」整份回写，保存成功后 core 会再读一遍，下面显示的就是它真正存下来的值。端口 0（HTTP/SOCKS）表示跟随混合端口。",
+    "These fields are the whole of the core's settings file: press Save and the whole document is written back; the core then re-reads it, and what you see below is what it actually stored. A port of 0 (HTTP/SOCKS) means follow the mixed port.",
+    "這裡的欄位就是 core 設定檔裡的全部內容：改完點「儲存」整份回寫，儲存成功後 core 會再讀一遍，下面顯示的就是它真正存下來的值。連接埠 0（HTTP/SOCKS）表示跟隨混合連接埠。"
+  ],
+  [
+    "settings.appearance.accentNote",
+    "强调色用在侧栏选中项、主按钮、输入框聚焦边框和标题栏标记上；深色模式下同一个色会换成更亮的版本。这里的选择存在 shell-ui.json，和 core 的 settings.json 无关，改完立刻生效、不用点保存。",
+    "The accent colours the selected sidebar item, primary buttons, focus borders and the title-bar mark; in dark mode the same colour becomes a brighter variant. This choice lives in shell-ui.json, not in the core's settings.json, and applies at once without saving.",
+    "強調色用在側欄選取項、主按鈕、輸入框聚焦邊框和標題列標記上；深色模式下同一個色會換成更亮的版本。這裡的選擇存在 shell-ui.json，和 core 的 settings.json 無關，改完立刻生效、不用點儲存。"
+  ],
+  [
+    "settings.accent.indigo",
+    "靛蓝",
+    "Indigo",
+    "靛藍"
+  ],
+  [
+    "settings.accent.violet",
+    "紫罗兰",
+    "Violet",
+    "紫羅蘭"
+  ],
+  [
+    "settings.accent.sky",
+    "天蓝",
+    "Sky",
+    "天藍"
+  ],
+  [
+    "settings.accent.emerald",
+    "翡翠绿",
+    "Emerald",
+    "翡翠綠"
+  ],
+  [
+    "settings.accent.amber",
+    "琥珀",
+    "Amber",
+    "琥珀"
+  ],
+  [
+    "settings.accent.crimson",
+    "赤红",
+    "Crimson",
+    "赤紅"
+  ],
+  [
+    "settings.accent.customLabel",
+    "自定义强调色（#rrggbb 或 rrggbb）",
+    "Custom accent (#rrggbb or rrggbb)",
+    "自訂強調色（#rrggbb 或 rrggbb）"
+  ],
+  [
+    "settings.accent.currentDefault",
+    "当前：靛蓝 #5B5BD6（默认）",
+    "Current: indigo #5B5BD6 (default)",
+    "目前：靛藍 #5B5BD6（預設）"
+  ],
+  [
+    "settings.section.ports",
+    "端口与监听",
+    "Ports and listening",
+    "連接埠與監聽"
+  ],
+  [
+    "settings.ports.note",
+    "混合端口同时提供 HTTP 与 SOCKS；HTTP/SOCKS 填 0 表示和混合端口同一个数。API 端口是壳与本机调用的通道，不能和混合端口重复。",
+    "The mixed port serves both HTTP and SOCKS; 0 for HTTP/SOCKS means the same number as the mixed port. The API port is the channel the shell and local tools call, and cannot repeat the mixed port.",
+    "混合連接埠同時提供 HTTP 與 SOCKS；HTTP/SOCKS 填 0 表示和混合連接埠同一個數。API 連接埠是殼與本機呼叫的通道，不能和混合連接埠重複。"
+  ],
+  [
+    "settings.field.mixedPort",
+    "混合端口（mixed_port）",
+    "Mixed port (mixed_port)",
+    "混合連接埠（mixed_port）"
+  ],
+  [
+    "settings.field.apiPort",
+    "API 端口（api_port）",
+    "API port (api_port)",
+    "API 連接埠（api_port）"
+  ],
+  [
+    "settings.field.httpPort",
+    "HTTP 端口（http_port）",
+    "HTTP port (http_port)",
+    "HTTP 連接埠（http_port）"
+  ],
+  [
+    "settings.placeholder.followMixed",
+    "0 = 跟随混合端口",
+    "0 = follow the mixed port",
+    "0 = 跟隨混合連接埠"
+  ],
+  [
+    "settings.field.socksPort",
+    "SOCKS 端口（socks_port）",
+    "SOCKS port (socks_port)",
+    "SOCKS 連接埠（socks_port）"
+  ],
+  [
+    "settings.field.allowLan",
+    "允许局域网连接（allow_lan）",
+    "Allow LAN connections (allow_lan)",
+    "允許區域網路連線（allow_lan）"
+  ],
+  [
+    "settings.field.systemProxy",
+    "接管 Windows 系统代理（启动时接管，停止或退出时还原）",
+    "Take over the Windows system proxy (on start; restored on stop or exit)",
+    "接管 Windows 系統代理（啟動時接管，停止或結束時還原）"
+  ],
+  [
+    "settings.field.pac",
+    "同时生成 PAC 脚本（只做域名层直连）",
+    "Also generate a PAC script (domain-level direct only)",
+    "同時產生 PAC 腳本（只做網域層直連）"
+  ],
+  [
+    "settings.pac.note",
+    "PAC 只在系统代理开启时才有效；它只表达域名这一层，IP、端口、协议规则仍靠内核路由。",
+    "PAC only applies while the system proxy is on; it expresses the domain layer alone, and IP, port and protocol rules still go through the engine's routing.",
+    "PAC 只在系統代理開啟時才有效；它只表達網域這一層，IP、連接埠、協定規則仍靠內核路由。"
+  ],
+  [
+    "settings.field.bypass",
+    "不走代理的地址（proxy_bypass）",
+    "Addresses that bypass the proxy (proxy_bypass)",
+    "不走代理的位址（proxy_bypass）"
+  ],
+  [
+    "settings.bypass.note",
+    "按分号或换行分隔。这里原样存下来，core 不改写你的写法。",
+    "Separated by semicolons or newlines. Stored verbatim; the core does not rewrite your spelling.",
+    "按分號或換行分隔。這裡原樣存下來，core 不改寫你的寫法。"
+  ],
+  [
+    "settings.onlySingBox",
+    "只对 sing-box",
+    "sing-box only",
+    "只對 sing-box"
+  ],
+  [
+    "settings.field.tun",
+    "启用 TUN（tun_enabled）",
+    "Enable TUN (tun_enabled)",
+    "啟用 TUN（tun_enabled）"
+  ],
+  [
+    "settings.field.tunStack",
+    "协议栈（tun_stack）",
+    "Stack (tun_stack)",
+    "協定堆疊（tun_stack）"
+  ],
+  [
+    "settings.tun.stackMixedOpt",
+    "mixed（默认）",
+    "mixed (default)",
+    "mixed（預設）"
+  ],
+  [
+    "settings.tun.rulesTitle",
+    "三条硬约束（core 在启动时按原话拒绝）：",
+    "Three hard constraints (the core refuses at start, in its own words):",
+    "三條硬性限制（core 在啟動時按原話拒絕）："
+  ],
+  [
+    "settings.tun.rule1",
+    "· 只对 sing-box：Xray 内核没有 TUN 入站，Xray 下打开 TUN 会在启动前被拒。",
+    "· sing-box only: the Xray engine has no TUN inbound, so TUN under Xray is refused before start.",
+    "· 只對 sing-box：Xray 內核沒有 TUN 入站，Xray 下開啟 TUN 會在啟動前被拒。"
+  ],
+  [
+    "settings.tun.rule2",
+    "· 与系统代理互斥：两个同时开，启动会被拒；打开 TUN 时这里会自动关掉系统代理开关。",
+    "· Mutually exclusive with the system proxy: with both on, start is refused; turning TUN on switches the system proxy off here.",
+    "· 與系統代理互斥：兩個同時開，啟動會被拒；開啟 TUN 時這裡會自動關掉系統代理開關。"
+  ],
+  [
+    "settings.tun.rule3",
+    "· 非管理员要先装内核服务：TUN 需要管理员权限，普通用户请先在系统里安装内核服务。",
+    "· Non-admin needs the engine service first: TUN requires administrator rights, so a normal user should install the engine service first.",
+    "· 非管理員要先裝內核服務：TUN 需要管理員權限，一般使用者請先在系統裡安裝內核服務。"
+  ],
+  [
+    "settings.section.engine",
+    "内核与启动",
+    "Engine and startup",
+    "內核與啟動"
+  ],
+  [
+    "settings.field.xrayPath",
+    "Xray 路径（xray_binary）",
+    "Xray path (xray_binary)",
+    "Xray 路徑（xray_binary）"
+  ],
+  [
+    "settings.placeholder.xrayPath",
+    "留空 = engines 目录里的 xray",
+    "empty = xray in the engines directory",
+    "留空 = engines 目錄裡的 xray"
+  ],
+  [
+    "settings.field.singboxPath",
+    "sing-box 路径（singbox_binary）",
+    "sing-box path (singbox_binary)",
+    "sing-box 路徑（singbox_binary）"
+  ],
+  [
+    "settings.placeholder.singboxPath",
+    "留空 = engines 目录里的 sing-box",
+    "empty = sing-box in the engines directory",
+    "留空 = engines 目錄裡的 sing-box"
+  ],
+  [
+    "settings.field.logLevel",
+    "日志级别（log_level）",
+    "Log level (log_level)",
+    "記錄等級（log_level）"
+  ],
+  [
+    "settings.logLevel.warnOpt",
+    "warn（默认）",
+    "warn (default)",
+    "warn（預設）"
+  ],
+  [
+    "settings.kernelPath.note",
+    "路径留空表示用内核目录（engines）里的同名程序；填了就用你指定的那个。core 不会检查文件在不在。",
+    "An empty path means the engine in the engines directory; otherwise the one you name is used. The core does not check whether the file exists.",
+    "路徑留空表示用內核目錄（engines）裡的同名程式；填了就用你指定的那個。core 不會檢查檔案在不在。"
+  ],
+  [
+    "settings.kernelNow",
+    "core 现在看到的两种内核",
+    "The two engines the core sees now",
+    "core 現在看到的兩種內核"
+  ],
+  [
+    "settings.preview.button",
+    "预览将要交给内核的配置",
+    "Preview the config handed to the engine",
+    "預覽將要交給內核的設定"
+  ],
+  [
+    "settings.version.reload",
+    "重新读版本",
+    "Re-read version",
+    "重新讀取版本"
+  ],
+  [
+    "settings.preview.note",
+    "预览要 core 现场渲染，core 连上后才可点。",
+    "The preview needs the core to render it live, so it is available once the core connects.",
+    "預覽要 core 現場渲染，core 連上後才可點。"
+  ],
+  [
+    "settings.field.autostart",
+    "开机自启（X-Matrix Desktop）",
+    "Start at login (X-Matrix Desktop)",
+    "開機自啟（X-Matrix Desktop）"
+  ],
+  [
+    "settings.field.autoConnect",
+    "启动后自动连接（auto_connect）",
+    "Auto-connect on start (auto_connect)",
+    "啟動後自動連線（auto_connect）"
+  ],
+  [
+    "settings.field.startMinimized",
+    "启动时最小化（start_minimized）",
+    "Start minimized (start_minimized)",
+    "啟動時最小化（start_minimized）"
+  ],
+  [
+    "settings.field.closeToTray",
+    "关窗口收到托盘（close_to_tray）",
+    "Close to tray (close_to_tray)",
+    "關視窗收到托盤（close_to_tray）"
+  ],
+  [
+    "settings.kernel.localUnchecked",
+    "本机：未检查",
+    "Local: not checked",
+    "本機：未檢查"
+  ],
+  [
+    "settings.kernel.upstreamUnchecked",
+    "上游：未检查",
+    "Upstream: not checked",
+    "上游：未檢查"
+  ],
+  [
+    "settings.service.note2",
+    "服务在运行时，内核以 SYSTEM 身份启动，界面不再直接拉起内核；关掉服务就回到原来的行为。安装与卸载需要管理员权限。",
+    "While the service runs, the engine starts as SYSTEM and the UI no longer launches it directly; stopping the service returns to the old behaviour. Installing and uninstalling need administrator rights.",
+    "服務在執行時，內核以 SYSTEM 身分啟動，介面不再直接拉起內核；關掉服務就回到原本的行為。安裝與移除需要管理員權限。"
+  ],
+  [
+    "settings.service.disconnected",
+    "core 未连接，读不到服务状态。",
+    "The core is not connected, so the service state cannot be read.",
+    "core 未連線，讀不到服務狀態。"
+  ],
+  [
+    "settings.field.testUrl",
+    "测速地址（test_url）",
+    "Test URL (test_url)",
+    "測速位址（test_url）"
+  ],
+  [
+    "settings.testUrl.note2",
+    "core 只接受 http:// 开头的探测地址。",
+    "The core only accepts probe URLs that start with http://.",
+    "core 只接受 http:// 開頭的探測位址。"
+  ],
+  [
+    "settings.field.testTimeout",
+    "超时毫秒（test_timeout_ms）",
+    "Timeout in ms (test_timeout_ms)",
+    "逾時毫秒（test_timeout_ms）"
+  ],
+  [
+    "settings.field.testConcurrency",
+    "并发数（test_concurrency）",
+    "Concurrency (test_concurrency)",
+    "並行數（test_concurrency）"
+  ],
+  [
+    "settings.field.autoTestMinutes",
+    "定时测速分钟（auto_test_minutes）",
+    "Auto-test minutes (auto_test_minutes)",
+    "定時測速分鐘（auto_test_minutes）"
+  ],
+  [
+    "settings.placeholder.noAuto",
+    "0 = 不定时",
+    "0 = no scheduled test",
+    "0 = 不定時"
+  ],
+  [
+    "settings.testLimits",
+    "超时 500–20000 毫秒，并发 1–16；定时测速填 0 表示不自动测。",
+    "Timeout 500–20000 ms, concurrency 1–16; 0 for the scheduled test means no automatic test.",
+    "逾時 500–20000 毫秒，並行 1–16；定時測速填 0 表示不自動測。"
+  ],
+  [
+    "settings.field.testOnStart",
+    "启动后测一次全部节点（test_on_start）",
+    "Test all nodes once on start (test_on_start)",
+    "啟動後測一次全部節點（test_on_start）"
+  ],
+  [
+    "settings.section.network",
+    "网络细节",
+    "Network details",
+    "網路細節"
+  ],
+  [
+    "settings.field.dns",
+    "DNS 服务器（dns_servers）",
+    "DNS servers (dns_servers)",
+    "DNS 伺服器（dns_servers）"
+  ],
+  [
+    "settings.dns.note2",
+    "每行一个；只接受 IP 字面量，或 tls:// / https:// 形式的地址。",
+    "One per line; only IP literals or tls:// / https:// addresses are accepted.",
+    "每行一個；只接受 IP 字面量，或 tls:// / https:// 形式的位址。"
+  ],
+  [
+    "settings.field.mux",
+    "多路复用（mux_enabled）",
+    "Multiplexing (mux_enabled)",
+    "多工（mux_enabled）"
+  ],
+  [
+    "settings.field.muxConcurrency",
+    "并发（mux_concurrency）",
+    "Concurrency (mux_concurrency)",
+    "並行（mux_concurrency）"
+  ],
+  [
+    "settings.field.fragment",
+    "分片（fragment_enabled）",
+    "Fragment (fragment_enabled)",
+    "分片（fragment_enabled）"
+  ],
+  [
+    "settings.xrayOnly",
+    "Xray 专用",
+    "Xray only",
+    "Xray 專用"
+  ],
+  [
+    "settings.fragment.length",
+    "长度",
+    "Length",
+    "長度"
+  ],
+  [
+    "settings.fragment.interval",
+    "间隔",
+    "Interval",
+    "間隔"
+  ],
+  [
+    "settings.fragment.note2",
+    "分片只对 Xray 生效；长度和间隔都写成 a-b 这样的范围，例如 100-200 / 10-20。",
+    "Fragmentation only applies to Xray; both length and interval are ranges like a-b, for example 100-200 / 10-20.",
+    "分片只對 Xray 生效；長度和間隔都寫成 a-b 這樣的範圍，例如 100-200 / 10-20。"
+  ],
+  [
+    "settings.field.subAgent",
+    "订阅 User-Agent（subscription_user_agent）",
+    "Subscription User-Agent (subscription_user_agent)",
+    "訂閱 User-Agent（subscription_user_agent）"
+  ],
+  [
+    "settings.placeholder.subAgent",
+    "留空 = 用程序默认的 UA",
+    "empty = the app's default UA",
+    "留空 = 用程式預設的 UA"
+  ],
+  [
+    "settings.field.subViaProxy",
+    "更新订阅也走代理（subscription_via_proxy）",
+    "Refresh subscriptions through the proxy (subscription_via_proxy)",
+    "更新訂閱也走代理（subscription_via_proxy）"
+  ],
+  [
+    "settings.webdav.heading",
+    "WebDAV 备份",
+    "WebDAV backup",
+    "WebDAV 備份"
+  ],
+  [
+    "settings.field.webdavUrl",
+    "地址（webdav_url）",
+    "Address (webdav_url)",
+    "位址（webdav_url）"
+  ],
+  [
+    "settings.field.webdavUser",
+    "用户名（webdav_username）",
+    "Username (webdav_username)",
+    "使用者名稱（webdav_username）"
+  ],
+  [
+    "settings.field.webdavProxy",
+    "备份也走代理（webdav_via_proxy）",
+    "Back up through the proxy (webdav_via_proxy)",
+    "備份也走代理（webdav_via_proxy）"
+  ],
+  [
+    "settings.webdav.note2",
+    "密码不在这个文件里，保存时单独处理：密码走 Windows 凭据管理器，保存设置时经 webdavPassword 字段单独交给 core，不会写进 store.json。备份/恢复页随后续切片接入，这里先只给地址与账号。",
+    "The password is not in this file and is handled separately on save: it lives in the Windows Credential Manager and is passed to the core in the webdavPassword field of save_settings, never written to store.json. The backup/restore page arrives in a later slice; for now only the address and account are set here.",
+    "密碼不在這個檔案裡，儲存時單獨處理：密碼走 Windows 認證管理員，儲存設定時經 webdavPassword 欄位單獨交給 core，不會寫進 store.json。備份/還原頁隨後續切片接入，這裡先只給位址與帳號。"
+  ],
+  [
+    "settings.hotkey.note2",
+    "留空 = 关闭该快捷键；写法像 Ctrl+Shift+X（修饰键加一个键）。",
+    "Empty disables the shortcut; write it like Ctrl+Shift+X (modifiers plus one key).",
+    "留空 = 關閉該快速鍵；寫法像 Ctrl+Shift+X（修飾鍵加一個鍵）。"
+  ],
+  [
+    "settings.field.hotkeyToggle",
+    "启停内核（hotkey_toggle）",
+    "Start/stop engine (hotkey_toggle)",
+    "啟停內核（hotkey_toggle）"
+  ],
+  [
+    "settings.field.hotkeyWindow",
+    "显示/隐藏窗口（hotkey_window）",
+    "Show/hide window (hotkey_window)",
+    "顯示/隱藏視窗（hotkey_window）"
+  ],
+  [
+    "settings.field.hotkeyMode",
+    "切换模式（hotkey_mode）",
+    "Cycle mode (hotkey_mode)",
+    "切換模式（hotkey_mode）"
+  ],
+  [
+    "settings.field.hotkeyTestAll",
+    "测速全部节点（hotkey_test_all）",
+    "Test all nodes (hotkey_test_all)",
+    "測速全部節點（hotkey_test_all）"
+  ],
+  [
+    "settings.section.other",
+    "其他",
+    "Other",
+    "其他"
+  ],
+  [
+    "settings.field.promptElevation",
+    "需要时提示提权（prompt_elevation）",
+    "Prompt for elevation when needed (prompt_elevation)",
+    "需要時提示提權（prompt_elevation）"
+  ],
+  [
+    "settings.field.lite",
+    "精简模式（lite_mode）",
+    "Lite mode (lite_mode)",
+    "精簡模式（lite_mode）"
+  ],
+  [
+    "settings.lite.note2",
+    "精简模式会停掉窗口隐藏时的 5 秒轮询、日志实时追尾和流量页自动刷新，并收缩一次工作集（前后 MB 写进 shell.log）。代价是窗口隐藏时状态不会自己更新，要等重新打开页面才拉一次。关掉后托盘心跳恢复，日志追尾在下次打开日志页时自动继续。",
+    "Lite mode stops the 5-second polling while the window is hidden, the live log follow and the traffic page's auto-refresh, and trims the working set once (before/after MB are logged to shell.log). The cost is that state does not update itself while hidden: it refreshes when a page is opened again. When switched off, the tray heartbeat returns and log following resumes the next time the Logs page opens.",
+    "精簡模式會停掉視窗隱藏時的 5 秒輪詢、記錄即時跟隨和流量頁自動重新整理，並收縮一次工作集（前後 MB 寫進 shell.log）。代價是視窗隱藏時狀態不會自己更新，要等重新開啟頁面才拉一次。關掉後托盤心跳恢復，記錄跟隨在下次開啟記錄頁時自動繼續。"
+  ],
+  [
+    "settings.field.language",
+    "界面语言（language）",
+    "Language (language)",
+    "介面語言（language）"
+  ],
+  [
+    "settings.lang.zh",
+    "简体中文",
+    "简体中文",
+    "简体中文"
+  ],
+  [
+    "settings.lang.tw",
+    "繁體中文",
+    "繁體中文",
+    "繁體中文"
+  ],
+  [
+    "settings.reload",
+    "重新读取",
+    "Reload",
+    "重新讀取"
+  ],
+  [
+    "settings.preview.subtitle",
+    "将要交给内核的配置，不会写入磁盘",
+    "The config handed to the engine; not written to disk",
+    "將要交給內核的設定，不會寫入磁碟"
+  ],
+  [
+    "conn.row.chips",
+    "网络 {0} · 规则 {1} · 链路 {2} · 起于 {3}",
+    "Network {0} · Rule {1} · Chain {2} · since {3}",
+    "網路 {0} · 規則 {1} · 鏈路 {2} · 起於 {3}"
+  ],
+  [
+    "conn.row.processesMore",
+    " 等 {0} 个进程",
+    " and {0} more processes",
+    " 等 {0} 個行程"
+  ],
+  [
+    "conn.row.countPair",
+    "{0} {1} 条连接",
+    "{0} {1} connections",
+    "{0} {1} 條連線"
+  ],
+  [
+    "conn.row.count",
+    "{0} 条",
+    "{0} connections",
+    "{0} 條"
+  ],
+  [
+    "conn.row.countSince",
+    "{0} 条连接 · 起于 {1}",
+    "{0} connections · since {1}",
+    "{0} 條連線 · 起於 {1}"
+  ],
+  [
+    "about.engine.versionPending",
+    "版本还没读",
+    "Version not read yet",
+    "版本還沒讀取"
+  ],
+  [
+    "about.engine.filePresent",
+    "文件在",
+    "File present",
+    "檔案存在"
+  ],
+  [
+    "about.engine.fileMissing",
+    "文件不在",
+    "File missing",
+    "檔案不存在"
+  ],
+  [
+    "nodes.latency.realShort",
+    "真实 {0} ms",
+    "Real {0} ms",
+    "真實 {0} ms"
+  ],
+  [
+    "nodes.latency.tcpDetail",
+    "TCP 握手 {0} ms（core 直连这个地址，只说明通不通）",
+    "TCP handshake {0} ms (core dials this address directly; only proves reachability)",
+    "TCP 握手 {0} ms（core 直接連這個位址，只說明通不通）"
+  ],
+  [
+    "nodes.latency.realDetail",
+    "真实延迟 {0} ms（运行中的内核经节点实测）",
+    "Real latency {0} ms (measured through the running kernel via this node)",
+    "真實延遲 {0} ms（執行中的內核經節點實測）"
+  ],
+  [
+    "nodes.latency.offlineDetail",
+    "离线真实延迟 {0} ms（core 起临时内核经节点实测）",
+    "Offline real latency {0} ms (core starts a throwaway kernel and measures through the node)",
+    "離線真實延遲 {0} ms（core 啟動臨時內核經節點實測）"
+  ],
+  [
+    "nodes.latency.never",
+    "还没有测过",
+    "Not measured yet",
+    "還沒測過"
+  ],
+  [
+    "process.rowSummary",
+    "{0} · {1} 个进程",
+    "{0} · {1} processes",
+    "{0} · {1} 個行程"
+  ],
+  [
+    "profiles.nodeCount",
+    "{0} 个节点",
+    "{0} nodes",
+    "{0} 個節點"
+  ],
+  [
+    "profiles.mergeHas",
+    "合并覆盖：有（{0} 行）",
+    "Merge overlay: yes ({0} lines)",
+    "合併覆蓋：有（{0} 行）"
+  ],
+  [
+    "profiles.mergeNone",
+    "合并覆盖：无",
+    "Merge overlay: none",
+    "合併覆蓋：無"
+  ],
+  [
+    "groups.kind.fallbackShort",
+    "故障转移",
+    "Fallback",
+    "容錯移轉"
+  ],
+  [
+    "groups.members.none",
+    "没有成员",
+    "No members",
+    "沒有成員"
+  ],
+  [
+    "groups.members.count",
+    "{0} 个成员",
+    "{0} members",
+    "{0} 個成員"
+  ],
+  [
+    "groups.hint.select",
+    "「选它」挑一个固定出口。",
+    "\"Use\" pins one fixed exit.",
+    "「選它」挑一個固定出口。"
+  ],
+  [
+    "groups.hint.auto",
+    "这个组的出口由内核按「{0}」自动决定；「选它」只改手动选中项。",
+    "The kernel picks this group's exit by \"{0}\"; \"Use\" only changes the manual selection.",
+    "這個群的出口由內核依「{0}」自動決定；「選它」只改手動選取項。"
+  ],
+  [
+    "routing.rule.groupChip",
+    "策略组 {0}",
+    "Group {0}",
+    "策略組 {0}"
+  ],
+  [
+    "routing.rule.groupName",
+    "策略组「{0}」",
+    "Group \"{0}\"",
+    "策略組「{0}」"
+  ],
+  [
+    "routing.rule.hit",
+    "命中「{0}」→ {1}",
+    "Matched \"{0}\" → {1}",
+    "命中「{0}」→ {1}"
+  ],
+  [
+    "routing.rule.miss",
+    "没有命中任何规则，走默认出口",
+    "No rule matched; the default exit applies",
+    "沒有命中任何規則，走預設出口"
+  ],
+  [
+    "routing.rule.skipped",
+    "{0}（另有 {1} 条规则只看域名判断不了，已跳过）",
+    "{0} ({1} more rules depend on more than the domain and were skipped)",
+    "{0}（另有 {1} 條規則只看網域判斷不了，已跳過）"
+  ],
+  [
+    "common.enabledShort",
+    "启用中",
+    "Enabled",
+    "啟用中"
+  ],
+  [
+    "routing.example.domainSuffix",
+    "example.com（含所有子域）",
+    "example.com (all subdomains included)",
+    "example.com（含所有子網域）"
+  ],
+  [
+    "match.domainKeywordName",
+    "域名关键词",
+    "Domain keyword",
+    "網域關鍵字"
+  ],
+  [
+    "routing.example.domainKeyword",
+    "ad（域名里含这个词就命中）",
+    "ad (matches when the domain contains this word)",
+    "ad（網域裡含這個詞就命中）"
+  ],
+  [
+    "routing.example.domainFull",
+    "www.example.com（完全相等）",
+    "www.example.com (exact match)",
+    "www.example.com（完全相等）"
+  ],
+  [
+    "routing.example.port",
+    "443（只能是数字）",
+    "443 (digits only)",
+    "443（只能是數字）"
+  ],
+  [
+    "match.processName",
+    "进程",
+    "Process",
+    "行程"
+  ],
+  [
+    "routing.example.ruleSet",
+    "规则集的名字（先建规则集）",
+    "Name of a rule set (create one first)",
+    "規則集的名稱（先建立規則集）"
+  ],
+  [
+    "rs.entryCount",
+    "{0} 条",
+    "{0} entries",
+    "{0} 筆"
+  ],
+  [
+    "rs.local.note",
+    "正文由本地维护（没有下载地址）",
+    "Body maintained locally (no download URL)",
+    "正文由本機維護（沒有下載位址）"
+  ],
+  [
+    "rs.updatedAt",
+    "上次更新 {0}",
+    "Last updated {0}",
+    "上次更新 {0}"
+  ],
+  [
+    "rs.neverUpdated",
+    "还没更新过",
+    "Never updated",
+    "還沒更新過"
+  ],
+  [
+    "rs.geo.updatedCount",
+    "已更新 {0} 个 geo 文件",
+    "Updated {0} geo files",
+    "已更新 {0} 個 geo 檔案"
+  ],
+  [
+    "rs.geo.restartNote",
+    "；正在跑的内核要重启后才用得上新数据",
+    "; the running kernel needs a restart before it sees the new data",
+    "；執行中的內核要重新啟動後才用得到新資料"
+  ],
+  [
+    "sub.state.updating",
+    "更新中…",
+    "Updating…",
+    "更新中…"
+  ],
+  [
+    "sub.action.update",
+    "更新",
+    "Update",
+    "更新"
+  ],
+  [
+    "sub.nodeCount",
+    "{0} 个节点",
+    "{0} nodes",
+    "{0} 個節點"
+  ],
+  [
+    "sub.schedule.manual",
+    "仅手动更新",
+    "Manual only",
+    "僅手動更新"
+  ],
+  [
+    "sub.schedule.every",
+    "每 {0}",
+    "Every {0}",
+    "每 {0}"
+  ],
+  [
+    "sub.updated.neverLabel",
+    "从未更新",
+    "Never updated",
+    "從未更新"
+  ],
+  [
+    "sub.updated.justNow",
+    "刚刚更新",
+    "Updated just now",
+    "剛剛更新"
+  ],
+  [
+    "sub.updated.minutesAgo",
+    "{0} 分钟前",
+    "{0} min ago",
+    "{0} 分鐘前"
+  ],
+  [
+    "sub.updated.hoursAgo",
+    "{0} 小时前",
+    "{0} h ago",
+    "{0} 小時前"
+  ],
+  [
+    "sub.updated.daysAgo",
+    "{0} 天前",
+    "{0} d ago",
+    "{0} 天前"
+  ],
+  [
+    "sub.disabled.note",
+    "停用后不再自动刷新，也不进内核",
+    "Once disabled it stops auto-refreshing and stays out of the kernel",
+    "停用後不再自動重新整理，也不進內核"
+  ],
+  [
+    "sub.traffic.none",
+    "这个源没报流量信息",
+    "This source reports no traffic data",
+    "這個來源沒有回報流量資訊"
+  ],
+  [
+    "sub.traffic.used",
+    "已用 {0} / 共 {1}",
+    "Used {0} of {1}",
+    "已用 {0} / 共 {1}"
+  ],
+  [
+    "sub.traffic.expires",
+    "到期 {0}",
+    "Expires {0}",
+    "到期 {0}"
+  ],
+  [
+    "time.durationDays",
+    "{0} 天",
+    "{0} d",
+    "{0} 天"
+  ],
+  [
+    "time.durationHours",
+    "{0} 小时",
+    "{0} h",
+    "{0} 小時"
+  ],
+  [
+    "time.durationMinutes",
+    "{0} 分钟",
+    "{0} min",
+    "{0} 分鐘"
+  ],
+  [
+    "settings.accent.valueDefault",
+    "{0} {1}（默认）",
+    "{0} {1} (default)",
+    "{0} {1}（預設）"
+  ],
+  [
+    "settings.autostart.notWindows",
+    "非 Windows 系统，未写注册表。",
+    "Not Windows; the registry was left alone.",
+    "非 Windows 系統，未寫入登錄檔。"
+  ],
+  [
+    "settings.autostart.openFailed",
+    "打不开 HKCU\\{0}。",
+    "Cannot open HKCU\\{0}.",
+    "打不開 HKCU\\{0}。"
+  ],
+  [
+    "settings.autostart.noExePath",
+    "读不到当前 exe 路径，无法写开机自启。",
+    "Cannot read the current exe path, so auto-start was not written.",
+    "讀不到目前的 exe 路徑，無法寫入開機自啟。"
+  ],
+  [
+    "settings.autostart.devRun",
+    "当前由 dotnet.exe 托管运行（开发启动），未写注册表；请用发布后的 XMatrix.Desktop.exe 保存。",
+    "Currently hosted by dotnet.exe (development launch), so nothing was written; save from the published XMatrix.Desktop.exe instead.",
+    "目前由 dotnet.exe 裝載執行（開發啟動），未寫入登錄檔；請用發佈後的 XMatrix.Desktop.exe 儲存。"
+  ],
+  [
+    "settings.autostart.writeFailed",
+    "写 HKCU\\{0}\\{1} 失败：{2}: {3}",
+    "Writing HKCU\\{0}\\{1} failed: {2}: {3}",
+    "寫入 HKCU\\{0}\\{1} 失敗：{2}: {3}"
+  ],
+  [
+    "tray.more",
+    "还有 {0} 个…",
+    "{0} more…",
+    "還有 {0} 個…"
+  ],
+  [
+    "tray.nodesUnavailable",
+    "拿不到节点列表：{0}",
+    "Cannot get the node list: {0}",
+    "拿不到節點清單：{0}"
+  ],
+  [
+    "tray.switchFailed",
+    "切换节点失败：{0}",
+    "Switching node failed: {0}",
+    "切換節點失敗：{0}"
+  ],
+  [
+    "tray.nodesHeaderError",
+    "节点（拿不到节点列表）",
+    "Nodes (list unavailable)",
+    "節點（拿不到節點清單）"
+  ],
+  [
+    "tray.showMain",
+    "显示主窗口",
+    "Show main window",
+    "顯示主視窗"
+  ],
+  [
+    "tray.quit",
+    "退出",
+    "Quit",
+    "離開"
+  ],
+  [
+    "tray.noNodesCoreDown",
+    "core 未连接，还没有节点列表",
+    "core is not connected; no node list yet",
+    "core 未連線，還沒有節點清單"
+  ],
+  [
+    "tray.statusCoreDown",
+    "core 未连接，读不到运行状态",
+    "core is not connected; running state unknown",
+    "core 未連線，讀不到執行狀態"
+  ],
+  [
+    "tray.statusRunning",
+    "内核已在运行",
+    "Kernel is running",
+    "內核已在執行"
+  ],
+  [
+    "tray.statusStopped",
+    "内核未在运行",
+    "Kernel is not running",
+    "內核未在執行"
+  ],
+  [
+    "tray.noNodesEmpty",
+    "当前配置里还没有节点",
+    "This profile has no nodes yet",
+    "目前設定檔裡還沒有節點"
+  ],
+  [
+    "tray.capped",
+    "这里只放前 {0} 个；其余 {1} 个在节点页里。",
+    "Only the first {0} are listed here; the other {1} are on the Nodes page.",
+    "這裡只放前 {0} 個；其餘 {1} 個在節點頁裡。"
+  ],
+  [
+    "tray.tooltipCapped",
+    "前 {0} 个节点（共 {1} 个）",
+    "First {0} nodes (of {1})",
+    "前 {0} 個節點（共 {1} 個）"
+  ],
+  [
+    "tray.tooltipNodes",
+    "{0} 个节点",
+    "{0} nodes",
+    "{0} 個節點"
+  ],
+  [
+    "groups.error.coreDown",
+    "core 未连接，读不到策略组。",
+    "core is not connected; cannot read groups.",
+    "core 未連線，讀不到策略組。"
+  ],
+  [
+    "groups.count.zero",
+    "0 个策略组",
+    "0 groups",
+    "0 個策略組"
+  ],
+  [
+    "groups.count.summary",
+    "{0} 个策略组（启用 {1} · 停用 {2}）· 共 {3} 个节点可选",
+    "{0} groups ({1} enabled · {2} disabled) · {3} nodes to choose from",
+    "{0} 個策略組（啟用 {1} · 停用 {2}）· 共 {3} 個節點可選"
+  ],
+  [
+    "groups.titleEdit",
+    "编辑「{0}」",
+    "Edit \"{0}\"",
+    "編輯「{0}」"
+  ],
+  [
+    "groups.validation.nameEmpty",
+    "策略组名称不能为空。",
+    "A group needs a name.",
+    "策略組名稱不能為空。"
+  ],
+  [
+    "groups.validation.emptyMembers",
+    "至少要选一个成员节点；core 会拒绝空成员的策略组。",
+    "Pick at least one member; core rejects a group with no members.",
+    "至少要選一個成員節點；core 會拒絕沒有成員的策略組。"
+  ],
+  [
+    "profiles.error.coreDown",
+    "core 未连接，读不到配置。",
+    "core is not connected; cannot read profiles.",
+    "core 未連線，讀不到設定檔。"
+  ],
+  [
+    "profiles.count.noneActive",
+    "{0} 个配置 · 没有标记为使用中的配置",
+    "{0} profiles · none marked as in use",
+    "{0} 個設定檔 · 沒有標記為使用中的設定檔"
+  ],
+  [
+    "profiles.count.summary",
+    "{0} 个配置 · 使用中：{1}（{2}）",
+    "{0} profiles · in use: {1} ({2})",
+    "{0} 個設定檔 · 使用中：{1}（{2}）"
+  ],
+  [
+    "profiles.empty.hint",
+    "新配置一开始是空的：去「节点」页启动内核或导入订阅后，再回来切换过去。",
+    "A new profile starts empty: go to the Nodes page to start the kernel or import a subscription, then come back and switch to it.",
+    "新設定檔一開始是空的：去「節點」頁啟動內核或匯入訂閱後，再回來切換過去。"
+  ],
+  [
+    "profiles.renameDialog.title",
+    "重命名配置",
+    "Rename profile",
+    "重新命名設定檔"
+  ],
+  [
+    "profiles.renameDialog.note",
+    "只改显示名，节点和配置内容不变。",
+    "Only the display name changes; nodes and contents stay the same.",
+    "只改顯示名稱，節點和設定檔內容不變。"
+  ],
+  [
+    "profiles.validation.nameEmpty",
+    "配置名称不能为空。",
+    "A profile needs a name.",
+    "設定檔名稱不能為空。"
+  ],
+  [
+    "profiles.mergeTitle",
+    "合并覆盖 · {0}",
+    "Merge overlay · {0}",
+    "合併覆蓋 · {0}"
+  ],
+  [
+    "profiles.confirmDelete",
+    "删除「{0}」（{1}）？",
+    "Delete \"{0}\" ({1})?",
+    "刪除「{0}」（{1}）？"
+  ],
+  [
+    "sub.editor.saveNote",
+    "保存时整条记录发给 core：没改的字段原样带回，id 不变。",
+    "Saving sends the whole record to core: untouched fields go back as-is and the id never changes.",
+    "儲存時整筆記錄送給 core：沒改的欄位原樣帶回，id 不變。"
+  ],
+  [
+    "sub.error.coreDown",
+    "core 未连接，读不到订阅。",
+    "core is not connected; cannot read subscriptions.",
+    "core 未連線，讀不到訂閱。"
+  ],
+  [
+    "sub.count",
+    "{0} 条订阅",
+    "{0} subscriptions",
+    "{0} 個訂閱"
+  ],
+  [
+    "sub.count.disabled",
+    " · {0} 条已停用",
+    " · {0} disabled",
+    " · {0} 個已停用"
+  ],
+  [
+    "sub.count.failed",
+    " · {0} 条更新失败",
+    " · {0} failed to update",
+    " · {0} 個更新失敗"
+  ],
+  [
+    "sub.titleEdit",
+    "编辑订阅「{0}」",
+    "Edit subscription \"{0}\"",
+    "編輯訂閱「{0}」"
+  ],
+  [
+    "sub.validation.nameEmpty",
+    "订阅名称不能为空",
+    "A subscription needs a name",
+    "訂閱名稱不能為空"
+  ],
+  [
+    "sub.validation.urlScheme",
+    "订阅地址必须以 http:// 或 https:// 开头",
+    "The subscription URL must start with http:// or https://",
+    "訂閱位址必須以 http:// 或 https:// 開頭"
+  ],
+  [
+    "sub.validation.interval",
+    "更新间隔要填 0 或更大的整数（分钟），0 = 只在手动时刷新",
+    "The interval must be 0 or a larger whole number of minutes; 0 = refresh manually only",
+    "更新間隔要填 0 或更大的整數（分鐘），0 = 只在手動時重新整理"
+  ],
+  [
+    "sub.confirmDelete",
+    "删除「{0}」（{1} 个节点）？",
+    "Delete \"{0}\" ({1} nodes)?",
+    "刪除「{0}」（{1} 個節點）？"
+  ],
+  [
+    "about.elevate.admin",
+    "已提权（管理员）",
+    "Elevated (administrator)",
+    "已提權（管理員）"
+  ],
+  [
+    "about.elevate.user",
+    "未提权（普通用户）",
+    "Not elevated (standard user)",
+    "未提權（一般使用者）"
+  ],
+  [
+    "about.elevate.unknown",
+    "问不到（core 没应答 app_elevated）",
+    "Unknown (core did not answer app_elevated)",
+    "問不到（core 沒回應 app_elevated）"
+  ],
+  [
+    "about.update.summary",
+    "当前 {0} → 最新 {1}\n{2}",
+    "Current {0} → latest {1}\n{2}",
+    "目前 {0} → 最新 {1}\n{2}"
+  ],
+  [
+    "about.update.releaseHeader",
+    "\n\nGitHub 上这个版本的发布说明原文（写于当时，可能已过时；能力以下面的能力表为准）：\n",
+    "\n\nRelease notes from GitHub, verbatim (written back then, possibly stale; the capability table below is authoritative):\n",
+    "\n\nGitHub 上這個版本的發行說明原文（寫於當時，可能已過時；能力以下面的能力表為準）：\n"
+  ],
+  [
+    "about.update.releaseHeaderPlain",
+    "GitHub 上这个版本的发布说明原文（写于当时，可能已过时；能力以下面的能力表为准）：\n",
+    "Release notes from GitHub, verbatim (written back then, possibly stale; the capability table below is authoritative):\n",
+    "GitHub 上這個版本的發行說明原文（寫於當時，可能已過時；能力以下面的能力表為準）：\n"
+  ],
+  [
+    "about.update.upToDate",
+    "已经是最新的（当前 {0}，最新 {1}）。",
+    "Already up to date (current {0}, latest {1}).",
+    "已經是最新的（目前 {0}，最新 {1}）。"
+  ],
+  [
+    "about.update.unknown",
+    "没问到。",
+    "No answer.",
+    "沒問到。"
+  ],
+  [
+    "about.update.asking",
+    "问 core…",
+    "Asking core…",
+    "問 core…"
+  ],
+  [
+    "about.update.askingNow",
+    "正在问 core…",
+    "Asking core…",
+    "正在問 core…"
+  ],
+  [
+    "about.exitIp.unknown",
+    "问不到。",
+    "No answer.",
+    "問不到。"
+  ],
+  [
+    "about.logs.userMode",
+    "用户模式：{0}",
+    "User mode: {0}",
+    "使用者模式：{0}"
+  ],
+  [
+    "about.logs.serviceMode",
+    "\n服务模式：{0}（服务模式把引擎日志也写进这里）",
+    "\nService mode: {0} (service mode writes engine logs here too)",
+    "\n服務模式：{0}（服務模式把引擎記錄也寫進這裡）"
+  ],
+  [
+    "nodes.import.none",
+    "没有解析出节点",
+    "Nothing parsed",
+    "沒有解析出節點"
+  ],
+  [
+    "nodes.import.preview.ok",
+    "可导入 {0} 个节点",
+    "{0} nodes ready to import",
+    "可匯入 {0} 個節點"
+  ],
+  [
+    "nodes.import.preview.skipped",
+    "跳过 {0} 行",
+    "{0} lines skipped",
+    "跳過 {0} 行"
+  ],
+  [
+    "nodes.import.preview.skippedZero",
+    "跳过 0 行",
+    "0 lines skipped",
+    "跳過 0 行"
+  ],
+  [
+    "nodes.import.preview.groups",
+    "组 {0} 个",
+    "{0} groups",
+    "群組 {0} 個"
+  ],
+  [
+    "nodes.import.preview.groupsZero",
+    "组 0 个",
+    "0 groups",
+    "群組 0 個"
+  ],
+  [
+    "nodes.import.preview.rules",
+    "规则 {0} 条",
+    "{0} rules",
+    "規則 {0} 條"
+  ],
+  [
+    "nodes.import.preview.rulesZero",
+    "规则 0 条",
+    "0 rules",
+    "規則 0 條"
+  ],
+  [
+    "nodes.bulk.deleteN",
+    "删除勾选（{0}）",
+    "Delete checked ({0})",
+    "刪除勾選（{0}）"
+  ],
+  [
+    "nodes.bulk.tagN",
+    "给勾选打标签（{0}）",
+    "Tag checked ({0})",
+    "給勾選加標籤（{0}）"
+  ],
+  [
+    "nodes.bulk.exportN",
+    "导出勾选（{0}）",
+    "Export checked ({0})",
+    "匯出勾選（{0}）"
+  ],
+  [
+    "nodes.empty.core",
+    "core 里还没有节点。",
+    "core has no nodes yet.",
+    "core 裡還沒有節點。"
+  ],
+  [
+    "nodes.count.total",
+    "共 {0} 个节点",
+    "{0} nodes total",
+    "共 {0} 個節點"
+  ],
+  [
+    "nodes.count.filtered",
+    "，匹配 {0} 个",
+    ", {0} matched",
+    "，符合 {0} 個"
+  ],
+  [
+    "nodes.count.selected",
+    "，勾选 {0} 个",
+    ", {0} checked",
+    "，勾選 {0} 個"
+  ],
+  [
+    "common.error.noClipboard",
+    "这个窗口拿不到剪贴板。",
+    "This window cannot reach the clipboard.",
+    "這個視窗拿不到剪貼簿。"
+  ],
+  [
+    "nodes.error.clipboardEmpty",
+    "剪贴板里没有文本。",
+    "The clipboard holds no text.",
+    "剪貼簿裡沒有文字。"
+  ],
+  [
+    "common.error.noPicker",
+    "这个窗口拿不到文件选择器。",
+    "This window cannot reach a file picker.",
+    "這個視窗拿不到檔案選擇器。"
+  ],
+  [
+    "nodes.import.pickerTitle",
+    "选择要导入的配置文件",
+    "Choose the file to import",
+    "選擇要匯入的設定檔"
+  ],
+  [
+    "nodes.import.fileEmpty",
+    "文件是空的。",
+    "The file is empty.",
+    "檔案是空的。"
+  ],
+  [
+    "nodes.import.needText",
+    "请先粘贴、输入或选择要导入的内容。",
+    "Paste, type, or pick something to import first.",
+    "請先貼上、輸入或選擇要匯入的內容。"
+  ],
+  [
+    "nodes.confirm.bulkDelete",
+    "将删除勾选的 {0} 个节点。",
+    "This deletes the {0} checked nodes.",
+    "將刪除勾選的 {0} 個節點。"
+  ],
+  [
+    "nodes.confirm.selectedCount",
+    "勾选的 {0} 个节点",
+    "{0} checked nodes",
+    "勾選的 {0} 個節點"
+  ],
+  [
+    "nodes.link.copiedN",
+    "已复制 {0} 条链接。",
+    "Copied {0} links.",
+    "已複製 {0} 條連結。"
+  ],
+  [
+    "nodes.link.copied",
+    "已复制链接。",
+    "Link copied.",
+    "已複製連結。"
+  ],
+  [
+    "nodes.confirm.deleteOne",
+    "将删除节点「{0}」。",
+    "This deletes the node \"{0}\".",
+    "將刪除節點「{0}」。"
+  ],
+  [
+    "nodes.editor.target",
+    "作用对象：{0}",
+    "Applies to: {0}",
+    "作用對象：{0}"
+  ],
+  [
+    "nodes.tag.empty",
+    "标签不能为空",
+    "A tag cannot be empty",
+    "標籤不能為空"
+  ],
+  [
+    "nodes.tag.reservedPrefix",
+    "标签不能以 sub: 开头（那是订阅自己用的）",
+    "A tag cannot start with sub: (subscriptions own that prefix)",
+    "標籤不能以 sub: 開頭（那是訂閱自己用的）"
+  ],
+  [
+    "nodes.editor.uuidHint",
+    "uuid（VMess 的用户 ID）",
+    "uuid (the VMess user id)",
+    "uuid（VMess 的使用者 ID）"
+  ],
+  [
+    "nodes.editor.xrayUnsupported",
+    "Xray 内核没有这个协议；保存后要切到 sing-box 才能启动它。",
+    "The Xray kernel has no such protocol; switch to sing-box to start it after saving.",
+    "Xray 內核沒有這個協定；儲存後要切到 sing-box 才能啟動它。"
+  ],
+  [
+    "nodes.validation.name",
+    "节点名称不能为空",
+    "A node needs a name",
+    "節點名稱不能為空"
+  ],
+  [
+    "nodes.validation.server",
+    "节点服务器不能为空",
+    "A node needs a server address",
+    "節點伺服器不能為空"
+  ],
+  [
+    "nodes.validation.port",
+    "节点端口必须在 1–65535 之间",
+    "The port must be within 1–65535",
+    "節點連接埠必須在 1–65535 之間"
+  ],
+  [
+    "nodes.validation.uuid",
+    "uuid 不能为空",
+    "uuid cannot be empty",
+    "uuid 不能為空"
+  ],
+  [
+    "nodes.validation.password",
+    "密码不能为空",
+    "The password cannot be empty",
+    "密碼不能為空"
+  ],
+  [
+    "nodes.validation.method",
+    "加密方式不能为空",
+    "The method cannot be empty",
+    "加密方式不能為空"
+  ],
+  [
+    "nodes.validation.pin",
+    "证书指纹必须是 64 位十六进制：{0}",
+    "The certificate pin must be 64 hex digits: {0}",
+    "憑證指紋必須是 64 位十六進位：{0}"
+  ],
+  [
+    "nodes.validation.alterId",
+    "alter_id 必须是 0–65535 的数字",
+    "alter_id must be a number within 0–65535",
+    "alter_id 必須是 0–65535 的數字"
+  ],
+  [
+    "routing.error.coreDown",
+    "core 未连接，读不到分流规则。",
+    "core is not connected; cannot read routing rules.",
+    "core 未連線，讀不到分流規則。"
+  ],
+  [
+    "routing.count.zero",
+    "0 条规则",
+    "0 rules",
+    "0 條規則"
+  ],
+  [
+    "routing.count.summary",
+    "{0} 条规则 · {1} 条启用",
+    "{0} rules · {1} enabled",
+    "{0} 條規則 · {1} 條啟用"
+  ],
+  [
+    "routing.test.needDomain",
+    "先填一个域名，例如 a.example.com。",
+    "Type a domain first, for example a.example.com.",
+    "先填一個網域，例如 a.example.com。"
+  ],
+  [
+    "routing.rule.viaGroup",
+    "走策略组「{0}」",
+    "Via group \"{0}\"",
+    "走策略組「{0}」"
+  ],
+  [
+    "routing.validation.name",
+    "规则名不能为空。",
+    "A rule needs a name.",
+    "規則名稱不能為空。"
+  ],
+  [
+    "routing.validation.value",
+    "条件值不能为空。",
+    "The condition value cannot be empty.",
+    "條件值不能為空。"
+  ],
+  [
+    "routing.validation.kind",
+    "先选一个条件类型。",
+    "Pick a condition type first.",
+    "先選一個條件類型。"
+  ],
+  [
+    "routing.validation.port",
+    "端口要填 1-65535 的数字。",
+    "The port must be a number within 1-65535.",
+    "連接埠要填 1-65535 的數字。"
+  ],
+  [
+    "routing.validation.group",
+    "先选一个策略组。",
+    "Pick a group first.",
+    "先選一個策略組。"
+  ],
+  [
+    "process.matchedTruncated",
+    "匹配 {0} 个，只显示前 {1} 个，输入更多字收窄",
+    "{0} matched; showing the first {1}. Type more to narrow it down",
+    "符合 {0} 個，只顯示前 {1} 個，輸入更多字縮小範圍"
+  ],
+  [
+    "process.matched",
+    "匹配 {0} 个进程",
+    "{0} processes matched",
+    "符合 {0} 個行程"
+  ],
+  [
+    "routing.move.up",
+    "上",
+    "Up",
+    "上"
+  ],
+  [
+    "routing.move.down",
+    "下",
+    "Down",
+    "下"
+  ],
+  [
+    "routing.move.edge",
+    "「{0}」已经是最{1}一条了。",
+    "\"{0}\" is already the {1} one.",
+    "「{0}」已經是最{1}一條了。"
+  ],
+  [
+    "traffic.rateNone",
+    "速率 —",
+    "Rate —",
+    "速率 —"
+  ],
+  [
+    "traffic.history.count",
+    "最近历史（{0} 个分钟点）",
+    "Recent history ({0} minute points)",
+    "最近歷史（{0} 個分鐘點）"
+  ],
+  [
+    "traffic.coreDownShort",
+    "core 未连接",
+    "core is not connected",
+    "core 未連線"
+  ],
+  [
+    "traffic.error.offline",
+    "core 没在运行或端点已失效，读不到连接与流量。",
+    "core is not running or its endpoint is stale; connections and traffic are unavailable.",
+    "core 沒在執行或端點已失效，讀不到連線與流量。"
+  ],
+  [
+    "traffic.coreDown",
+    "core 未连接。",
+    "core is not connected.",
+    "core 未連線。"
+  ],
+  [
+    "traffic.kernelStopped",
+    "内核没在运行",
+    "Kernel is not running",
+    "內核沒在執行"
+  ],
+  [
+    "traffic.empty.kernelStoppedBody",
+    "启动内核后，这里才会出现连接和流量。",
+    "Start the kernel and connections plus traffic show up here.",
+    "啟動內核後，這裡才會出現連線和流量。"
+  ],
+  [
+    "traffic.summary.stopped",
+    "内核没在运行 · 累计 ↑ — · ↓ — · 速率 —",
+    "Kernel not running · total ↑ — · ↓ — · rate —",
+    "內核沒在執行 · 累計 ↑ — · ↓ — · 速率 —"
+  ],
+  [
+    "traffic.rateBoth",
+    "速率 ↑ {0}/s · ↓ {1}/s",
+    "Rate ↑ {0}/s · ↓ {1}/s",
+    "速率 ↑ {0}/s · ↓ {1}/s"
+  ],
+  [
+    "traffic.noConnectionList",
+    "该内核不提供连接列表",
+    "This kernel provides no connection list",
+    "這個內核不提供連線清單"
+  ],
+  [
+    "traffic.xrayNoApi",
+    "Xray 没有 Clash API，读不到单条连接；这里只能看累计流量。",
+    "Xray has no Clash API, so single connections are unavailable; only totals are shown here.",
+    "Xray 沒有 Clash API，讀不到單條連線；這裡只能看累計流量。"
+  ],
+  [
+    "traffic.summary",
+    "累计 ↑ {0} · ↓ {1} · {2}",
+    "Total ↑ {0} · ↓ {1} · {2}",
+    "累計 ↑ {0} · ↓ {1} · {2}"
+  ],
+  [
+    "traffic.suffix.noList",
+    " · 该内核不提供连接列表",
+    " · this kernel provides no connection list",
+    " · 這個內核不提供連線清單"
+  ],
+  [
+    "traffic.suffix.connCount",
+    " · {0} 条连接（共 {1} 条）",
+    " · {0} connections (of {1})",
+    " · {0} 條連線（共 {1} 條）"
+  ],
+  [
+    "traffic.suffix.filter",
+    " · 过滤「{0}」",
+    " · filtered by \"{0}\"",
+    " · 過濾「{0}」"
+  ],
+  [
+    "traffic.suffix.byDomain",
+    " · 按域名聚合",
+    " · grouped by domain",
+    " · 依網域彙總"
+  ],
+  [
+    "traffic.export.none",
+    "没有可导出的连接。",
+    "No connections to export.",
+    "沒有可匯出的連線。"
+  ],
+  [
+    "traffic.export.title",
+    "导出连接 CSV",
+    "Export connections as CSV",
+    "匯出連線 CSV"
+  ],
+  [
+    "traffic.export.noPath",
+    "这个文件选择器没给本地路径，导出失败。",
+    "The file picker returned no local path; export failed.",
+    "這個檔案選擇器沒給本機路徑，匯出失敗。"
+  ],
+  [
+    "traffic.export.done",
+    "已导出 {0} 条连接到 {1}",
+    "Exported {0} connections to {1}",
+    "已匯出 {0} 條連線到 {1}"
+  ],
+  [
+    "traffic.export.failed",
+    "导出失败：{0}",
+    "Export failed: {0}",
+    "匯出失敗：{0}"
+  ],
+  [
+    "settings.kernel.noPath",
+    "core 没有给出这一种的路径",
+    "core did not report a path for this kind",
+    "core 沒有給出這一種的路徑"
+  ],
+  [
+    "settings.kernel.noKinds",
+    "core 没有列出任何内核类型。",
+    "core listed no kernel kinds.",
+    "core 沒有列出任何內核類型。"
+  ],
+  [
+    "settings.kernel.binaryNote",
+    "core 只报文件在不在（EngineBinary 没有执行位字段），所以这里不写「可执行」；版本来自内核自己的 version 输出，失败时照抄 core 原话。",
+    "core only reports whether the file exists (EngineBinary has no executable-bit field), so \"executable\" is not claimed here; the version comes from the kernel's own version output, and a failure quotes core verbatim.",
+    "core 只回報檔案在不在（EngineBinary 沒有執行位欄位），所以這裡不寫「可執行」；版本來自內核自己的 version 輸出，失敗時照抄 core 原話。"
+  ],
+  [
+    "settings.preview.target",
+    "将预览 {0} 给这个节点渲染的配置。",
+    "Will preview the {0} config rendered for this node.",
+    "將預覽 {0} 給這個節點產生的設定。"
+  ],
+  [
+    "settings.preview.needNode",
+    "预览需要先有一个节点：在节点页选一个节点（内核没跑时用上次选的那个）。",
+    "Preview needs a node first: pick one on the Nodes page (the last one chosen is used while the kernel is stopped).",
+    "預覽需要先有一個節點：在節點頁選一個節點（內核沒在執行時用上次選的那個）。"
+  ],
+  [
+    "settings.preview.unknownKind",
+    "还不知道该用哪种内核，预览先禁用。",
+    "The kernel kind is unknown, so preview is disabled.",
+    "還不知道該用哪種內核，預覽先停用。"
+  ],
+  [
+    "settings.preview.kindMissing",
+    "core 没有列出这种内核，预览先禁用。",
+    "core did not list this kernel kind, so preview is disabled.",
+    "core 沒有列出這種內核，預覽先停用。"
+  ],
+  [
+    "settings.preview.summary",
+    "内核 {0} · 节点 {1} · core 在内存里渲染，configs 目录不会被写入。",
+    "Kernel {0} · node {1} · core renders in memory; the configs directory is not written.",
+    "內核 {0} · 節點 {1} · core 在記憶體裡產生，configs 目錄不會被寫入。"
+  ],
+  [
+    "settings.loadedDefaults",
+    "已经把 core 的默认值填进表单；点「保存」才会写进 core。",
+    "core defaults were filled into the form; nothing reaches core until Save.",
+    "已經把 core 的預設值填進表單；點「儲存」才會寫進 core。"
+  ],
+  [
+    "settings.autostart.registered",
+    "开机自启当前已登记在系统里（HKCU\\{0}\\{1} 指向本程序）。",
+    "Auto-start is registered (HKCU\\{0}\\{1} points at this app).",
+    "開機自啟目前已登記在系統裡（HKCU\\{0}\\{1} 指向本程式）。"
+  ],
+  [
+    "settings.autostart.notRegistered",
+    "开机自启当前没有登记在系统里。勾上「开机自启」并保存后，壳会写 HKCU\\{0}\\{1}（值是壳自己的 exe 全路径）。",
+    "Auto-start is not registered. Tick it and save, and the shell writes HKCU\\{0}\\{1} (the shell's own full exe path).",
+    "開機自啟目前沒有登記在系統裡。勾選「開機自啟」並儲存後，殼會寫入 HKCU\\{0}\\{1}（值是殼自己的 exe 完整路徑）。"
+  ],
+  [
+    "settings.autostart.unknown",
+    "读不到开机自启的当前状态（外壳自己的注册表值读不到）。",
+    "Cannot read the current auto-start state (the shell's own registry value is unreadable).",
+    "讀不到開機自啟的目前狀態（殼自己的登錄值讀不到）。"
+  ],
+  [
+    "settings.error.coreDown",
+    "core 未连接，读不到设置。",
+    "core is not connected; cannot read settings.",
+    "core 未連線，讀不到設定。"
+  ],
+  [
+    "settings.kernel.coreDown",
+    "core 没连上，没有可读的内核路径与版本。",
+    "core is not connected; no kernel paths or versions to read.",
+    "core 沒連上，沒有可讀的內核路徑與版本。"
+  ],
+  [
+    "settings.preview.coreDown",
+    "预览要 core 现场渲染，core 没连上时禁用。",
+    "Preview needs core to render live, so it is disabled while core is down.",
+    "預覽要 core 現場產生，core 沒連上時停用。"
+  ],
+  [
+    "settings.mode.runningNote",
+    "内核正在跑的模式：{0}。上面选的是已保存的值；改了要点「保存」，再让内核重启才生效。",
+    "Mode the kernel is running: {0}. The selection above is the saved value; save it and restart the kernel to take effect.",
+    "內核正在執行的模式：{0}。上面選的是已儲存的值；改了要點「儲存」，再讓內核重新啟動才生效。"
+  ],
+  [
+    "settings.mode.stoppedNote",
+    "内核没在运行：上面选的是已保存的值，下次启动内核才生效。",
+    "Kernel is not running: the selection above is the saved value and applies the next time it starts.",
+    "內核沒在執行：上面選的是已儲存的值，下次啟動內核才生效。"
+  ],
+  [
+    "settings.sysproxy.readFailed",
+    "{0} 读不到（core 没应答 /sysproxy/system_proxy_status）",
+    "{0} unreadable (core did not answer /sysproxy/system_proxy_status)",
+    "{0} 讀不到（core 沒回應 /sysproxy/system_proxy_status）"
+  ],
+  [
+    "settings.sysproxy.coreDown",
+    "{0} 读不到（core 未连接）",
+    "{0} unreadable (core is not connected)",
+    "{0} 讀不到（core 未連線）"
+  ],
+  [
+    "settings.sysproxy.restoreNote",
+    "让 core 把注册表还原成接管前的样子；本来没接管时这次点击什么也不改，并会如实说明。",
+    "Ask core to restore the registry to its pre-takeover state; if it never took over, the click changes nothing and says so.",
+    "讓 core 把登錄檔還原成接管前的樣子；本來沒接管時這次點擊什麼也不改，並會如實說明。"
+  ],
+  [
+    "settings.sysproxy.coreDownRestore",
+    "core 未连接：还原系统代理要由 core 改注册表，先点刷新连上它。",
+    "core is not connected: restoring the system proxy needs core to edit the registry; connect it first.",
+    "core 未連線：還原系統代理要由 core 改登錄檔，先點重新整理連上它。"
+  ],
+  [
+    "settings.elevate.admin",
+    "已以管理员身份运行",
+    "Running as administrator",
+    "已以管理員身分執行"
+  ],
+  [
+    "settings.elevate.notNeeded",
+    "无需提权",
+    "No elevation needed",
+    "無需提權"
+  ],
+  [
+    "settings.elevate.alreadyAdmin",
+    "当前已经是管理员，不需要重复提权。",
+    "Already an administrator; no need to elevate again.",
+    "目前已經是管理員，不需要重複提權。"
+  ],
+  [
+    "settings.elevate.user",
+    "当前不是管理员：TUN 需要内核服务，系统代理不受影响",
+    "Not an administrator: TUN needs the kernel service; the system proxy is unaffected",
+    "目前不是管理員：TUN 需要內核服務，系統代理不受影響"
+  ],
+  [
+    "settings.elevate.uacNote",
+    "会弹 UAC 确认框；授权后本程序以管理员身份重新启动。",
+    "A UAC prompt appears; once approved the app restarts as administrator.",
+    "會跳出 UAC 確認框；授權後本程式以管理員身分重新啟動。"
+  ],
+  [
+    "settings.elevate.unknown",
+    "不知道当前是否以管理员身份运行（core 没应答）。",
+    "Cannot tell whether this runs as administrator (core did not answer).",
+    "不知道目前是否以管理員身分執行（core 沒回應）。"
+  ],
+  [
+    "settings.elevate.coreDown",
+    "core 没连上，先连上再判断。",
+    "core is not connected; connect it before asking.",
+    "core 沒連上，先連上再判斷。"
+  ],
+  [
+    "settings.hotkey.unregistered",
+    "未注册（留空即关闭这一项）",
+    "Not registered (leave empty to turn it off)",
+    "未註冊（留空即關閉這一項）"
+  ],
+  [
+    "settings.hotkey.unavailable",
+    "全局热键不可用：",
+    "Global hotkeys unavailable: ",
+    "全域熱鍵無法使用："
+  ],
+  [
+    "settings.hotkey.failedCount",
+    "有 {0} 条全局热键没注册上。{1}",
+    "{0} global hotkeys failed to register. {1}",
+    "有 {0} 條全域熱鍵沒有註冊上。{1}"
+  ],
+  [
+    "settings.tun.proxyOffNote",
+    "TUN 已打开：系统代理开关被禁用并已自动关掉（两者互斥，core 启动时会拒绝同时开）。",
+    "TUN is on: the system proxy switch is disabled and was switched off (they are exclusive; core refuses to start with both).",
+    "TUN 已開啟：系統代理開關被停用並已自動關閉（兩者互斥，core 啟動時會拒絕同時開）。"
+  ],
+  [
+    "settings.sysproxy.note",
+    "启动时接管系统代理，停止或退出时还原。",
+    "Takes over the system proxy on start and restores it on stop or quit.",
+    "啟動時接管系統代理，停止或離開時還原。"
+  ],
+  [
+    "settings.ports.invalid",
+    "生效端口：—（有端口没填对）",
+    "Effective ports: — (some port is invalid)",
+    "生效連接埠：—（有連接埠沒填對）"
+  ],
+  [
+    "settings.ports.followMixed",
+    "（跟随混合）",
+    "(follows mixed)",
+    "（跟隨混合）"
+  ],
+  [
+    "settings.ports.summary",
+    "生效端口：混合 {0} · HTTP {1}{2} · SOCKS {3}{4} · API {5}",
+    "Effective ports: mixed {0} · HTTP {1}{2} · SOCKS {3}{4} · API {5}",
+    "生效連接埠：混合 {0} · HTTP {1}{2} · SOCKS {3}{4} · API {5}"
+  ],
+  [
+    "settings.mixedPortLabel",
+    "混合端口",
+    "Mixed port",
+    "混合連接埠"
+  ],
+  [
+    "settings.apiPort",
+    "API 端口",
+    "API port",
+    "API 連接埠"
+  ],
+  [
+    "settings.validation.mixedApiSame",
+    "混合端口和 API 端口不能是同一个数字：core 会在两个端口上抢监听。",
+    "The mixed and API ports cannot be the same number: core would fight itself for both listeners.",
+    "混合連接埠和 API 連接埠不能是同一個數字：core 會在兩個連接埠上搶監聽。"
+  ],
+  [
+    "settings.validation.httpApiSame",
+    "HTTP 端口不能和 API 端口相同。",
+    "The HTTP port cannot equal the API port.",
+    "HTTP 連接埠不能和 API 連接埠相同。"
+  ],
+  [
+    "settings.validation.socksApiSame",
+    "SOCKS 端口不能和 API 端口相同。",
+    "The SOCKS port cannot equal the API port.",
+    "SOCKS 連接埠不能和 API 連接埠相同。"
+  ],
+  [
+    "settings.validation.testUrlEmpty",
+    "测速地址不能为空。",
+    "The test URL cannot be empty.",
+    "測速位址不能為空。"
+  ],
+  [
+    "settings.validation.testUrlScheme",
+    "测速地址必须以 http:// 开头（core 只接受 HTTP 探测地址）。",
+    "The test URL must start with http:// (core only accepts HTTP probe URLs).",
+    "測速位址必須以 http:// 開頭（core 只接受 HTTP 探測位址）。"
+  ],
+  [
+    "settings.testOnStartMinutes",
+    "定时测速分钟",
+    "Auto-test every (minutes)",
+    "定時測速分鐘"
+  ],
+  [
+    "settings.validation.tunProxyBoth",
+    "TUN 和系统代理不能同时开：TUN 已经在网卡层接管，系统代理只会把流量再绕回本机一遍。关掉其中一个再保存。",
+    "TUN and the system proxy cannot both be on: TUN already takes over at the adapter, and the system proxy would just route traffic back through this machine. Turn one off and save.",
+    "TUN 和系統代理不能同時開：TUN 已在網卡層接管，系統代理只會把流量再繞回本機一遍。關掉其中一個再儲存。"
+  ],
+  [
+    "settings.validation.intRequired",
+    "{0}要填一个整数数字。",
+    "{0} must be a whole number.",
+    "{0}要填一個整數數字。"
+  ],
+  [
+    "settings.validation.notNegative",
+    "{0}不能是负数（0 表示跟随混合端口）。",
+    "{0} cannot be negative (0 means follow the mixed port).",
+    "{0}不能是負數（0 表示跟隨混合連接埠）。"
+  ],
+  [
+    "settings.validation.tooLow",
+    "{0}至少 {1}：{2} 太小了（0–1023 是系统保留端口）。",
+    "{0} must be at least {1}: {2} is too low (0–1023 are reserved ports).",
+    "{0}至少 {1}：{2} 太小了（0–1023 是系統保留連接埠）。"
+  ],
+  [
+    "settings.validation.tooHigh",
+    "{0}不能超过 {1}：{2} 不是合法端口。",
+    "{0} cannot exceed {1}: {2} is not a valid port.",
+    "{0}不能超過 {1}：{2} 不是合法連接埠。"
+  ],
+  [
+    "settings.validation.outOfRange",
+    "{0}要在 {1}–{2} 之间，现在是 {3}。",
+    "{0} must be within {1}–{2}; it is {3}.",
+    "{0}要在 {1}–{2} 之間，目前是 {3}。"
+  ],
+  [
+    "settings.validation.dnsInvalid",
+    "DNS 服务器地址写错了：{0}",
+    "The DNS server address is malformed: {0}",
+    "DNS 伺服器位址寫錯了：{0}"
+  ],
+  [
+    "settings.validation.dnsLiteral",
+    "DNS 服务器要写成 IP 字面量（例如 1.1.1.1），或 tls:// / https:// 形式的地址：{0}",
+    "The DNS server must be an IP literal (for example 1.1.1.1) or a tls:// / https:// address: {0}",
+    "DNS 伺服器要寫成 IP 字面量（例如 1.1.1.1），或 tls:// / https:// 形式的位址：{0}"
+  ],
+  [
+    "settings.validation.rangeShape",
+    "{0}要写成 a-b 这样的范围，例如 100-200（两个正整数，前小后大）。",
+    "{0} must be a range like a-b, for example 100-200 (two positive integers, smaller first).",
+    "{0}要寫成 a-b 這樣的範圍，例如 100-200（兩個正整數，前小後大）。"
+  ],
+  [
+    "settings.accent.current",
+    "当前：",
+    "Current: ",
+    "目前："
+  ],
+  [
+    "settings.validation.color",
+    "这不是合法的颜色：填 #rrggbb 或 rrggbb，例如 #0ea5e9。",
+    "That is not a valid color: use #rrggbb or rrggbb, for example #0ea5e9.",
+    "這不是合法的顏色：填 #rrggbb 或 rrggbb，例如 #0ea5e9。"
+  ],
+  [
+    "settings.kernel.coreDownCheck",
+    "core 未连接，检查更新要由 core 去上游查。",
+    "core is not connected; checking for updates needs core to ask upstream.",
+    "core 未連線，檢查更新要由 core 去上游查。"
+  ],
+  [
+    "rs.error.coreDown",
+    "core 未连接，读不到规则集。",
+    "core is not connected; cannot read rule sets.",
+    "core 未連線，讀不到規則集。"
+  ],
+  [
+    "rs.geo.error.coreDown",
+    "core 未连接，读不到 geo 文件状态。",
+    "core is not connected; cannot read geo file status.",
+    "core 未連線，讀不到 geo 檔案狀態。"
+  ],
+  [
+    "rs.count.zero",
+    "0 个规则集",
+    "0 rule sets",
+    "0 個規則集"
+  ],
+  [
+    "rs.count.summary",
+    "{0} 个规则集（本地 {1} · 远程 {2}）· 共 {3} 条",
+    "{0} rule sets ({1} local · {2} remote) · {3} entries",
+    "{0} 個規則集（本機 {1} · 遠端 {2}）· 共 {3} 筆"
+  ],
+  [
+    "rs.geo.notReported",
+    "core 还没报告 geo 文件。",
+    "core has not reported geo files yet.",
+    "core 還沒回報 geo 檔案。"
+  ],
+  [
+    "rs.geo.readyCount",
+    "{0}/{1} 个文件已就绪",
+    "{0}/{1} files ready",
+    "{0}/{1} 個檔案已就緒"
+  ],
+  [
+    "rs.validation.nameEmpty",
+    "规则集名称不能为空。",
+    "A rule set needs a name.",
+    "規則集名稱不能為空。"
+  ],
+  [
+    "rs.validation.urlScheme",
+    "下载地址必须 http:// 或 https:// 开头；地址留空才是本地集。",
+    "The download URL must start with http:// or https://; only an empty URL makes a local set.",
+    "下載位址必須以 http:// 或 https:// 開頭；位址留空才是本機集。"
+  ],
+  [
+    "rs.sets.editBody",
+    "编辑「{0}」的正文",
+    "Edit the body of \"{0}\"",
+    "編輯「{0}」的正文"
+  ],
+  [
+    "rs.sets.bodyNote1",
+    "这个集现在有 {0} 条。core 不提供「读回正文」的通道，",
+    "This set has {0} entries. core offers no way to read the body back,",
+    "這個集目前有 {0} 筆。core 不提供「讀回正文」的通道，"
+  ],
+  [
+    "rs.sets.bodyNote2",
+    "所以这里从空白开始；保存会把当前正文整份替换掉，不是追加。",
+    "so this starts blank; saving replaces the whole body rather than appending.",
+    "所以這裡從空白開始；儲存會把目前正文整份取代，不是附加。"
+  ],
+  [
+    "rs.sets.bodyFormat",
+    "一行一条，支持 example.com / full:www.example.com / 1.2.3.0/24。",
+    "One per line; example.com, full:www.example.com and 1.2.3.0/24 are supported.",
+    "一行一筆，支援 example.com / full:www.example.com / 1.2.3.0/24。"
+  ],
+  [
+    "rs.sets.renameTo",
+    "改名「{0}」",
+    "Rename \"{0}\"",
+    "重新命名「{0}」"
+  ],
+  [
+    "rs.validation.remoteUrlScheme",
+    "远程集的下载地址必须 http:// 或 https:// 开头。",
+    "A remote set's download URL must start with http:// or https://.",
+    "遠端集的下載位址必須以 http:// 或 https:// 開頭。"
+  ],
+  [
+    "logs.error.coreDown",
+    "core 未连接，读不到内核日志。",
+    "core is not connected; cannot read kernel logs.",
+    "core 未連線，讀不到內核記錄。"
+  ],
+  [
+    "logs.emptyFile",
+    "文件是空的（内核还没写过日志，或日志被清空了）。",
+    "The file is empty (the kernel has not logged yet, or the log was cleared).",
+    "檔案是空的（內核還沒寫過記錄，或記錄被清空了）。"
+  ],
+  [
+    "logs.noMatch",
+    "没有匹配的行。换个关键词，或者清空过滤框看全部。",
+    "No matching lines. Try another keyword, or clear the filter to see everything.",
+    "沒有符合的列。換個關鍵字，或者清空過濾框看全部。"
+  ],
+  [
+    "logs.keepTail",
+    "只保留最近 {0} 行",
+    "Keeping only the last {0} lines",
+    "只保留最近 {0} 列"
+  ],
+  [
+    "logs.copyEmpty",
+    "屏上没有可复制的行。",
+    "There is nothing to copy on screen.",
+    "畫面上沒有可複製的列。"
+  ],
+  [
+    "logs.copyFailed",
+    "复制失败：{0}",
+    "Copy failed: {0}",
+    "複製失敗：{0}"
+  ],
+  [
+    "home.probe.coreDown",
+    "core 还没连上，没有可测的通道。",
+    "core is not connected yet; there is nothing to probe.",
+    "core 還沒連上，沒有可測的通道。"
+  ],
+  [
+    "home.engine.runningNote",
+    "内核在跑。延迟是一次往返，带宽是下载测速（可能十几秒）。",
+    "Kernel is running. Latency is one round trip; bandwidth is a download test (may take a dozen seconds).",
+    "內核在執行。延遲是一次往返，頻寬是下載測速（可能十幾秒）。"
+  ],
+  [
+    "home.engine.coreNotRunning",
+    "core 未运行：先启动 x-matrix.exe --serve",
+    "core is not running: start x-matrix.exe --serve first",
+    "core 未執行：先啟動 x-matrix.exe --serve"
+  ],
+  [
+    "home.engine.nodeMissing",
+    "core 报告正在运行，但在 /nodes 里找不到这个节点",
+    "core reports it is running, but /nodes has no such node",
+    "core 回報正在執行，但在 /nodes 裡找不到這個節點"
+  ],
+  [
+    "home.engine.pickNode",
+    "在节点页选一个节点，然后启动内核",
+    "Pick a node on the Nodes page, then start the kernel",
+    "在節點頁選一個節點，然後啟動內核"
+  ],
+  [
+    "home.engine.waitingEndpoint",
+    "等待 core 的 core.endpoint 出现。",
+    "Waiting for core.endpoint to appear.",
+    "等待 core 的 core.endpoint 出現。"
+  ],
+  [
+    "home.engine.usingNode",
+    "正在使用 {0}；停止后可切换节点或引擎。",
+    "Using {0}; stop first to switch node or engine.",
+    "正在使用 {0}；停止後可切換節點或內核。"
+  ],
+  [
+    "home.engine.startStopNote",
+    "启动会拉起已选节点；停止会释放系统代理。",
+    "Start brings up the selected node; stop releases the system proxy.",
+    "啟動會拉起已選節點；停止會釋放系統代理。"
+  ],
+  [
+    "litemode.workingSet",
+    "工作集收缩：{0} MB → {1} MB（释放 {2} MB）。",
+    "Working set trimmed: {0} MB → {1} MB ({2} MB released).",
+    "工作集縮減：{0} MB → {1} MB（釋放 {2} MB）。"
+  ],
+  [
+    "hotkey.noHandle",
+    "拿不到主窗口句柄，无法注册全局热键",
+    "Cannot get the main window handle, so global hotkeys were not registered",
+    "拿不到主視窗控制代碼，無法註冊全域熱鍵"
+  ],
+  [
+    "hotkey.unregisteredNoHandle",
+    "未注册（拿不到主窗口句柄）",
+    "Not registered (no main window handle)",
+    "未註冊（拿不到主視窗控制代碼）"
+  ],
+  [
+    "hotkey.unregisteredInit",
+    "未注册（初始化失败：{0}）",
+    "Not registered (setup failed: {0})",
+    "未註冊（初始化失敗：{0}）"
+  ],
+  [
+    "hotkey.actionFailed",
+    "快捷键执行失败：{0}",
+    "Hotkey action failed: {0}",
+    "熱鍵執行失敗：{0}"
+  ],
+  [
+    "common.coreDownFirstRefresh",
+    "core 未连接，先点刷新。",
+    "core is not connected; refresh first.",
+    "core 未連線，先點重新整理。"
+  ],
+  [
+    "hotkey.noNode",
+    "没有可用的节点：先在节点页选一个，再按快捷键启停。",
+    "No usable node: pick one on the Nodes page, then use the hotkey.",
+    "沒有可用的節點：先在節點頁選一個，再按熱鍵啟停。"
+  ],
+  [
+    "hotkey.startingKernel",
+    "快捷键启动内核（{0}）…",
+    "Hotkey is starting the kernel ({0})…",
+    "熱鍵啟動內核（{0}）…"
+  ],
+  [
+    "hotkey.noSettings",
+    "还没读到设置，先点刷新再切模式。",
+    "Settings are not loaded yet; refresh before switching mode.",
+    "還沒讀到設定，先點重新整理再切模式。"
+  ],
+  [
+    "hotkey.modeSwitchedRunning",
+    "已切到代理模式 {0}，内核已按新配置重启（{1} · pid {2}）。",
+    "Switched to proxy mode {0}; the kernel restarted with the new config ({1} · pid {2}).",
+    "已切到代理模式 {0}，內核已依新設定重新啟動（{1} · pid {2}）。"
+  ],
+  [
+    "hotkey.modeSwitchedSaved",
+    "已切到代理模式 {0}（内核没在跑，只落盘，下次启动生效）。",
+    "Switched to proxy mode {0} (the kernel is not running; saved for the next start).",
+    "已切到代理模式 {0}（內核沒在執行，只寫入磁碟，下次啟動生效）。"
+  ],
+  [
+    "hotkey.modeFailed",
+    "切换模式失败：{0}",
+    "Switching mode failed: {0}",
+    "切換模式失敗：{0}"
+  ],
+  [
+    "elevate.noExe",
+    "找不到本程序的可执行文件路径，无法提权重启。",
+    "Cannot find this app's executable path, so it cannot restart elevated.",
+    "找不到本程式的執行檔路徑，無法提權重新啟動。"
+  ],
+  [
+    "elevate.cancelled",
+    "你取消了 UAC 授权，程序继续以普通权限运行（TUN 仍然不可用）。",
+    "UAC was cancelled; the app keeps running as a standard user (TUN stays unavailable).",
+    "你取消了 UAC 授權，程式繼續以一般權限執行（TUN 仍然不可用）。"
+  ],
+  [
+    "elevate.failed",
+    "提权重启失败（{0}: {1}），程序继续以普通权限运行。",
+    "Elevated restart failed ({0}: {1}); the app keeps running as a standard user.",
+    "提權重新啟動失敗（{0}: {1}），程式繼續以一般權限執行。"
+  ],
+  [
+    "tray.nodeSetNext",
+    "已把 {0} 设为下次启动的节点。",
+    "Set {0} as the node for the next start.",
+    "已把 {0} 設為下次啟動的節點。"
+  ],
+  [
+    "tray.nodeSwitched",
+    "已切换到 {0}，内核（{1}）按新节点重载。",
+    "Switched to {0}; the kernel ({1}) reloaded with the new node.",
+    "已切換到 {0}，內核（{1}）依新節點重新載入。"
+  ],
+  [
+    "tray.log.nodeSaved",
+    "托盘：last_node_id={0}（{1}），内核没在跑",
+    "Tray: last_node_id={0} ({1}), kernel not running",
+    "托盤：last_node_id={0}（{1}），內核沒在執行"
+  ],
+  [
+    "tray.log.nodeReloaded",
+    "托盘：last_node_id={0}（{1}），内核 {2} 已重载",
+    "Tray: last_node_id={0} ({1}), kernel {2} reloaded",
+    "托盤：last_node_id={0}（{1}），內核 {2} 已重新載入"
+  ],
+  [
+    "litemode.label",
+    "精简模式",
+    "Lite mode",
+    "精簡模式"
+  ],
+  [
+    "core.notStarting",
+    "core 起不来。",
+    "core will not start.",
+    "core 起不來。"
+  ],
+  [
+    "core.connectedButFailed",
+    "连上了 {0} 但请求失败：{1}",
+    "Connected to {0} but the request failed: {1}",
+    "連上了 {0} 但請求失敗：{1}"
+  ],
+  [
+    "core.innerError",
+    "（内层：{0}）",
+    " (inner: {0})",
+    "（內層：{0}）"
+  ],
+  [
+    "status.mixedSuffix",
+    " · 混合端口 {0}",
+    " · mixed port {0}",
+    " · 混合連接埠 {0}"
+  ],
+  [
+    "core.noEndpoint",
+    "core.endpoint 未找到",
+    "core.endpoint not found",
+    "找不到 core.endpoint"
+  ],
+  [
+    "sysproxy.readFailed",
+    "读系统代理状态失败（core 原文）：{0}",
+    "Reading the system proxy state failed (core's words): {0}",
+    "讀取系統代理狀態失敗（core 原文）：{0}"
+  ],
+  [
+    "settings.savedHeader",
+    "已保存。core 回读：",
+    "Saved. core reads back: ",
+    "已儲存。core 讀回："
+  ],
+  [
+    "settings.savedPorts",
+    "生效端口 混合 {0} · HTTP {1} · SOCKS {2}；",
+    "effective ports mixed {0} · HTTP {1} · SOCKS {2}; ",
+    "生效連接埠 混合 {0} · HTTP {1} · SOCKS {2}；"
+  ],
+  [
+    "settings.savedAutostart",
+    "壳自启（X-Matrix Desktop）：",
+    "shell auto-start (X-Matrix Desktop): ",
+    "殼自啟（X-Matrix Desktop）："
+  ],
+  [
+    "settings.savedAutostartWritten",
+    "已写 HKCU\\{0}\\{1}（值 {2}）",
+    "wrote HKCU\\{0}\\{1} (value {2})",
+    "已寫入 HKCU\\{0}\\{1}（值 {2}）"
+  ],
+  [
+    "settings.savedAutostartFailed",
+    "写 HKCU\\{0}\\{1} 失败（{2}）",
+    "writing HKCU\\{0}\\{1} failed ({2})",
+    "寫入 HKCU\\{0}\\{1} 失敗（{2}）"
+  ],
+  [
+    "settings.savedAutoStart",
+    "，core 的 auto_start={0}（Tauri 版自启 X-Matrix 值，壳不改）。",
+    ", and core's auto_start={0} (the Tauri build's X-Matrix value; the shell leaves it alone).",
+    "，core 的 auto_start={0}（Tauri 版自啟 X-Matrix 值，殼不改）。"
+  ],
+  [
+    "settings.saveFailed",
+    "保存失败：{0}",
+    "Saving failed: {0}",
+    "儲存失敗：{0}"
+  ],
+  [
+    "settings.reloaded",
+    "已重新读取 core 的设置。",
+    "Re-read core's settings.",
+    "已重新讀取 core 的設定。"
+  ],
+  [
+    "settings.reloadFailed",
+    "重新读取失败：{0}",
+    "Re-reading failed: {0}",
+    "重新讀取失敗：{0}"
+  ],
+  [
+    "settings.noNodeForRestart",
+    "没有可用的节点：先在节点页选一个，再让内核按新设置重启。",
+    "No usable node: pick one on the Nodes page, then let the kernel restart with the new settings.",
+    "沒有可用的節點：先在節點頁選一個，再讓內核依新設定重新啟動。"
+  ],
+  [
+    "settings.restarted",
+    "内核已按新设置重启（{0} · 节点 {1} · pid {2} · ",
+    "Kernel restarted with the new settings ({0} · node {1} · pid {2} · ",
+    "內核已依新設定重新啟動（{0} · 節點 {1} · pid {2} · "
+  ],
+  [
+    "settings.restartedMode",
+    "代理模式 {0}）。",
+    "proxy mode {0}).",
+    "代理模式 {0}）。"
+  ],
+  [
+    "settings.restartedSource",
+    "这条来自 core 回读的 /status，不是壳的推断。",
+    "This comes from core's /status read-back, not from the shell's own guess.",
+    "這條來自 core 讀回的 /status，不是殼的推斷。"
+  ],
+  [
+    "settings.restartFailed",
+    "重启内核失败：{0}",
+    "Restarting the kernel failed: {0}",
+    "重新啟動內核失敗：{0}"
+  ],
+  [
+    "sysproxy.stillTaken",
+    "core 仍报「由 X-Matrix 接管」：这次点击没有还原成功。",
+    "core still reports \"taken over by X-Matrix\": this click did not restore it.",
+    "core 仍回報「由 X-Matrix 接管」：這次點擊沒有還原成功。"
+  ],
+  [
+    "sysproxy.restored",
+    "已还原系统代理：注册表回到了接管前的样子。",
+    "System proxy restored: the registry is back to how it was before the takeover.",
+    "已還原系統代理：登錄檔回到接管前的樣子。"
+  ],
+  [
+    "sysproxy.clearedStale",
+    "已清除残留的系统代理：它指向 {0}，而那个端口已经没有进程在听，",
+    "Cleared a stale system proxy: it pointed at {0}, where nothing listens any more,",
+    "已清除殘留的系統代理：它指向 {0}，而那個連接埠已經沒有行程在聽，"
+  ],
+  [
+    "sysproxy.clearedWhy",
+    "所以恢复成直连；接管前的设置本来就是它，回不到比这更早的样子。",
+    "so it went back to direct; the pre-takeover setting was already this, and there is nothing older to return to.",
+    "所以恢復成直連；接管前的設定本來就是它，回不到比這更早的樣子。"
+  ],
+  [
+    "sysproxy.wasOff",
+    "系统代理本来就是关着的，这次点击没有改动注册表。",
+    "The system proxy was already off; this click left the registry untouched.",
+    "系統代理本來就是關著的，這次點擊沒有改動登錄檔。"
+  ],
+  [
+    "sysproxy.notOurs",
+    "系统代理仍指向 {0}，不是本程序写的——没有动它。",
+    "The system proxy still points at {0}, which this app did not write — it was left alone.",
+    "系統代理仍指向 {0}，不是本程式寫的——沒有動它。"
+  ],
+  [
+    "sysproxy.released",
+    "已放开系统代理。",
+    "Released the system proxy.",
+    "已放開系統代理。"
+  ],
+  [
+    "sysproxy.readback",
+    "core 回读：接管={0}、系统代理={1}、",
+    "core reads back: takeover={0}, system proxy={1}, ",
+    "core 讀回：接管={0}、系統代理={1}、"
+  ],
+  [
+    "sysproxy.server",
+    "ProxyServer={0}。",
+    "ProxyServer={0}.",
+    "ProxyServer={0}。"
+  ],
+  [
+    "sysproxy.restoreFailed",
+    "还原失败：{0}",
+    "Restoring failed: {0}",
+    "還原失敗：{0}"
+  ],
+  [
+    "about.update.coreDown",
+    "core 未连接：问版本要先连上 core。",
+    "core is not connected: asking for the version needs core.",
+    "core 未連線：問版本要先連上 core。"
+  ],
+  [
+    "about.exitIp.coreDown",
+    "core 未连接：出口 IP 要 core 去问。",
+    "core is not connected: the exit IP must be asked by core.",
+    "core 未連線：出口 IP 要 core 去問。"
+  ],
+  [
+    "about.exitIp.failed",
+    "问不到出口 IP：{0}",
+    "Cannot get the exit IP: {0}",
+    "問不到出口 IP：{0}"
+  ],
+  [
+    "about.update.timeout",
+    "检查更新超时（20 秒）：这个包不等它，其余内容已经写好了。",
+    "The update check timed out (20 s): this panel does not wait for it; everything else is already filled in.",
+    "檢查更新逾時（20 秒）：這個面板不等它，其餘內容已經寫好了。"
+  ],
+  [
+    "home.noNode",
+    "没有可选节点：先给当前配置加节点。",
+    "No node to pick: add one to this profile first.",
+    "沒有可選節點：先給目前設定檔加節點。"
+  ],
+  [
+    "home.starting",
+    "正在启动 {0}（{1}）…",
+    "Starting {0} ({1})…",
+    "正在啟動 {0}（{1}）…"
+  ],
+  [
+    "home.stopping",
+    "正在停止内核…",
+    "Stopping the kernel…",
+    "正在停止內核…"
+  ],
+  [
+    "home.nodeDeleted",
+    "{0}（节点已删除）",
+    "{0} (node deleted)",
+    "{0}（節點已刪除）"
+  ],
+  [
+    "groups.status.creating",
+    "正在新建策略组…",
+    "Creating a group…",
+    "正在建立策略組…"
+  ],
+  [
+    "groups.status.created",
+    "已新建策略组「{0}」（{1}，{2} 个成员）。",
+    "Created group \"{0}\" ({1}, {2} members).",
+    "已建立策略組「{0}」（{1}，{2} 個成員）。"
+  ],
+  [
+    "groups.status.saving",
+    "正在保存策略组…",
+    "Saving the group…",
+    "正在儲存策略組…"
+  ],
+  [
+    "groups.status.saved",
+    "已保存策略组「{0}」。",
+    "Saved group \"{0}\".",
+    "已儲存策略組「{0}」。"
+  ],
+  [
+    "groups.status.toggled",
+    "已切换「{0}」的启用状态。",
+    "Toggled \"{0}\".",
+    "已切換「{0}」的啟用狀態。"
+  ],
+  [
+    "groups.status.exitSet",
+    "已把「{0}」的出口切到「{1}」。",
+    "Switched \"{0}\"'s exit to \"{1}\".",
+    "已把「{0}」的出口切到「{1}」。"
+  ],
+  [
+    "groups.status.exitFailed",
+    "切换成员失败：{0}",
+    "Switching members failed: {0}",
+    "切換成員失敗：{0}"
+  ],
+  [
+    "groups.status.testing",
+    "正在测「{0}」的整组延迟…",
+    "Testing the whole group \"{0}\"…",
+    "正在測「{0}」的整組延遲…"
+  ],
+  [
+    "groups.status.delayDetail",
+    "「{0}」整组延迟 {1} ms（core 只给整组一个数，不拆分到成员）。",
+    "Group \"{0}\" latency {1} ms (core reports one number for the whole group, not per member).",
+    "「{0}」整組延遲 {1} ms（core 只給整組一個數字，不拆分到成員）。"
+  ],
+  [
+    "groups.status.delay",
+    "「{0}」整组延迟 {1} ms",
+    "Group \"{0}\" latency {1} ms",
+    "「{0}」整組延遲 {1} ms"
+  ],
+  [
+    "groups.status.delayFailed",
+    "测不到：{0}",
+    "No result: {0}",
+    "測不到：{0}"
+  ],
+  [
+    "groups.status.delayError",
+    "测组延迟失败：{0}",
+    "Group latency test failed: {0}",
+    "測群組延遲失敗：{0}"
+  ],
+  [
+    "groups.status.deleted",
+    "已删除策略组「{0}」；指向它的规则已改回当前节点。",
+    "Deleted group \"{0}\"; rules that pointed at it now use the current node.",
+    "已刪除策略組「{0}」；指向它的規則已改回目前節點。"
+  ],
+  [
+    "common.deleteFailedDetail",
+    "删除失败：{0}",
+    "Delete failed: {0}",
+    "刪除失敗：{0}"
+  ],
+  [
+    "common.switchFailed",
+    "切换失败：{0}",
+    "Switching failed: {0}",
+    "切換失敗：{0}"
+  ],
+  [
+    "common.updateFailed",
+    "更新失败：{0}",
+    "Update failed: {0}",
+    "更新失敗：{0}"
+  ],
+  [
+    "traffic.status.coreDownClose",
+    "core 未连接，断不开连接。",
+    "core is not connected; connections cannot be closed.",
+    "core 未連線，斷不開連線。"
+  ],
+  [
+    "traffic.status.closed",
+    "已断开这条连接。",
+    "Closed this connection.",
+    "已斷開這條連線。"
+  ],
+  [
+    "traffic.status.closeFailed",
+    "断开失败：{0}",
+    "Closing failed: {0}",
+    "斷開失敗：{0}"
+  ],
+  [
+    "traffic.status.noneToClose",
+    "当前没有可断开的连接。",
+    "There is no connection to close.",
+    "目前沒有可斷開的連線。"
+  ],
+  [
+    "traffic.status.closeAll",
+    "已请求断开 {0} 条连接。",
+    "Requested closing {0} connections.",
+    "已請求斷開 {0} 條連線。"
+  ],
+  [
+    "traffic.status.closeAllFailed",
+    "断开全部失败：{0}",
+    "Closing all failed: {0}",
+    "斷開全部失敗：{0}"
+  ],
+  [
+    "traffic.status.coreDownClear",
+    "core 未连接，清不了历史。",
+    "core is not connected; history cannot be cleared.",
+    "core 未連線，清不了歷史。"
+  ],
+  [
+    "traffic.status.historyCleared",
+    "已清空流量历史；内核还在跑的话，下一分钟重新开始记录。",
+    "Traffic history cleared; if the kernel is still running it starts recording again next minute.",
+    "已清空流量歷史；內核還在執行的話，下一分鐘重新開始記錄。"
+  ],
+  [
+    "traffic.status.clearFailed",
+    "清空失败：{0}",
+    "Clearing failed: {0}",
+    "清空失敗：{0}"
+  ],
+  [
+    "logs.status.readFailed",
+    "读日志失败：{0}",
+    "Reading logs failed: {0}",
+    "讀取記錄失敗：{0}"
+  ],
+  [
+    "logs.status.tailFailed",
+    "追尾失败：{0}",
+    "Tailing failed: {0}",
+    "追蹤失敗：{0}"
+  ],
+  [
+    "logs.status.coreDown",
+    "core 未连接，清不了日志。",
+    "core is not connected; logs cannot be cleared.",
+    "core 未連線，清不了記錄。"
+  ],
+  [
+    "logs.status.cleared",
+    "已清空 {0} 日志。",
+    "Cleared the {0} log.",
+    "已清空 {0} 記錄。"
+  ],
+  [
+    "sub.status.coreDownList",
+    "core 未连接，先点刷新列表。",
+    "core is not connected; refresh the list first.",
+    "core 未連線，先點重新整理清單。"
+  ],
+  [
+    "sub.status.saved",
+    "已保存订阅「{0}」。",
+    "Saved subscription \"{0}\".",
+    "已儲存訂閱「{0}」。"
+  ],
+  [
+    "sub.status.saveNote",
+    "改名前缀与包含/排除只在下一次拉取时生效，已有节点不会改名或删除。",
+    "Rename prefix and include/exclude take effect on the next fetch; existing nodes are neither renamed nor deleted.",
+    "改名前綴與包含/排除只在下一次拉取時生效，已有節點不會改名或刪除。"
+  ],
+  [
+    "sub.status.createdMissing",
+    "已创建，但 core 返回的列表里找不到新增项；点「更新」手动拉一次。",
+    "Created, but the list core returned does not contain the new entry; press Update to fetch manually.",
+    "已建立，但 core 回傳的清單裡找不到新增項；點「更新」手動拉一次。"
+  ],
+  [
+    "sub.status.undoNote",
+    "（这条订阅已建出来，但设置没写进去，也删不掉：{0}）",
+    " (this subscription exists but the settings write failed and it cannot be deleted either: {0})",
+    "（這條訂閱已建立出來，但設定沒寫進去，也刪不掉：{0}）"
+  ],
+  [
+    "sub.status.added",
+    "已添加「{0}」；正在按地址拉取…",
+    "Added \"{0}\"; fetching from its URL…",
+    "已新增「{0}」；正在依位址拉取…"
+  ],
+  [
+    "sub.status.coreDownDue",
+    "core 未连接，无法检查到期订阅。",
+    "core is not connected; due subscriptions cannot be checked.",
+    "core 未連線，無法檢查到期訂閱。"
+  ],
+  [
+    "sub.status.checkingDue",
+    "正在检查到期订阅…",
+    "Checking due subscriptions…",
+    "正在檢查到期訂閱…"
+  ],
+  [
+    "sub.status.dueFailed",
+    "检查到期失败：{0}",
+    "Checking due subscriptions failed: {0}",
+    "檢查到期失敗：{0}"
+  ],
+  [
+    "sub.status.rowUpdated",
+    "「{0}」更新了 {1} 个节点",
+    "\"{0}\" updated {1} nodes",
+    "「{0}」更新了 {1} 個節點"
+  ],
+  [
+    "sub.status.rowFailed",
+    "「{0}」失败：{1}",
+    "\"{0}\" failed: {1}",
+    "「{0}」失敗：{1}"
+  ],
+  [
+    "sub.status.rowNoResult",
+    "「{0}」这次没有结果：core 没返回它，也没记下错误。",
+    "\"{0}\" produced no result: core did not return it and recorded no error.",
+    "「{0}」這次沒有結果：core 沒回傳它，也沒記下錯誤。"
+  ],
+  [
+    "sub.status.coreDownToggle",
+    "core 未连接，无法切换订阅。",
+    "core is not connected; the subscription cannot be toggled.",
+    "core 未連線，無法切換訂閱。"
+  ],
+  [
+    "sub.status.enabled",
+    "已启用订阅「{0}」。",
+    "Enabled subscription \"{0}\".",
+    "已啟用訂閱「{0}」。"
+  ],
+  [
+    "sub.status.coreDownUpdate",
+    "core 未连接，无法更新订阅。",
+    "core is not connected; the subscription cannot be updated.",
+    "core 未連線，無法更新訂閱。"
+  ],
+  [
+    "sub.status.newNodes",
+    "新导入 {0} 个节点",
+    "{0} new nodes",
+    "新匯入 {0} 個節點"
+  ],
+  [
+    "sub.status.replaced",
+    "替换掉 {0} 个旧节点",
+    "{0} old nodes replaced",
+    "取代掉 {0} 個舊節點"
+  ],
+  [
+    "sub.status.filtered",
+    "按名字过滤 {0} 个",
+    "{0} filtered out by name",
+    "依名稱過濾 {0} 個"
+  ],
+  [
+    "sub.status.unparsed",
+    "{0} 行解析不了",
+    "{0} lines could not be parsed",
+    "{0} 行解析不了"
+  ],
+  [
+    "sub.status.updated",
+    "「{0}」更新完成：{1}",
+    "\"{0}\" updated: {1}",
+    "「{0}」更新完成：{1}"
+  ],
+  [
+    "sub.status.updateFailed",
+    "「{0}」更新失败：{1}",
+    "\"{0}\" failed to update: {1}",
+    "「{0}」更新失敗：{1}"
+  ],
+  [
+    "sub.status.coreDownDelete",
+    "core 未连接，无法删除订阅。",
+    "core is not connected; the subscription cannot be deleted.",
+    "core 未連線，無法刪除訂閱。"
+  ],
+  [
+    "sub.status.deleted",
+    "已删除订阅「{0}」及其导入的节点。",
+    "Deleted subscription \"{0}\" and the nodes it imported.",
+    "已刪除訂閱「{0}」及其匯入的節點。"
+  ],
+  [
+    "profiles.status.created",
+    "已新建空配置「{0}」。它还没有节点：先有节点再切换，否则内核会停。",
+    "Created empty profile \"{0}\". It has no nodes yet; add some before switching, or the kernel will stop.",
+    "已建立空設定檔「{0}」。它還沒有節點：先有節點再切換，否則內核會停。"
+  ],
+  [
+    "profiles.status.renamed",
+    "已把「{0}」改名为「{1}」。",
+    "Renamed \"{0}\" to \"{1}\".",
+    "已把「{0}」重新命名為「{1}」。"
+  ],
+  [
+    "profiles.status.coreDownDelete",
+    "core 未连接，无法删除配置。",
+    "core is not connected; the profile cannot be deleted.",
+    "core 未連線，無法刪除設定檔。"
+  ],
+  [
+    "profiles.status.deleted",
+    "已删除配置「{0}」。",
+    "Deleted profile \"{0}\".",
+    "已刪除設定檔「{0}」。"
+  ],
+  [
+    "profiles.status.coreDownSwitch",
+    "core 未连接，无法切换配置。",
+    "core is not connected; the profile cannot be switched.",
+    "core 未連線，無法切換設定檔。"
+  ],
+  [
+    "profiles.status.switching",
+    "正在切换到「{0}」…",
+    "Switching to \"{0}\"…",
+    "正在切換到「{0}」…"
+  ],
+  [
+    "profiles.status.switched",
+    "已切换到「{0}」",
+    "Switched to \"{0}\"",
+    "已切換到「{0}」"
+  ],
+  [
+    "profiles.status.kernelRestarted",
+    "内核已按新配置重启",
+    "The kernel restarted with the new profile",
+    "內核已依新設定檔重新啟動"
+  ],
+  [
+    "profiles.status.kernelStopped",
+    "内核已停止（这套配置没有可启动的节点）",
+    "The kernel was stopped (this profile has no node to start)",
+    "內核已停止（這套設定檔沒有可啟動的節點）"
+  ],
+  [
+    "profiles.status.mergeSaved",
+    "已保存「{0}」的合并覆盖（{1} 行）。",
+    "Saved the merge overlay for \"{0}\" ({1} lines).",
+    "已儲存「{0}」的合併覆蓋（{1} 行）。"
+  ],
+  [
+    "profiles.status.mergeCleared",
+    "已清空「{0}」的合并覆盖。",
+    "Cleared the merge overlay for \"{0}\".",
+    "已清空「{0}」的合併覆蓋。"
+  ],
+  [
+    "routing.status.coreDownProcess",
+    "core 未连接，读不到进程列表。",
+    "core is not connected; cannot read the process list.",
+    "core 未連線，讀不到行程清單。"
+  ],
+  [
+    "routing.status.saved",
+    "已保存规则「{0}」。",
+    "Saved rule \"{0}\".",
+    "已儲存規則「{0}」。"
+  ],
+  [
+    "routing.status.coreDownTest",
+    "core 未连接，无法测试域名。",
+    "core is not connected; the domain cannot be tested.",
+    "core 未連線，無法測試網域。"
+  ],
+  [
+    "routing.status.testFailed",
+    "测试失败：{0}",
+    "Test failed: {0}",
+    "測試失敗：{0}"
+  ],
+  [
+    "routing.status.coreDownMove",
+    "core 未连接，无法调整顺序。",
+    "core is not connected; the order cannot be changed.",
+    "core 未連線，無法調整順序。"
+  ],
+  [
+    "routing.status.moveFailed",
+    "调整顺序失败：{0}",
+    "Reordering failed: {0}",
+    "調整順序失敗：{0}"
+  ],
+  [
+    "routing.status.coreDownToggle",
+    "core 未连接，无法停用规则。",
+    "core is not connected; the rule cannot be disabled.",
+    "core 未連線，無法停用規則。"
+  ],
+  [
+    "routing.status.coreDownDelete",
+    "core 未连接，无法删除规则。",
+    "core is not connected; the rule cannot be deleted.",
+    "core 未連線，無法刪除規則。"
+  ],
+  [
+    "routing.status.deleted",
+    "已删除规则「{0}」。",
+    "Deleted rule \"{0}\".",
+    "已刪除規則「{0}」。"
+  ],
+  [
+    "rs.status.localCreated",
+    "已新建本地集「{0}」：用「编辑正文」往里填域名或 IP。",
+    "Created local set \"{0}\": use Edit body to fill in domains or IPs.",
+    "已建立本機集「{0}」：用「編輯正文」往裡填網域或 IP。"
+  ],
+  [
+    "rs.status.remoteCreated",
+    "已新建远程集「{0}」：点「刷新」把列表拉下来。",
+    "Created remote set \"{0}\": press Refresh to pull the list down.",
+    "已建立遠端集「{0}」：點「重新整理」把清單拉下來。"
+  ],
+  [
+    "rs.status.coreDownToggle",
+    "core 未连接，无法停用规则集。",
+    "core is not connected; the rule set cannot be disabled.",
+    "core 未連線，無法停用規則集。"
+  ],
+  [
+    "rs.status.coreDownUpdate",
+    "core 未连接，无法更新规则集。",
+    "core is not connected; the rule set cannot be updated.",
+    "core 未連線，無法更新規則集。"
+  ],
+  [
+    "rs.status.fetching",
+    "正在拉取「{0}」的列表…",
+    "Fetching the list for \"{0}\"…",
+    "正在拉取「{0}」的清單…"
+  ],
+  [
+    "rs.status.updated",
+    "已更新「{0}」：{1} · {2}",
+    "Updated \"{0}\": {1} · {2}",
+    "已更新「{0}」：{1} · {2}"
+  ],
+  [
+    "rs.status.coreNote",
+    "（core 记录了：{0}）",
+    " (core recorded: {0})",
+    "（core 記錄了：{0}）"
+  ],
+  [
+    "rs.status.updateFailed",
+    "更新规则集失败：{0}",
+    "Updating the rule set failed: {0}",
+    "更新規則集失敗：{0}"
+  ],
+  [
+    "rs.status.bodySaved",
+    "已整份替换「{0}」的正文：现在 {1} 条。",
+    "Replaced the whole body of \"{0}\": {1} entries now.",
+    "已整份取代「{0}」的正文：目前 {1} 筆。"
+  ],
+  [
+    "rs.status.renamed",
+    "已把规则集「{0}」改成「{1}」。",
+    "Renamed rule set \"{0}\" to \"{1}\".",
+    "已把規則集「{0}」改名為「{1}」。"
+  ],
+  [
+    "rs.status.coreDownDelete",
+    "core 未连接，无法删除规则集。",
+    "core is not connected; the rule set cannot be deleted.",
+    "core 未連線，無法刪除規則集。"
+  ],
+  [
+    "rs.status.deleted",
+    "已删除规则集「{0}」。",
+    "Deleted rule set \"{0}\".",
+    "已刪除規則集「{0}」。"
+  ],
+  [
+    "rs.geo.status.coreDown",
+    "core 未连接，无法更新 geo 文件。",
+    "core is not connected; geo files cannot be updated.",
+    "core 未連線，無法更新 geo 檔案。"
+  ],
+  [
+    "rs.geo.status.updating",
+    "正在更新 Geo 数据文件（要联网下载，可能几分钟）…",
+    "Updating geo data files (downloads over the network; may take minutes)…",
+    "正在更新 Geo 資料檔案（要連網下載，可能幾分鐘）…"
+  ],
+  [
+    "rs.geo.status.failed",
+    "更新 geo 文件失败：{0}",
+    "Updating geo files failed: {0}",
+    "更新 geo 檔案失敗：{0}"
+  ],
+  [
+    "nodes.status.coreDownTest",
+    "core 未连接，无法测速。",
+    "core is not connected; speed tests are unavailable.",
+    "core 未連線，無法測速。"
+  ],
+  [
+    "nodes.status.noMs",
+    "core 没有返回毫秒数",
+    "core returned no milliseconds",
+    "core 沒有回傳毫秒數"
+  ],
+  [
+    "nodes.status.testing",
+    "正在测试 {0} 个节点…",
+    "Testing {0} nodes…",
+    "正在測試 {0} 個節點…"
+  ],
+  [
+    "nodes.status.noField",
+    "core 没有返回这一项",
+    "core did not return this field",
+    "core 沒有回傳這一項"
+  ],
+  [
+    "nodes.status.testDone",
+    "测速完成：{0}/{1} 个节点有结果",
+    "Speed test done: {0}/{1} nodes returned a result",
+    "測速完成：{0}/{1} 個節點有結果"
+  ],
+  [
+    "nodes.status.testFailed",
+    "测速失败：{0}",
+    "Speed test failed: {0}",
+    "測速失敗：{0}"
+  ],
+  [
+    "nodes.status.coreDownSave",
+    "core 未连接，无法保存。",
+    "core is not connected; nothing can be saved.",
+    "core 未連線，無法儲存。"
+  ],
+  [
+    "nodes.status.saving",
+    "正在保存「{0}」…",
+    "Saving \"{0}\"…",
+    "正在儲存「{0}」…"
+  ],
+  [
+    "nodes.status.saved",
+    "已保存节点「{0}」。",
+    "Saved node \"{0}\".",
+    "已儲存節點「{0}」。"
+  ],
+  [
+    "nodes.status.saveFailed",
+    "保存失败。",
+    "Saving failed.",
+    "儲存失敗。"
+  ],
+  [
+    "nodes.status.coreDownPreview",
+    "core 未连接，无法预览。",
+    "core is not connected; preview is unavailable.",
+    "core 未連線，無法預覽。"
+  ],
+  [
+    "nodes.status.parsing",
+    "正在解析导入内容…",
+    "Parsing the import text…",
+    "正在解析匯入內容…"
+  ],
+  [
+    "nodes.status.previewEmpty",
+    "预览完成：没有解析出节点。",
+    "Preview done: no nodes were parsed.",
+    "預覽完成：沒有解析出節點。"
+  ],
+  [
+    "nodes.status.previewOk",
+    "预览完成：可导入 {0} 个节点。",
+    "Preview done: {0} nodes can be imported.",
+    "預覽完成：可匯入 {0} 個節點。"
+  ],
+  [
+    "nodes.status.previewFailed",
+    "预览失败。",
+    "Preview failed.",
+    "預覽失敗。"
+  ],
+  [
+    "nodes.status.coreDownImport",
+    "core 未连接，无法导入。",
+    "core is not connected; import is unavailable.",
+    "core 未連線，無法匯入。"
+  ],
+  [
+    "nodes.status.importing",
+    "正在导入节点…",
+    "Importing nodes…",
+    "正在匯入節點…"
+  ],
+  [
+    "nodes.status.imported",
+    "导入了 {0} 个节点",
+    "imported {0} nodes",
+    "匯入了 {0} 個節點"
+  ],
+  [
+    "nodes.status.importSkipped",
+    "，跳过 {0} 个已存在的",
+    ", skipped {0} already present",
+    "，跳過 {0} 個已存在的"
+  ],
+  [
+    "nodes.status.importGroupsRules",
+    "，新增 {0} 个策略组、{1} 条规则",
+    ", added {0} groups and {1} rules",
+    "，新增 {0} 個策略組、{1} 條規則"
+  ],
+  [
+    "nodes.status.importGroups",
+    "，新增 {0} 个策略组",
+    ", added {0} groups",
+    "，新增 {0} 個策略組"
+  ],
+  [
+    "nodes.status.importRules",
+    "，新增 {0} 条规则",
+    ", added {0} rules",
+    "，新增 {0} 條規則"
+  ],
+  [
+    "nodes.status.importFailed",
+    "导入失败。",
+    "Import failed.",
+    "匯入失敗。"
+  ],
+  [
+    "nodes.status.coreDownDelete",
+    "core 未连接，无法删除。",
+    "core is not connected; nothing can be deleted.",
+    "core 未連線，無法刪除。"
+  ],
+  [
+    "nodes.status.deletingOne",
+    "正在删除 1 个节点…",
+    "Deleting one node…",
+    "正在刪除 1 個節點…"
+  ],
+  [
+    "nodes.status.deletingN",
+    "正在删除 {0} 个节点…",
+    "Deleting {0} nodes…",
+    "正在刪除 {0} 個節點…"
+  ],
+  [
+    "nodes.status.deletedOne",
+    "已删除 1 个节点。",
+    "Deleted one node.",
+    "已刪除 1 個節點。"
+  ],
+  [
+    "nodes.status.deletedN",
+    "已删除 {0} 个节点。",
+    "Deleted {0} nodes.",
+    "已刪除 {0} 個節點。"
+  ],
+  [
+    "nodes.status.deleteFailed",
+    "删除失败。",
+    "Deleting failed.",
+    "刪除失敗。"
+  ],
+  [
+    "nodes.status.coreDownExport",
+    "core 未连接，无法导出。",
+    "core is not connected; export is unavailable.",
+    "core 未連線，無法匯出。"
+  ],
+  [
+    "nodes.status.exportingOne",
+    "正在导出 1 条链接…",
+    "Exporting one link…",
+    "正在匯出 1 條連結…"
+  ],
+  [
+    "nodes.status.exportingN",
+    "正在导出 {0} 条链接…",
+    "Exporting {0} links…",
+    "正在匯出 {0} 條連結…"
+  ],
+  [
+    "nodes.status.exported",
+    "已导出链接。",
+    "Links exported.",
+    "已匯出連結。"
+  ],
+  [
+    "nodes.status.exportFailed",
+    "导出失败。",
+    "Export failed.",
+    "匯出失敗。"
+  ],
+  [
+    "nodes.status.qrGenerating",
+    "正在生成「{0}」的二维码…",
+    "Generating the QR code for \"{0}\"…",
+    "正在產生「{0}」的 QR 碼…"
+  ],
+  [
+    "nodes.status.qrNoLink",
+    "core 没有返回链接。",
+    "core returned no link.",
+    "core 沒有回傳連結。"
+  ],
+  [
+    "nodes.status.qrDone",
+    "已生成二维码。",
+    "QR code generated.",
+    "已產生 QR 碼。"
+  ],
+  [
+    "nodes.status.coreDownMove",
+    "core 未连接，无法排序。",
+    "core is not connected; reordering is unavailable.",
+    "core 未連線，無法排序。"
+  ],
+  [
+    "nodes.status.movedMissing",
+    "「{0}」{1}后 core 的列表里没有它了。",
+    "\"{0}\" is gone from core's list after the {1}.",
+    "「{0}」{1}後 core 的清單裡沒有它了。"
+  ],
+  [
+    "nodes.status.movedTo",
+    "「{0}」{1}后在第 {2} 位。",
+    "\"{0}\" is at position {2} after the {1}.",
+    "「{0}」{1}後在第 {2} 位。"
+  ],
+  [
+    "nodes.status.alreadyEdge",
+    "「{0}」已经在{1}，core 没有移动它。",
+    "\"{0}\" is already at the {1}; core did not move it.",
+    "「{0}」已經在{1}，core 沒有移動它。"
+  ],
+  [
+    "nodes.status.moveFailed",
+    "排序失败：{0}",
+    "Reordering failed: {0}",
+    "排序失敗：{0}"
+  ],
+  [
+    "nodes.status.coreDownTag",
+    "core 未连接，无法改标签。",
+    "core is not connected; tags cannot be changed.",
+    "core 未連線，無法改標籤。"
+  ],
+  [
+    "nodes.status.tagRemoved",
+    "已移除标签「{0}」。",
+    "Removed tag \"{0}\".",
+    "已移除標籤「{0}」。"
+  ],
+  [
+    "nodes.status.tagAdded",
+    "已加上标签「{0}」。",
+    "Added tag \"{0}\".",
+    "已加上標籤「{0}」。"
+  ],
+  [
+    "nodes.status.coreDownPurge",
+    "core 未连接，无法清理测速记录。",
+    "core is not connected; speed records cannot be cleared.",
+    "core 未連線，無法清理測速記錄。"
+  ],
+  [
+    "nodes.status.purgeDone",
+    "已清空 core 的测速记录。",
+    "Cleared core's speed records.",
+    "已清空 core 的測速記錄。"
+  ],
+  [
+    "nodes.status.purgeRemaining",
+    "core 还留着 {0} 条测速记录，没有清干净。",
+    "core still holds {0} speed records; not fully cleared.",
+    "core 還留著 {0} 條測速記錄，沒有清乾淨。"
+  ],
+  [
+    "nodes.status.purgeFailed",
+    "清理测速记录失败：{0}",
+    "Clearing speed records failed: {0}",
+    "清理測速記錄失敗：{0}"
+  ],
+  [
+    "nodes.status.coreDownReal",
+    "core 未连接，无法测真实延迟。",
+    "core is not connected; real latency cannot be measured.",
+    "core 未連線，無法測真實延遲。"
+  ],
+  [
+    "nodes.status.realTesting",
+    "正在测「{0}」的真实延迟（走正在运行的内核）…",
+    "Measuring real latency for \"{0}\" (through the running kernel)…",
+    "正在測「{0}」的真實延遲（走正在執行的內核）…"
+  ],
+  [
+    "nodes.status.realFailed",
+    "「{0}」没有测出真实延迟。",
+    "\"{0}\" returned no real latency.",
+    "「{0}」沒有測出真實延遲。"
+  ],
+  [
+    "nodes.status.realDone",
+    "「{0}」真实延迟 {1} ms（内核实测）。",
+    "\"{0}\" real latency {1} ms (measured by the kernel).",
+    "「{0}」真實延遲 {1} ms（內核實測）。"
+  ],
+  [
+    "nodes.status.realError",
+    "真实延迟失败：{0}",
+    "Real latency failed: {0}",
+    "真實延遲失敗：{0}"
+  ],
+  [
+    "nodes.status.coreDownOffline",
+    "core 未连接，无法测离线真实延迟。",
+    "core is not connected; offline real latency cannot be measured.",
+    "core 未連線，無法測離線真實延遲。"
+  ],
+  [
+    "nodes.status.offlineTesting",
+    "正在测「{0}」的离线真实延迟（要起临时内核，可能十几秒）…",
+    "Measuring offline real latency for \"{0}\" (starts a temporary kernel; may take a dozen seconds)…",
+    "正在測「{0}」的離線真實延遲（要啟動臨時內核，可能十幾秒）…"
+  ],
+  [
+    "nodes.status.offlineFailed",
+    "「{0}」没有测出离线真实延迟。",
+    "\"{0}\" returned no offline real latency.",
+    "「{0}」沒有測出離線真實延遲。"
+  ],
+  [
+    "nodes.status.offlineDone",
+    "「{0}」离线真实延迟 {1} ms。",
+    "\"{0}\" offline real latency {1} ms.",
+    "「{0}」離線真實延遲 {1} ms。"
+  ],
+  [
+    "nodes.status.offlineError",
+    "离线真实延迟失败：{0}",
+    "Offline real latency failed: {0}",
+    "離線真實延遲失敗：{0}"
+  ],
+  [
+    "home.probe.coreDownNoChannel",
+    "core 没连上，没有可测的通道。",
+    "core is not connected; there is no channel to probe.",
+    "core 沒連上，沒有可測的通道。"
+  ],
+  [
+    "home.probe.latencyTesting",
+    "正在测延迟…",
+    "Measuring latency…",
+    "正在測延遲…"
+  ],
+  [
+    "home.probe.latency",
+    "延迟 {0} ms",
+    "Latency {0} ms",
+    "延遲 {0} ms"
+  ],
+  [
+    "home.probe.latencyDetail",
+    "真实延迟 {0} ms（经内核 HTTP 入站）。",
+    "Real latency {0} ms (through the kernel's HTTP inbound).",
+    "真實延遲 {0} ms（經內核 HTTP 入站）。"
+  ],
+  [
+    "home.probe.latencyNotNumber",
+    "core 返回的延迟不是数字，测不到。",
+    "core's latency is not a number; nothing measured.",
+    "core 回傳的延遲不是數字，測不到。"
+  ],
+  [
+    "home.probe.latencyMissing",
+    "这次没有测出真实延迟。",
+    "No real latency this time.",
+    "這次沒有測出真實延遲。"
+  ],
+  [
+    "home.probe.latencyFailed",
+    "测延迟失败：{0}",
+    "Latency test failed: {0}",
+    "測延遲失敗：{0}"
+  ],
+  [
+    "home.probe.speedTesting",
+    "正在测速…",
+    "Testing speed…",
+    "正在測速…"
+  ],
+  [
+    "home.probe.speed",
+    "带宽 {0} Mbps",
+    "Bandwidth {0} Mbps",
+    "頻寬 {0} Mbps"
+  ],
+  [
+    "home.probe.speedDetail",
+    "带宽 {0} Mbps（经内核下载测速）。",
+    "Bandwidth {0} Mbps (download test through the kernel).",
+    "頻寬 {0} Mbps（經內核下載測速）。"
+  ],
+  [
+    "home.probe.speedNotPositive",
+    "core 返回的速度不是正数，测不到。",
+    "core's speed is not positive; nothing measured.",
+    "core 回傳的速度不是正數，測不到。"
+  ],
+  [
+    "home.probe.speedMissing",
+    "这次没有测出带宽。",
+    "No bandwidth this time.",
+    "這次沒有測出頻寬。"
+  ],
+  [
+    "settings.kernel.upstreamChecking",
+    "正在检查 {0} 上游…",
+    "Checking the {0} upstream…",
+    "正在檢查 {0} 上游…"
+  ],
+  [
+    "settings.kernel.upstreamFound",
+    "已查到 {0} 上游 {1}（{2} 字节）。",
+    "Found {0} upstream {1} ({2} bytes).",
+    "已查到 {0} 上游 {1}（{2} 位元組）。"
+  ],
+  [
+    "settings.kernel.coreDownInstall",
+    "core 未连接，下载内核要由 core 完成。",
+    "core is not connected; downloading a kernel must be done by core.",
+    "core 未連線，下載內核要由 core 完成。"
+  ],
+  [
+    "settings.kernel.updateFailed",
+    "更新内核失败：{0}",
+    "Updating the kernel failed: {0}",
+    "更新內核失敗：{0}"
+  ],
+  [
+    "settings.service.readFailed",
+    "读服务状态失败：{0}",
+    "Reading the service state failed: {0}",
+    "讀取服務狀態失敗：{0}"
+  ],
+  [
+    "settings.service.coreDownInstall",
+    "core 未连接，安装服务要由 core 去做。",
+    "core is not connected; installing the service must be done by core.",
+    "core 未連線，安裝服務要由 core 去做。"
+  ],
+  [
+    "settings.service.installFailed",
+    "安装服务失败：{0}",
+    "Installing the service failed: {0}",
+    "安裝服務失敗：{0}"
+  ],
+  [
+    "settings.service.coreDownUninstall",
+    "core 未连接，卸载服务要由 core 去做。",
+    "core is not connected; uninstalling the service must be done by core.",
+    "core 未連線，解除安裝服務要由 core 去做。"
+  ],
+  [
+    "settings.service.uninstalling",
+    "正在卸载内核服务…",
+    "Uninstalling the kernel service…",
+    "正在解除安裝內核服務…"
+  ],
+  [
+    "settings.service.uninstallFailed",
+    "卸载服务失败：{0}",
+    "Uninstalling the service failed: {0}",
+    "解除安裝服務失敗：{0}"
+  ],
+  [
+    "settings.preview.coreDownShort",
+    "core 没连上，预览要 core 现场渲染。",
+    "core is not connected; preview needs core to render live.",
+    "core 沒連上，預覽要 core 現場產生。"
+  ],
+  [
+    "settings.preview.noNode",
+    "没有可预览的节点：先在节点页选一个节点。",
+    "No node to preview: pick one on the Nodes page first.",
+    "沒有可預覽的節點：先在節點頁選一個節點。"
+  ],
+  [
+    "settings.preview.rendered",
+    "已渲染 {0} 给「{1}」的配置预览（未写盘）。",
+    "Rendered the {0} config preview for \"{1}\" (not written to disk).",
+    "已產生 {0} 給「{1}」的設定預覽（未寫入磁碟）。"
+  ],
+  [
+    "settings.preview.failed",
+    "预览失败：{0}",
+    "Preview failed: {0}",
+    "預覽失敗：{0}"
+  ],
+  [
+    "nodes.status.coreDownRead",
+    "core 未连接，读不到节点。",
+    "core is not connected; cannot read nodes.",
+    "core 未連線，讀不到節點。"
+  ],
+  [
+    "nodes.status.gone",
+    "这个节点已经不在 core 里了，列表已刷新。",
+    "This node is no longer in core; the list was refreshed.",
+    "這個節點已經不在 core 裡了，清單已重新整理。"
+  ],
+  [
+    "nodes.status.readFailed",
+    "读取节点失败：{0}",
+    "Reading nodes failed: {0}",
+    "讀取節點失敗：{0}"
+  ],
+  [
+    "common.actionFailed",
+    "操作失败：{0}",
+    "Action failed: {0}",
+    "操作失敗：{0}"
+  ],
+  [
+    "common.yes",
+    "是",
+    "Yes",
+    "是"
+  ],
+  [
+    "common.no",
+    "否",
+    "No",
+    "否"
+  ],
+  [
+    "common.on",
+    "开",
+    "On",
+    "開"
+  ],
+  [
+    "common.off",
+    "关",
+    "Off",
+    "關"
+  ],
+  [
+    "common.emptyValue",
+    "空",
+    "empty",
+    "空"
+  ],
+  [
+    "routing.group.dangling",
+    "组 {0}（已不存在）",
+    "Group {0} (gone)",
+    "群組 {0}（已不存在）"
+  ],
+  [
+    "routing.group.unknown",
+    "组 {0}（这次没读到组列表）",
+    "Group {0} (group list not read this time)",
+    "群組 {0}（這次沒讀到群組清單）"
+  ],
+  [
+    "nodes.edge.first",
+    "第一位",
+    "top position",
+    "第一位"
+  ],
+  [
+    "nodes.edge.last",
+    "最后一位",
+    "last position",
+    "最後一位"
+  ],
+  [
+    "hotkey.action.toggle",
+    "启动/停止内核",
+    "Start or stop the kernel",
+    "啟動/停止核心"
+  ],
+  [
+    "hotkey.action.window",
+    "显示/隐藏窗口",
+    "Show or hide the window",
+    "顯示/隱藏視窗"
+  ],
+  [
+    "hotkey.action.mode",
+    "切换代理模式",
+    "Cycle the proxy mode",
+    "切換代理模式"
+  ],
+  [
+    "hotkey.action.testAll",
+    "测速全部节点",
+    "Test every node",
+    "測速全部節點"
+  ],
+  [
+    "hotkey.err.empty",
+    "快捷键不能是空的；留空即表示关掉这一项",
+    "A shortcut cannot be empty; leave it blank to turn the item off",
+    "快速鍵不能是空的；留空即表示關掉這一項"
+  ],
+  [
+    "hotkey.err.emptyToken",
+    "快捷键「{0}」里有一个空的按键名",
+    "Shortcut \"{0}\" has an empty key name",
+    "快速鍵「{0}」裡有一個空的按鍵名"
+  ],
+  [
+    "hotkey.err.modifierLast",
+    "「{0}」是修饰键，后面还要跟一个真正的按键，例如 Ctrl+Shift+X",
+    "\"{0}\" is a modifier; it must be followed by a real key, e.g. Ctrl+Shift+X",
+    "「{0}」是修飾鍵，後面還要跟一個真正的按鍵，例如 Ctrl+Shift+X"
+  ],
+  [
+    "hotkey.err.duplicateModifier",
+    "「{0}」出现了两次",
+    "\"{0}\" appears twice",
+    "「{0}」出現了兩次"
+  ],
+  [
+    "hotkey.err.keyNotLast",
+    "「{0}」不是修饰键；一个快捷键只能有一个真正的按键，而且它要放在最后",
+    "\"{0}\" is not a modifier; a shortcut takes exactly one real key, and it must come last",
+    "「{0}」不是修飾鍵；一個快速鍵只能有一個真正的按鍵，而且它要放在最後"
+  ],
+  [
+    "hotkey.err.unknownKey",
+    "看不懂「{0}」这个按键；可以是 A–Z、0–9、F1–F24，或 Space/Enter/Tab/Esc/方向键",
+    "Unknown key \"{0}\"; use A–Z, 0–9, F1–F24, or Space/Enter/Tab/Esc/arrow keys",
+    "看不懂「{0}」這個按鍵；可以是 A–Z、0–9、F1–F24，或 Space/Enter/Tab/Esc/方向鍵"
+  ],
+  [
+    "hotkey.err.noKey",
+    "快捷键「{0}」里没有按键",
+    "Shortcut \"{0}\" has no key",
+    "快速鍵「{0}」裡沒有按鍵"
+  ],
+  [
+    "hotkey.err.badCombo",
+    "组合键写法不对",
+    "The chord is not written correctly",
+    "組合鍵寫法不正確"
+  ],
+  [
+    "hotkey.err.noWindow",
+    "没有可用的窗口句柄，无法注册",
+    "No usable window handle, so it cannot be registered",
+    "沒有可用的視窗控制代碼，無法註冊"
+  ],
+  [
+    "hotkey.state.registered",
+    "已注册（{0}）",
+    "Registered ({0})",
+    "已註冊（{0}）"
+  ],
+  [
+    "hotkey.state.occupied",
+    "这条组合键已被另一个程序占用",
+    "Another program already owns this chord",
+    "這條組合鍵已被另一個程式佔用"
+  ],
+  [
+    "hotkey.state.failed",
+    "注册失败（Win32 错误码 {0}）",
+    "Registration failed (Win32 error {0})",
+    "註冊失敗（Win32 錯誤碼 {0}）"
+  ],
+  [
+    "hotkey.failedItem",
+    "{0}：{1}",
+    "{0}: {1}",
+    "{0}：{1}"
+  ],
+  [
+    "match.geoip",
+    "地区",
+    "Region",
+    "地區"
+  ],
+  [
+    "core.err.exeMissing",
+    "找不到 core 可执行文件 {0}：找过壳所在目录和它的上三级目录。壳没法自己起 core。",
+    "Cannot find the core executable {0}: looked next to the shell and three folders above it. The shell cannot start the core by itself.",
+    "找不到 core 執行檔 {0}：找過殼所在目錄和它的上三層目錄。殼沒辦法自己啟動 core。"
+  ],
+  [
+    "core.err.spawnFailed",
+    "core 起不来：启动 {0} 失败（{1}: {2}）。日志：{3}",
+    "The core did not start: launching {0} failed ({1}: {2}). Log: {3}",
+    "core 起不來：啟動 {0} 失敗（{1}: {2}）。日誌：{3}"
+  ],
+  [
+    "core.err.exitedEarly",
+    "core 起不来：进程启动后立刻退出了（退出码 {0}）。日志：{1}",
+    "The core did not start: the process exited right after launching (exit code {0}). Log: {1}",
+    "core 起不來：行程啟動後立刻結束（退出碼 {0}）。日誌：{1}"
+  ],
+  [
+    "core.err.notReady",
+    "core 起不来：{0} 秒内没有写出 core.endpoint 或 /health 不应答。日志：{1}",
+    "The core did not start: no core.endpoint within {0} seconds, or /health did not answer. Log: {1}",
+    "core 起不來：{0} 秒內沒有寫出 core.endpoint 或 /health 沒有回應。日誌：{1}"
+  ],
+  [
+    "core.err.failedWithLog",
+    "core 起不来：{0}（日志：{1}）",
+    "The core did not start: {0} (log: {1})",
+    "core 起不來：{0}（日誌：{1}）"
+  ],
+  [
+    "logs.filtered",
+    "过滤「{0}」",
+    "Filtered “{0}”",
+    "過濾「{0}」"
+  ],
+  [
+    "sub.status.disabledNamed",
+    "已停用订阅「{0}」；已经导入的节点保持不变。",
+    "Disabled subscription “{0}”; nodes already imported stay as they are.",
+    "已停用訂閱「{0}」；已經匯入的節點保持不變。"
+  ],
+  [
+    "settings.kernel.installingKind",
+    "正在下载并替换 {0} 内核…",
+    "Downloading and replacing the {0} kernel…",
+    "正在下載並替換 {0} 內核…"
   ]
 ]

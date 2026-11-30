@@ -822,6 +822,16 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - 真机 12 条判据全过（§93）：四条注册、消息钩子、启停 0.2–0.7 s、显隐与前置、模式 `rule→global` 且 PID 变、测速 `delay_ms=30`、坏组合键隔离、`/shutdown` 干净、`ProxyEnable=0`。
 - 未验：真键盘（`PostMessage` 绕过键盘驱动与注册匹配）、1409 被占用时的页面提示、两条热键同值时 core 拒绝后壳的显示。
 
+### §0.55 P4 切片 13：三语推进到页面内部（2026-12-01）
+
+- 新增 `{i18n:Tr key}` 标记扩展（`desktop/XMatrix.Desktop/Services/TrExtension.cs`，弱引用登记 +
+  单个 `Loc.Changed` 处理器）与 `Loc.F`；`scripts/i18n-pairs.json` **925 → 1757** 键（+832）。
+- 硬编码中文字面量 **1368 → 132**：剩下的 113 是日志正文（`MainWindow.Log` 81、`CoreProcess` 17、
+  `Hotkeys` 6 等），7 内部异常、5 调试/诊断、3 XAML 注释、2 语言自称。
+- 切语言时 `MainWindow.OnLanguageChanged()` → `RepaintPages()`；托盘 `TrayService.Relocalize()`。
+- 本机：build 0/0、桌面单测 **141**、`gen_i18n.py --check` 干净、vitest 139。
+- 真机语言切换**未验**（`cloud-pc-test` 自 2026-11-30 19:47 离线），见 §99 与 I-19。
+
 ### §0.54 P4 切片 12：托盘节点子菜单与诊断包（2026-11-30）
 
 - 托盘「节点」子菜单：`Services/TrayNodes.cs`（10 条上限 / 当前节点 / `还有 N 个…`，13 例单测）

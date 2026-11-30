@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Views;
 
@@ -65,14 +66,14 @@ public partial class HomeView : UserControl
     {
         if (!_connected)
         {
-            return "core 还没连上，没有可测的通道。";
+            return Loc.T("home.probe.coreDown");
         }
 
         // The kernel-off sentence is the core's own, not a paraphrase: the same
         // string comes back as the 500 from /engine/proxy_latency.
         return _running
-            ? "内核在跑。延迟是一次往返，带宽是下载测速（可能十几秒）。"
-            : "内核没在运行，测不到真实延迟；先启动内核";
+            ? Loc.T("home.engine.runningNote")
+            : Loc.T("groups.delay.noKernelHint");
     }
 
     public void Render(CoreStatus? status, IReadOnlyList<NodeItem> nodes, string? mode, string? endpointDisplay)
@@ -113,25 +114,25 @@ public partial class HomeView : UserControl
         HomeRunBadge.Classes.Set("success", running);
         HomeRunBadge.Classes.Set("danger", !connected);
         // The badge's own class styles (success/danger) paint the inner text.
-        HomeRunBadgeText.Text = !connected ? "未连接" : running ? "运行中" : "已停止";
+        HomeRunBadgeText.Text = !connected ? Loc.T("common.disconnected") : running ? Loc.T("settings.service.runningOn") : Loc.T("settings.service.runningOff");
 
         HomeNodeName.Text = !connected
-            ? "未连接"
+            ? Loc.T("common.disconnected")
             : running
-                ? current?.Name ?? status!.NodeName ?? "运行中"
-                : "未运行";
+                ? current?.Name ?? status!.NodeName ?? Loc.T("settings.service.runningOn")
+                : Loc.T("common.stopped");
         HomeNodeMeta.Text = !connected
-            ? "core 未运行：先启动 x-matrix.exe --serve"
+            ? Loc.T("home.engine.coreNotRunning")
             : running
                 ? current is null
-                    ? "core 报告正在运行，但在 /nodes 里找不到这个节点"
+                    ? Loc.T("home.engine.nodeMissing")
                     : $"{current.Address} · {current.ProtocolLabel}"
-                : "在节点页选一个节点，然后启动内核";
+                : Loc.T("home.engine.pickNode");
 
-        HomeEngine.Text = connected ? status!.EngineText : "未连接";
+        HomeEngine.Text = connected ? status!.EngineText : Loc.T("common.disconnected");
         HomeProxy.Text = connected ? status!.ProxyText : "—";
         HomeMode.Text = CoreStatus.ModeLabel(mode);
-        HomeEngineState.Text = connected ? (running ? "运行中" : "未运行") : "未连接";
+        HomeEngineState.Text = connected ? (running ? Loc.T("settings.service.runningOn") : Loc.T("common.stopped")) : Loc.T("common.disconnected");
         HomeProxyState.Text = connected ? status!.ProxyText : "—";
         HomeModeState.Text = CoreStatus.ModeLabel(mode);
         HomeNodeCount.Text = connected ? nodes.Count.ToString() : "—";
@@ -139,10 +140,10 @@ public partial class HomeView : UserControl
         HomeStartButton.IsEnabled = connected && !running;
         HomeStopButton.IsEnabled = connected && running;
         HomeHint.Text = !connected
-            ? "等待 core 的 core.endpoint 出现。"
+            ? Loc.T("home.engine.waitingEndpoint")
             : running
-                ? $"正在使用 {status!.KindLabel}；停止后可切换节点或引擎。"
-                : "启动会拉起已选节点；停止会释放系统代理。";
+                ? Loc.F("home.engine.usingNode", status!.KindLabel)
+                : Loc.T("home.engine.startStopNote");
 
         HomeEndpoint.Text = endpointDisplay ?? Services.CoreEndpoint.DefaultPath;
     }

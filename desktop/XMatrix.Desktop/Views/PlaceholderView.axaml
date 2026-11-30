@@ -1,12 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              x:Class="XMatrix.Desktop.Views.PlaceholderView">
 
   <Border Classes="panel" Padding="32" VerticalAlignment="Top" Margin="0,4,0,0">
     <StackPanel Spacing="10" MaxWidth="560" HorizontalAlignment="Left">
-      <TextBlock Text="P2 之后接入" FontSize="15" FontWeight="SemiBold" />
+      <TextBlock Text="{i18n:Tr page.placeholder.title}" FontSize="15" FontWeight="SemiBold" />
       <TextBlock x:Name="NoteText" Classes="muted" TextWrapping="Wrap" />
-      <TextBlock Text="这一页没有可点的功能，也不放假开关。"
+      <TextBlock Text="{i18n:Tr page.placeholder.note}"
                  Classes="muted" TextWrapping="Wrap" />
     </StackPanel>
   </Border>

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Services;
 
@@ -32,7 +33,7 @@ internal static class LiteMode
             {
                 return $"工作集收缩失败（Win32 {ErrorCode}：{new Win32Exception(ErrorCode).Message}），当前 {AfterMb} MB。";
             }
-            return $"工作集收缩：{BeforeMb} MB → {AfterMb} MB（释放 {FreedMb} MB）。";
+            return Loc.F("litemode.workingSet", BeforeMb, AfterMb, FreedMb);
         }
     }
 

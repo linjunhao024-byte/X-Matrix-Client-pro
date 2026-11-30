@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -11,9 +12,9 @@ namespace XMatrix.Desktop.Views;
 
 /// <summary>
 /// The engine-log page. Two honest modes, never mixed:
-///   * "刷新一次" replaces the screen with the tail of the file
+///   * Loc.T("logs.refreshOnce") replaces the screen with the tail of the file
 ///     (`engine_log_tail`, last N lines);
-///   * "实时追尾" clears the screen and then appends only the bytes after a
+///   * Loc.T("logs.followLive") clears the screen and then appends only the bytes after a
 ///     byte cursor (`engine_log_delta`), restarting when the core says the file
 ///     got shorter.
 ///
@@ -23,7 +24,7 @@ namespace XMatrix.Desktop.Views;
 ///   * a filter box that narrows what is already in memory — typing never
 ///     spends a request;
 ///   * copy, which joins exactly the visible lines (filtered or not) and says
-///     "已复制" for two seconds;
+///     Loc.T("logs.copied") for two seconds;
 ///   * a 3000-line cap, because a kernel left running for a day can write
 ///     hundreds of megabytes and the page only ever needs the recent part.
 ///
@@ -109,8 +110,8 @@ public partial class LogsView : UserControl
             _visible = Array.Empty<string>();
             LogList.ItemsSource = null;
             LogEmpty.IsVisible = true;
-            LogEmpty.Text = "core 未连接，读不到内核日志。";
-            SummaryText.Text = "core 未连接，读不到内核日志。";
+            LogEmpty.Text = Loc.T("logs.error.coreDown");
+            SummaryText.Text = Loc.T("logs.error.coreDown");
             UpdateCopyEnabled();
             return;
         }
@@ -266,8 +267,8 @@ public partial class LogsView : UserControl
         if (rows.Count == 0)
         {
             LogEmpty.Text = _buffer.Total == 0
-                ? "文件是空的（内核还没写过日志，或日志被清空了）。"
-                : "没有匹配的行。换个关键词，或者清空过滤框看全部。";
+                ? Loc.T("logs.emptyFile")
+                : Loc.T("logs.noMatch");
         }
 
         if (!IsFollowing && keepOffset > 0)
@@ -298,37 +299,37 @@ public partial class LogsView : UserControl
     {
         if (!_connected)
         {
-            SummaryText.Text = "core 未连接，读不到内核日志。";
+            SummaryText.Text = Loc.T("logs.error.coreDown");
             return;
         }
 
         var parts = new List<string>
         {
             KindLabel(),
-            $"显示 {_visible.Count} / 共 {_buffer.Total} 行",
+            Loc.T("logs.count").Replace("{shown}", _visible.Count.ToString(CultureInfo.InvariantCulture)).Replace("{total}", _buffer.Total.ToString(CultureInfo.InvariantCulture)),
         };
         if (_buffer.Truncated)
         {
-            parts.Add($"只保留最近 {LogBuffer.MaxLines} 行");
+            parts.Add(Loc.F("logs.keepTail", LogBuffer.MaxLines));
         }
         if (LastFilter.Length > 0)
         {
-            parts.Add($"过滤「{LastFilter}」");
+            parts.Add(Loc.F("logs.filtered", LastFilter));
         }
         if (IsFollowing)
         {
-            parts.Add("实时追尾");
+            parts.Add(Loc.T("logs.followLive"));
         }
         if (_lastDeltaReset)
         {
-            parts.Add("文件变短，已从末尾重读");
+            parts.Add(Loc.T("logs.truncated"));
         }
         SummaryText.Text = string.Join(" · ", parts);
     }
 
     private string LastFilter => FilterBox.Text?.Trim() ?? string.Empty;
 
-    private string KindLabel() => _kind == "sing-box" ? "sing-box 日志" : "Xray 日志";
+    private string KindLabel() => _kind == "sing-box" ? Loc.T("logs.tab.singbox") : Loc.T("logs.tab.xray");
 
     private void UpdateKindButtons()
     {
@@ -443,14 +444,14 @@ public partial class LogsView : UserControl
     {
         if (_visible.Count == 0)
         {
-            ShowNotice("屏上没有可复制的行。", true);
+            ShowNotice(Loc.T("logs.copyEmpty"), true);
             return;
         }
 
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (clipboard is null)
         {
-            ShowNotice("这个窗口拿不到剪贴板。", true);
+            ShowNotice(Loc.T("common.error.noClipboard"), true);
             return;
         }
 
@@ -461,11 +462,11 @@ public partial class LogsView : UserControl
             CopyButton.Content = Loc.T("logs.copied");
             _copyTimer.Stop();
             _copyTimer.Start();
-            ShowNotice($"已复制 {_visible.Count} 行到剪贴板。", false);
+            ShowNotice(Loc.T("logs.copied"), false);
         }
         catch (Exception error)
         {
-            ShowNotice($"复制失败：{error.Message}", true);
+            ShowNotice(Loc.F("logs.copyFailed", error.Message), true);
         }
     }
 

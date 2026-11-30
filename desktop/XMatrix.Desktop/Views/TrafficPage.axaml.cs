@@ -43,7 +43,7 @@ public partial class TrafficPage : UserControl
     private ConnectionSort _sort = ConnectionSort.Start;
     private bool _grouped;
     private bool _exporting;
-    private string _rateText = "速率 —";
+    private string _rateText = Loc.T("traffic.rateNone");
 
     public TrafficPage()
     {
@@ -86,7 +86,7 @@ public partial class TrafficPage : UserControl
     {
         HistoryList.ItemsSource = history;
         HistoryEmpty.IsVisible = connected && history.Count == 0;
-        HistoryTitle.Text = history.Count == 0 ? "最近历史" : $"最近历史（{history.Count} 个分钟点）";
+        HistoryTitle.Text = history.Count == 0 ? Loc.T("traffic.history.title") : Loc.F("traffic.history.count", history.Count);
 
         _connected = connected;
         if (!connected)
@@ -96,11 +96,11 @@ public partial class TrafficPage : UserControl
             _filtered = Array.Empty<ConnectionInfo>();
             _rows = Array.Empty<ConnectionRow>();
             ResetRate();
-            _rateText = "速率 —";
+            _rateText = Loc.T("traffic.rateNone");
             ConnectionList.ItemsSource = null;
             ConnectionList.IsVisible = false;
-            ShowEmpty("core 未连接", "core 没在运行或端点已失效，读不到连接与流量。");
-            SummaryText.Text = "core 未连接。";
+            ShowEmpty(Loc.T("traffic.coreDownShort"), Loc.T("traffic.error.offline"));
+            SummaryText.Text = Loc.T("traffic.coreDown");
             CloseAllButton.IsEnabled = false;
             UpdateExportEnabled();
             return;
@@ -113,11 +113,11 @@ public partial class TrafficPage : UserControl
             _filtered = Array.Empty<ConnectionInfo>();
             _rows = Array.Empty<ConnectionRow>();
             ResetRate();
-            _rateText = "速率 —";
+            _rateText = Loc.T("traffic.rateNone");
             ConnectionList.ItemsSource = null;
             ConnectionList.IsVisible = false;
-            ShowEmpty("内核没在运行", "启动内核后，这里才会出现连接和流量。");
-            SummaryText.Text = "内核没在运行 · 累计 ↑ — · ↓ — · 速率 —";
+            ShowEmpty(Loc.T("traffic.kernelStopped"), Loc.T("traffic.empty.kernelStoppedBody"));
+            SummaryText.Text = Loc.T("traffic.summary.stopped");
             CloseAllButton.IsEnabled = false;
             UpdateExportEnabled();
             return;
@@ -127,8 +127,8 @@ public partial class TrafficPage : UserControl
         _all = sample.Connections;
         var (upRate, downRate) = AdvanceRate(sample);
         _rateText = upRate is null
-            ? "速率 —"
-            : $"速率 ↑ {ByteText.Format(upRate)}/s · ↓ {ByteText.Format(downRate)}/s";
+            ? Loc.T("traffic.rateNone")
+            : Loc.F("traffic.rateBoth", ByteText.Format(upRate), ByteText.Format(downRate));
         RebuildTable();
     }
 
@@ -225,16 +225,16 @@ public partial class TrafficPage : UserControl
 
         if (!supports)
         {
-            ShowEmpty("该内核不提供连接列表",
-                "Xray 没有 Clash API，读不到单条连接；这里只能看累计流量。");
+            ShowEmpty(Loc.T("traffic.noConnectionList"),
+                Loc.T("traffic.xrayNoApi"));
         }
         else if (_all.Count == 0)
         {
-            ShowEmpty("没有活动连接", "有流量经过内核时，这里会列出每条连接。");
+            ShowEmpty(Loc.T("traffic.empty.title"), Loc.T("traffic.empty.body"));
         }
         else if (_rows.Count == 0)
         {
-            ShowEmpty("没有匹配的连接", "换个关键词，或清空搜索框看全部连接。");
+            ShowEmpty(Loc.T("conn.empty.search.title"), Loc.T("conn.empty.search.body"));
         }
         else
         {
@@ -250,33 +250,33 @@ public partial class TrafficPage : UserControl
     {
         if (!_connected)
         {
-            SummaryText.Text = "core 未连接。";
+            SummaryText.Text = Loc.T("traffic.coreDown");
             return;
         }
         if (_sample is null)
         {
-            SummaryText.Text = "内核没在运行 · 累计 ↑ — · ↓ — · 速率 —";
+            SummaryText.Text = Loc.T("traffic.summary.stopped");
             return;
         }
 
-        string head = $"累计 ↑ {ByteText.Format(_sample.UpTotal)} · ↓ {ByteText.Format(_sample.DownTotal)} · {_rateText}";
+        string head = Loc.F("traffic.summary", ByteText.Format(_sample.UpTotal), ByteText.Format(_sample.DownTotal), _rateText);
         if (!_sample.SupportsConnections)
         {
-            SummaryText.Text = head + " · 该内核不提供连接列表";
+            SummaryText.Text = head + Loc.T("traffic.suffix.noList");
             return;
         }
 
         // M is what the table is showing (connections in the list view, groups
         // in the host view); N is everything the kernel reported.
-        string text = head + $" · {_rows.Count} 条连接（共 {_all.Count} 条）";
+        string text = head + Loc.F("traffic.suffix.connCount", _rows.Count, _all.Count);
         string filter = SearchBox.Text?.Trim() ?? string.Empty;
         if (filter.Length > 0)
         {
-            text += $" · 过滤「{filter}」";
+            text += Loc.F("traffic.suffix.filter", filter);
         }
         if (_grouped)
         {
-            text += " · 按域名聚合";
+            text += Loc.T("traffic.suffix.byDomain");
         }
         SummaryText.Text = text;
     }
@@ -399,14 +399,14 @@ public partial class TrafficPage : UserControl
         IReadOnlyList<ConnectionInfo> rows = _filtered;
         if (rows.Count == 0)
         {
-            ShowNotice("没有可导出的连接。", true);
+            ShowNotice(Loc.T("traffic.export.none"), true);
             return;
         }
 
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
         if (storage is null)
         {
-            ShowNotice("这个窗口拿不到文件选择器。", true);
+            ShowNotice(Loc.T("common.error.noPicker"), true);
             return;
         }
 
@@ -416,7 +416,7 @@ public partial class TrafficPage : UserControl
         {
             var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "导出连接 CSV",
+                Title = Loc.T("traffic.export.title"),
                 SuggestedFileName = $"x-matrix-connections-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
                 DefaultExtension = "csv",
                 FileTypeChoices =
@@ -433,7 +433,7 @@ public partial class TrafficPage : UserControl
             string? path = file.TryGetLocalPath();
             if (string.IsNullOrEmpty(path))
             {
-                ShowNotice("这个文件选择器没给本地路径，导出失败。", true);
+                ShowNotice(Loc.T("traffic.export.noPath"), true);
                 return;
             }
 
@@ -441,11 +441,11 @@ public partial class TrafficPage : UserControl
             // UTF-8 with BOM: without it Excel on Windows reads the file as the
             // system code page and Chinese hostnames become garbage.
             await File.WriteAllTextAsync(path, csv, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            ShowNotice($"已导出 {rows.Count} 条连接到 {path}", false);
+            ShowNotice(Loc.F("traffic.export.done", rows.Count, path), false);
         }
         catch (Exception error)
         {
-            ShowNotice($"导出失败：{error.Message}", true);
+            ShowNotice(Loc.F("traffic.export.failed", error.Message), true);
         }
         finally
         {

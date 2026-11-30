@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Services;
 
@@ -33,25 +34,29 @@ namespace XMatrix.Desktop.Services;
 internal sealed class TrayService : IDisposable
 {
     private readonly TrayIcon _tray;
+    private readonly NativeMenuItem _showItem;
     private readonly NativeMenuItem _startItem;
     private readonly NativeMenuItem _stopItem;
+    private readonly NativeMenuItem _exitItem;
     private readonly NativeMenuItem _nodeRoot;
     private readonly NativeMenu _nodeMenu;
     private readonly List<(string Id, NativeMenuItem Item)> _nodeRows = [];
+    private bool? _lastRunning;
+    private bool _nodeErrorShown;
     private bool _disposed;
 
-    private const string NodeErrorHeader = "节点（拿不到节点列表）";
+    private static string NodeErrorHeader => Loc.T("tray.nodesHeaderError");
 
-    /// <summary>"显示主窗口" — or a click on the tray icon itself.</summary>
+    /// <summary>Loc.T("tray.showMain") — or a click on the tray icon itself.</summary>
     internal event Action? ShowRequested;
 
-    /// <summary>"启动内核".</summary>
+    /// <summary>Loc.T("home.control.start").</summary>
     internal event Action? StartRequested;
 
-    /// <summary>"停止内核".</summary>
+    /// <summary>Loc.T("home.control.stop").</summary>
     internal event Action? StopRequested;
 
-    /// <summary>"退出" — shut the core's engine down, then end the process.</summary>
+    /// <summary>Loc.T("tray.quit") — shut the core's engine down, then end the process.</summary>
     internal event Action? ExitRequested;
 
     /// <summary>
@@ -70,28 +75,30 @@ internal sealed class TrayService : IDisposable
 
     internal TrayService()
     {
-        var showItem = new NativeMenuItem("显示主窗口");
+        var showItem = new NativeMenuItem(Loc.T("tray.showMain"));
         showItem.Click += (_, _) => ShowRequested?.Invoke();
+        _showItem = showItem;
 
-        _startItem = new NativeMenuItem("启动内核");
+        _startItem = new NativeMenuItem(Loc.T("home.control.start"));
         _startItem.Click += (_, _) => StartRequested?.Invoke();
 
-        _stopItem = new NativeMenuItem("停止内核");
+        _stopItem = new NativeMenuItem(Loc.T("home.control.stop"));
         _stopItem.Click += (_, _) => StopRequested?.Invoke();
 
-        var exitItem = new NativeMenuItem("退出");
+        var exitItem = new NativeMenuItem(Loc.T("tray.quit"));
         exitItem.Click += (_, _) => ExitRequested?.Invoke();
+        _exitItem = exitItem;
 
         // The node group starts empty and disabled-looking: the first menu open
         // fills it from the core. A submenu that opens on an empty list would look
         // like "there are no nodes" before the core was ever asked.
         _nodeMenu = new NativeMenu();
-        _nodeRoot = new NativeMenuItem("节点")
+        _nodeRoot = new NativeMenuItem(Loc.T("sub.col.nodes"))
         {
             Menu = _nodeMenu,
-            ToolTip = "core 未连接，还没有节点列表",
+            ToolTip = Loc.T("tray.noNodesCoreDown"),
         };
-        AddNodePlaceholder("core 未连接，还没有节点列表");
+        AddNodePlaceholder(Loc.T("tray.noNodesCoreDown"));
 
         var menu = new NativeMenu();
         menu.Items.Add(showItem);
@@ -133,19 +140,20 @@ internal sealed class TrayService : IDisposable
             return;
         }
 
+        _lastRunning = running;
         _startItem.IsEnabled = running == false;
         _stopItem.IsEnabled = running == true;
 
         _startItem.ToolTip = running switch
         {
-            null => "core 未连接，读不到运行状态",
-            true => "内核已在运行",
+            null => Loc.T("tray.statusCoreDown"),
+            true => Loc.T("tray.statusRunning"),
             false => null,
         };
         _stopItem.ToolTip = running switch
         {
-            null => "core 未连接，读不到运行状态",
-            false => "内核未在运行",
+            null => Loc.T("tray.statusCoreDown"),
+            false => Loc.T("tray.statusStopped"),
             true => null,
         };
     }
@@ -171,6 +179,7 @@ internal sealed class TrayService : IDisposable
 
         _nodeRows.Clear();
         _nodeMenu.Items.Clear();
+        _nodeErrorShown = error is not null;
 
         if (error is not null)
         {
@@ -182,9 +191,9 @@ internal sealed class TrayService : IDisposable
 
         if (menu.Rows.Count == 0)
         {
-            AddNodePlaceholder("当前配置里还没有节点");
-            _nodeRoot.Header = "节点";
-            _nodeRoot.ToolTip = "当前配置里还没有节点";
+            AddNodePlaceholder(Loc.T("tray.noNodesEmpty"));
+            _nodeRoot.Header = Loc.T("sub.col.nodes");
+            _nodeRoot.ToolTip = Loc.T("tray.noNodesEmpty");
             return;
         }
 
@@ -209,16 +218,40 @@ internal sealed class TrayService : IDisposable
             _nodeMenu.Items.Add(new NativeMenuItemSeparator());
             var more = new NativeMenuItem(TrayNodeMenuBuilder.MoreLabel(menu.Hidden))
             {
-                ToolTip = $"这里只放前 {TrayNodeMenuBuilder.Limit} 个；其余 {menu.Hidden} 个在节点页里。",
+                ToolTip = Loc.F("tray.capped", TrayNodeMenuBuilder.Limit, menu.Hidden),
             };
             more.Click += (_, _) => NodesPageRequested?.Invoke();
             _nodeMenu.Items.Add(more);
         }
 
-        _nodeRoot.Header = "节点";
+        _nodeRoot.Header = Loc.T("sub.col.nodes");
         _nodeRoot.ToolTip = menu.Hidden > 0
-            ? $"前 {menu.Shown} 个节点（共 {menu.Total} 个）"
-            : $"{menu.Total} 个节点";
+            ? Loc.F("tray.tooltipCapped", menu.Shown, menu.Total)
+            : Loc.F("tray.tooltipNodes", menu.Total);
+        _nodeErrorShown = false;
+    }
+
+    /// <summary>
+    /// Re-word the parts of the native menu that are built once (P4-S13): the
+    /// four fixed entries, the group header and the status tooltips. The node
+    /// rows are data, not words — their names come from core and the one-line
+    /// placeholder is rebuilt by <see cref="UpdateNodes"/> the next time the
+    /// menu opens (<c>MenuOpening</c> does that), so nothing here can lose a
+    /// node row.
+    /// </summary>
+    internal void Relocalize()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _showItem.Header = Loc.T("tray.showMain");
+        _startItem.Header = Loc.T("home.control.start");
+        _stopItem.Header = Loc.T("home.control.stop");
+        _exitItem.Header = Loc.T("tray.quit");
+        _nodeRoot.Header = _nodeErrorShown ? NodeErrorHeader : Loc.T("sub.col.nodes");
+        UpdateStatus(_lastRunning);
     }
 
     /// <summary>

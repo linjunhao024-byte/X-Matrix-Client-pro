@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:conv="using:XMatrix.Desktop.Converters"
              x:Class="XMatrix.Desktop.Views.HomeView">
 
@@ -18,12 +19,12 @@
           <StackPanel Spacing="14">
             <StackPanel Spacing="6">
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="当前节点" Classes="label" VerticalAlignment="Center" />
+                <TextBlock Text="{i18n:Tr home.node.current}" Classes="label" VerticalAlignment="Center" />
                 <Border x:Name="HomeRunBadge" Classes="badge">
-                  <TextBlock x:Name="HomeRunBadgeText" Text="未运行" />
+                  <TextBlock x:Name="HomeRunBadgeText" Text="{i18n:Tr common.stopped}" />
                 </Border>
               </StackPanel>
-              <TextBlock x:Name="HomeNodeName" Text="未连接" FontSize="24" FontWeight="Bold"
+              <TextBlock x:Name="HomeNodeName" Text="{i18n:Tr common.disconnected}" FontSize="24" FontWeight="Bold"
                          Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis" />
               <TextBlock x:Name="HomeNodeMeta" Text="—" Classes="mono" TextWrapping="Wrap" />
             </StackPanel>
@@ -32,15 +33,15 @@
 
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
               <StackPanel Spacing="3">
-                <TextBlock Text="内核" Classes="label" />
+                <TextBlock Text="{i18n:Tr about.paths.engines}" Classes="label" />
                 <TextBlock x:Name="HomeEngine" Text="—" Classes="card-title" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <StackPanel Grid.Column="1" Spacing="3">
-                <TextBlock Text="系统代理" Classes="label" />
+                <TextBlock Text="{i18n:Tr about.caps.proxy}" Classes="label" />
                 <TextBlock x:Name="HomeProxy" Text="—" Classes="card-title" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <StackPanel Grid.Column="2" Spacing="3">
-                <TextBlock Text="代理模式" Classes="label" />
+                <TextBlock Text="{i18n:Tr settings.mode}" Classes="label" />
                 <TextBlock x:Name="HomeMode" Text="—" Classes="card-title" TextTrimming="CharacterEllipsis" />
               </StackPanel>
             </Grid>
@@ -50,14 +51,14 @@
         <Border Classes="card" Padding="20" VerticalAlignment="Top"
                 Width="{ReflectionBinding #HomeScroll.Bounds.Width, Converter={x:Static conv:ClampWidthConverter.Instance}, ConverterParameter='300,20'}">
           <StackPanel Spacing="12">
-            <TextBlock Text="快速启停" Classes="card-title" />
-            <TextBlock Text="启动使用节点页选中的节点；停止会释放系统代理。"
+            <TextBlock Text="{i18n:Tr home.control.quick}" Classes="card-title" />
+            <TextBlock Text="{i18n:Tr home.control.quick.note}"
                        Classes="muted" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button x:Name="HomeStartButton" Classes="primary" Content="启动内核" Click="OnStart" />
-              <Button x:Name="HomeStopButton" Classes="danger" Content="停止内核" Click="OnStop" />
+              <Button x:Name="HomeStartButton" Classes="primary" Content="{i18n:Tr home.control.start}" Click="OnStart" />
+              <Button x:Name="HomeStopButton" Classes="danger" Content="{i18n:Tr home.control.stop}" Click="OnStop" />
             </StackPanel>
-            <TextBlock x:Name="HomeHint" Text="等待 core…" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock x:Name="HomeHint" Text="{i18n:Tr home.control.wait}" Classes="muted" TextWrapping="Wrap" />
           </StackPanel>
         </Border>
       </WrapPanel>
@@ -68,14 +69,14 @@
            own sentence instead of an invented one. -->
       <Border Classes="card" Padding="18">
         <StackPanel Spacing="10">
-          <TextBlock Text="真实连通性" Classes="card-title" />
+          <TextBlock Text="{i18n:Tr home.real.title}" Classes="card-title" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="经正在运行的内核发一次请求：延迟是一次往返，带宽是下载测速（可能十几秒）。两者都不是 TCP 握手，内核没跑就没有可测的东西。" />
+                     Text="{i18n:Tr home.real.note}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="HomeLatencyButton" Classes="btn sm" Content="测延迟"
+            <Button x:Name="HomeLatencyButton" Classes="btn sm" Content="{i18n:Tr home.real.delay}"
                     IsEnabled="False"
                     AutomationProperties.AutomationId="home-latency" Click="OnProbeLatency" />
-            <Button x:Name="HomeSpeedButton" Classes="btn sm" Content="测带宽"
+            <Button x:Name="HomeSpeedButton" Classes="btn sm" Content="{i18n:Tr home.real.speed}"
                     IsEnabled="False"
                     AutomationProperties.AutomationId="home-speed" Click="OnProbeSpeed" />
           </StackPanel>
@@ -88,25 +89,25 @@
       <WrapPanel Orientation="Horizontal">
         <Border Classes="card" Padding="16" Width="184" Margin="0,0,12,0">
           <StackPanel Spacing="6">
-            <TextBlock Text="内核状态" Classes="label" />
-            <TextBlock x:Name="HomeEngineState" Text="未连接" Classes="stat-value" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{i18n:Tr home.engine.title}" Classes="label" />
+            <TextBlock x:Name="HomeEngineState" Text="{i18n:Tr common.disconnected}" Classes="stat-value" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Border>
         <Border Classes="card" Padding="16" Width="184" Margin="0,0,12,0">
           <StackPanel Spacing="6">
-            <TextBlock Text="系统代理" Classes="label" />
+            <TextBlock Text="{i18n:Tr about.caps.proxy}" Classes="label" />
             <TextBlock x:Name="HomeProxyState" Text="—" Classes="stat-value" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Border>
         <Border Classes="card" Padding="16" Width="184" Margin="0,0,12,0">
           <StackPanel Spacing="6">
-            <TextBlock Text="代理模式" Classes="label" />
+            <TextBlock Text="{i18n:Tr settings.mode}" Classes="label" />
             <TextBlock x:Name="HomeModeState" Text="—" Classes="stat-value" />
           </StackPanel>
         </Border>
         <Border Classes="card" Padding="16" Width="184" Margin="0,0,12,0">
           <StackPanel Spacing="6">
-            <TextBlock Text="节点" Classes="label" />
+            <TextBlock Text="{i18n:Tr home.control.node}" Classes="label" />
             <TextBlock x:Name="HomeNodeCount" Text="—" Classes="stat-value" />
           </StackPanel>
         </Border>
@@ -115,16 +116,16 @@
       <!-- The loopback channel, said plainly. -->
       <Border Classes="panel" Padding="20">
         <StackPanel Spacing="14">
-          <TextBlock Text="通道" Classes="card-title" />
+          <TextBlock Text="{i18n:Tr home.engine.channel}" Classes="card-title" />
           <Grid ColumnDefinitions="*,*" ColumnSpacing="20">
             <StackPanel Spacing="3">
-              <TextBlock Text="core 端点文件" Classes="label" />
+              <TextBlock Text="{i18n:Tr home.engine.endpointFile}" Classes="label" />
               <TextBlock x:Name="HomeEndpoint" Text="—" Classes="mono" FontSize="11"
                          TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="3">
-              <TextBlock Text="连接方式" Classes="label" />
-              <TextBlock Text="loopback HTTP + X-Core-Token，core 以独立进程运行（P0 通道）。"
+              <TextBlock Text="{i18n:Tr home.engine.transport}" Classes="label" />
+              <TextBlock Text="{i18n:Tr home.engine.transport.note}"
                          Classes="muted" TextWrapping="Wrap" />
             </StackPanel>
           </Grid>

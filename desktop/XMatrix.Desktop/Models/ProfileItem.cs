@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -27,11 +28,11 @@ public sealed class ProfileItem
 
     public bool ActiveBadgeVisible => Active;
 
-    public string NodesText => $"{Nodes} 个节点";
+    public string NodesText => Loc.F("tray.tooltipNodes", Nodes);
 
     public bool CanSwitch => !Active;
 
-    public string SwitchLabel => Active ? "使用中" : "使用";
+    public string SwitchLabel => Active ? Loc.T("profiles.active") : Loc.T("profiles.useAction");
 
     public bool HasMerge => MergeLineCount > 0;
 
@@ -41,8 +42,8 @@ public sealed class ProfileItem
         : Merge.Split('\n').Count(line => line.Trim().Length > 0);
 
     public string MergeText => HasMerge
-        ? $"合并覆盖：有（{MergeLineCount} 行）"
-        : "合并覆盖：无";
+        ? Loc.F("profiles.mergeHas", MergeLineCount)
+        : Loc.T("profiles.mergeNone");
 
     // UIA ids for the row's buttons (J2 I-12). Rows are re-created on each render.
     public string MergeAutomationId => $"profile-merge-{Id}";

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -39,7 +40,7 @@ public sealed class ProcessOption
     public required int PidCount { get; init; }
 
     /// <summary>`chrome.exe · 3 个进程`, the sentence the row literally shows.</summary>
-    public string RowText => $"{Name} · {PidCount} 个进程";
+    public string RowText => Loc.F("process.rowSummary", Name, PidCount);
 
     public string AutomationId => $"process-row-{Ordinal}";
 

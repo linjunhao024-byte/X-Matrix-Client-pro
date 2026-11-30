@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Views;
 
@@ -50,8 +51,8 @@ public partial class RuleSetsView : UserControl
 
         if (!connected)
         {
-            SummaryText.Text = "core 未连接，读不到规则集。";
-            GeoSummary.Text = "core 未连接，读不到 geo 文件状态。";
+            SummaryText.Text = Loc.T("rs.error.coreDown");
+            GeoSummary.Text = Loc.T("rs.geo.error.coreDown");
             return;
         }
 
@@ -59,13 +60,13 @@ public partial class RuleSetsView : UserControl
         int remote = sets.Count - local;
         int entries = sets.Sum(set => set.EntryCount);
         SummaryText.Text = sets.Count == 0
-            ? "0 个规则集"
-            : $"{sets.Count} 个规则集（本地 {local} · 远程 {remote}）· 共 {entries} 条";
+            ? Loc.T("rs.count.zero")
+            : Loc.F("rs.count.summary", sets.Count, local, remote, entries);
 
         int present = assets.Count(asset => asset.Exists);
         GeoSummary.Text = assets.Count == 0
-            ? "core 还没报告 geo 文件。"
-            : $"{present}/{assets.Count} 个文件已就绪";
+            ? Loc.T("rs.geo.notReported")
+            : Loc.F("rs.geo.readyCount", present, assets.Count);
     }
 
     public void ShowNotice(string text, bool error)
@@ -161,12 +162,12 @@ public partial class RuleSetsView : UserControl
         string url = (CreateUrl.Text ?? string.Empty).Trim();
         if (name.Length == 0)
         {
-            ShowCreateError("规则集名称不能为空。");
+            ShowCreateError(Loc.T("rs.validation.nameEmpty"));
             return;
         }
         if (url.Length > 0 && !IsHttpUrl(url))
         {
-            ShowCreateError("下载地址必须 http:// 或 https:// 开头；地址留空才是本地集。");
+            ShowCreateError(Loc.T("rs.validation.urlScheme"));
             return;
         }
         CreateError.IsVisible = false;
@@ -197,12 +198,12 @@ public partial class RuleSetsView : UserControl
             return;
         }
         _bodyTarget = set;
-        TextTitle.Text = $"编辑「{set.Name}」的正文";
+        TextTitle.Text = Loc.F("rs.sets.editBody", set.Name);
         // The core returns entry_count but never the body itself, so there is
         // nothing to prefill; saying that is the only honest option.
-        TextHint.Text = $"这个集现在有 {set.EntryCount} 条。core 不提供「读回正文」的通道，"
-            + "所以这里从空白开始；保存会把当前正文整份替换掉，不是追加。"
-            + "一行一条，支持 example.com / full:www.example.com / 1.2.3.0/24。";
+        TextHint.Text = Loc.F("rs.sets.bodyNote1", set.EntryCount)
+            + Loc.T("rs.sets.bodyNote2")
+            + Loc.T("rs.sets.bodyFormat");
         BodyBox.Text = string.Empty;
         TextError.IsVisible = false;
         TextSubmit.IsEnabled = true;
@@ -235,7 +236,7 @@ public partial class RuleSetsView : UserControl
             return;
         }
         _renameTarget = set;
-        RenameTitle.Text = $"改名「{set.Name}」";
+        RenameTitle.Text = Loc.F("rs.sets.renameTo", set.Name);
         RenameName.Text = set.Name;
         RenameUrl.Text = set.IsRemote ? set.Url : string.Empty;
         RenameUrl.IsEnabled = set.IsRemote;
@@ -259,12 +260,12 @@ public partial class RuleSetsView : UserControl
         string url = set.IsRemote ? (RenameUrl.Text ?? string.Empty).Trim() : string.Empty;
         if (name.Length == 0)
         {
-            ShowRenameError("规则集名称不能为空。");
+            ShowRenameError(Loc.T("rs.validation.nameEmpty"));
             return;
         }
         if (set.IsRemote && !IsHttpUrl(url))
         {
-            ShowRenameError("远程集的下载地址必须 http:// 或 https:// 开头。");
+            ShowRenameError(Loc.T("rs.validation.remoteUrlScheme"));
             return;
         }
         if (name == set.Name && url == set.Url)

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -168,16 +169,16 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
     public string ToggleAutomationId => $"sub-toggle-{Id}";
 
     /// <summary>The row's 停用/启用 button text; mirrors Enabled so one button can flip it.</summary>
-    public string ToggleLabel => Enabled ? "停用" : "启用";
+    public string ToggleLabel => Enabled ? Loc.T("routing.disable") : Loc.T("sub.editor.enabled");
 
-    public string UpdateLabel => IsBusy ? "更新中…" : "更新";
+    public string UpdateLabel => IsBusy ? Loc.T("sub.state.updating") : Loc.T("sub.action.update");
 
-    public string NodesText => $"{NodeCount} 个节点";
+    public string NodesText => Loc.F("tray.tooltipNodes", NodeCount);
 
     /// <summary>0 means "only when I ask" in the Rust model, not "every 0 minutes".</summary>
     public string IntervalText => UpdateIntervalMinutes <= 0
-        ? "仅手动更新"
-        : $"每 {HumanInterval(UpdateIntervalMinutes)}";
+        ? Loc.T("sub.schedule.manual")
+        : Loc.F("sub.schedule.every", HumanInterval(UpdateIntervalMinutes));
 
     /// <summary>Relative for the recent past (a stale absolute date would read as "old news").</summary>
     public string UpdatedText
@@ -186,25 +187,25 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
         {
             if (UpdatedAtMs is not double milliseconds)
             {
-                return "从未更新";
+                return Loc.T("sub.updated.neverLabel");
             }
             DateTimeOffset when = DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds);
             TimeSpan delta = DateTimeOffset.UtcNow - when;
             if (delta.TotalSeconds < 60)
             {
-                return "刚刚更新";
+                return Loc.T("sub.updated.justNow");
             }
             if (delta.TotalMinutes < 60)
             {
-                return $"{(int)delta.TotalMinutes} 分钟前";
+                return Loc.F("sub.updated.minutesAgo", (int)delta.TotalMinutes);
             }
             if (delta.TotalHours < 24)
             {
-                return $"{(int)delta.TotalHours} 小时前";
+                return Loc.F("sub.updated.hoursAgo", (int)delta.TotalHours);
             }
             if (delta.TotalDays < 30)
             {
-                return $"{(int)delta.TotalDays} 天前";
+                return Loc.F("sub.updated.daysAgo", (int)delta.TotalDays);
             }
             return when.ToLocalTime().ToString("yyyy-MM-dd");
         }
@@ -215,7 +216,7 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
     /// <summary>The core's own failure sentence, shown in full instead of hidden in a tooltip.</summary>
     public string ErrorText => LastError ?? string.Empty;
 
-    public string DisabledNoteText => "停用后不再自动刷新，也不进内核";
+    public string DisabledNoteText => Loc.T("sub.disabled.note");
 
     /// <summary>
     /// Quota and expiry, when the provider sent a `subscription-userinfo` header.
@@ -233,15 +234,15 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
             // usage anyway — say the plain truth instead of inventing a "/ 共".
             if (TrafficTotal is not double total)
             {
-                return "这个源没报流量信息";
+                return Loc.T("sub.traffic.none");
             }
             var parts = new List<string>
             {
-                $"已用 {(TrafficUsed is double usedBytes ? FormatQuota(usedBytes) : "未知")} / 共 {FormatQuota(total)}",
+                Loc.F("sub.traffic.used", (TrafficUsed is double usedBytes ? FormatQuota(usedBytes) : Loc.T("settings.autostartUnknown")), FormatQuota(total)),
             };
             if (ExpiresAtMs is double expires)
             {
-                parts.Add($"到期 {DateTimeOffset.FromUnixTimeMilliseconds((long)expires).ToLocalTime():yyyy-MM-dd}");
+                parts.Add(Loc.F("sub.traffic.expires", DateTimeOffset.FromUnixTimeMilliseconds((long)expires).ToLocalTime().ToString("yyyy-MM-dd")));
             }
             return string.Join(" · ", parts);
         }
@@ -299,13 +300,13 @@ public sealed class SubscriptionItem : INotifyPropertyChanged
     {
         if (minutes % (24 * 60) == 0)
         {
-            return $"{minutes / (24 * 60)} 天";
+            return Loc.F("time.durationDays", minutes / (24 * 60));
         }
         if (minutes % 60 == 0)
         {
-            return $"{minutes / 60} 小时";
+            return Loc.F("time.durationHours", minutes / 60);
         }
-        return $"{minutes} 分钟";
+        return Loc.F("time.durationMinutes", minutes);
     }
 
     /// <summary>Quota figures are read by humans in GB/MB; bytes are the wire unit.</summary>

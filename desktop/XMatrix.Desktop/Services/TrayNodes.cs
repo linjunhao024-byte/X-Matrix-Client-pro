@@ -57,14 +57,14 @@ public static class TrayNodeMenuBuilder
     }
 
     /// <summary>The trailing entry for nodes 11..N.</summary>
-    public static string MoreLabel(int hidden) => $"还有 {hidden} 个…";
+    public static string MoreLabel(int hidden) => Loc.F("tray.more", hidden);
 
     /// <summary>
     /// The one row shown when the node list could not be read. The core's own
     /// sentence is appended verbatim — it is the answer to "why is this empty".
     /// </summary>
-    public static string NodeErrorLabel(string coreSentence) => $"拿不到节点列表：{coreSentence}";
+    public static string NodeErrorLabel(string coreSentence) => Loc.F("tray.nodesUnavailable", coreSentence);
 
     /// <summary>The same idea for a node click that failed after the menu was built.</summary>
-    public static string SwitchErrorLabel(string message) => $"切换节点失败：{message}";
+    public static string SwitchErrorLabel(string message) => Loc.F("tray.switchFailed", message);
 }

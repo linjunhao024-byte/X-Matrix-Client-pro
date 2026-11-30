@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Views;
 
@@ -46,13 +47,13 @@ public partial class ProfilesView : UserControl
 
         if (!connected)
         {
-            SummaryText.Text = "core 未连接，读不到配置。";
+            SummaryText.Text = Loc.T("profiles.error.coreDown");
             return;
         }
         ProfileItem? active = items.FirstOrDefault(item => item.Active);
         SummaryText.Text = active is null
-            ? $"{items.Count} 个配置 · 没有标记为使用中的配置"
-            : $"{items.Count} 个配置 · 使用中：{active.Name}（{active.NodesText}）";
+            ? Loc.F("profiles.count.noneActive", items.Count)
+            : Loc.F("profiles.count.summary", items.Count, active.Name, active.NodesText);
     }
 
     public void ShowNotice(string text, bool error)
@@ -107,9 +108,9 @@ public partial class ProfilesView : UserControl
     private void OnCreateOpen(object? sender, RoutedEventArgs e)
     {
         _renaming = null;
-        FormTitle.Text = "新建配置";
-        FormHint.Text = "新配置一开始是空的：去「节点」页启动内核或导入订阅后，再回来切换过去。";
-        FormSubmit.Content = "创建";
+        FormTitle.Text = Loc.T("profiles.new");
+        FormHint.Text = Loc.T("profiles.empty.hint");
+        FormSubmit.Content = Loc.T("profiles.create");
         FormName.Text = string.Empty;
         FormError.IsVisible = false;
         FormSubmit.IsEnabled = true;
@@ -125,9 +126,9 @@ public partial class ProfilesView : UserControl
             return;
         }
         _renaming = item;
-        FormTitle.Text = "重命名配置";
-        FormHint.Text = "只改显示名，节点和配置内容不变。";
-        FormSubmit.Content = "保存";
+        FormTitle.Text = Loc.T("profiles.renameDialog.title");
+        FormHint.Text = Loc.T("profiles.renameDialog.note");
+        FormSubmit.Content = Loc.T("common.save");
         FormName.Text = item.Name;
         FormError.IsVisible = false;
         FormSubmit.IsEnabled = true;
@@ -143,7 +144,7 @@ public partial class ProfilesView : UserControl
         string name = (FormName.Text ?? string.Empty).Trim();
         if (name.Length == 0)
         {
-            ShowDialogError("配置名称不能为空。");
+            ShowDialogError(Loc.T("profiles.validation.nameEmpty"));
             return;
         }
         FormError.IsVisible = false;
@@ -173,7 +174,7 @@ public partial class ProfilesView : UserControl
             return;
         }
         _mergeTarget = item;
-        MergeTitle.Text = $"合并覆盖 · {item.Name}";
+        MergeTitle.Text = Loc.F("profiles.mergeTitle", item.Name);
         MergeBox.Text = item.Merge ?? string.Empty;
         MergeError.IsVisible = false;
         MergeSubmit.IsEnabled = true;
@@ -205,7 +206,7 @@ public partial class ProfilesView : UserControl
             return;
         }
         _pendingDelete = item;
-        ConfirmText.Text = $"删除「{item.Name}」（{item.NodesText}）？";
+        ConfirmText.Text = Loc.F("profiles.confirmDelete", item.Name, item.NodesText);
         ConfirmDelete.IsEnabled = true;
         ConfirmLayer.IsVisible = true;
         SizeDialogs();

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -35,7 +36,7 @@ public sealed class NodeItem : INotifyPropertyChanged
     private int _index;
     private string _tagsText = string.Empty;
     private string _transportLabel = "TCP";
-    private string _securityLabel = "无 TLS";
+    private string _securityLabel = Loc.T("nodes.security.none");
 
     public string Id
     {
@@ -181,7 +182,7 @@ public sealed class NodeItem : INotifyPropertyChanged
     /// The latency button ids, one id each. Same reason as the export pair:
     /// a constant id inside an ItemsControl collapses to a single UIA element,
     /// so three nodes would look like one button (P3 §83). The TCP button is the
-    /// "连通延迟" probe, so its id is node-speed-&lt;id&gt; per J2 I-12.
+    /// Loc.T("nodes.delayTcp") probe, so its id is node-speed-&lt;id&gt; per J2 I-12.
     /// </summary>
     public string TcpAutomationId => $"node-speed-{Id}";
 
@@ -283,9 +284,9 @@ public sealed class NodeItem : INotifyPropertyChanged
     public bool RunningBadgeVisible => IsRunning;
 
     public string LatencyText => IsProbing
-        ? "测速中…"
+        ? Loc.T("home.speed.testing")
         : LatencyError is not null
-            ? "测不到"
+            ? Loc.T("nodes.probe.miss")
             : LatencyMs is int ms
                 ? _latencyKind switch
                 {
@@ -293,10 +294,10 @@ public sealed class NodeItem : INotifyPropertyChanged
                     // Both real-delay probes are real delay; the tooltip says
                     // which kernel produced it (the running one or a throwaway),
                     // because the core files them under the same ProbeKind::Real.
-                    "real" or "offline" => $"真实 {ms} ms",
+                    "real" or "offline" => Loc.F("nodes.latency.realShort", ms),
                     _ => $"{ms} ms",
                 }
-                : "未测速";
+                : Loc.T("nodes.latency.none");
 
     /// <summary>Vue thresholds: ≤200 good, ≤400 mid, otherwise bad.</summary>
     public bool IsLatencyGood => !IsProbing && LatencyError is null && LatencyMs is <= 200;
@@ -310,12 +311,12 @@ public sealed class NodeItem : INotifyPropertyChanged
         LatencyError ?? (LatencyMs is int ms
             ? _latencyKind switch
             {
-                "tcp" => $"TCP 握手 {ms} ms（core 直连这个地址，只说明通不通）",
-                "real" => $"真实延迟 {ms} ms（运行中的内核经节点实测）",
-                "offline" => $"离线真实延迟 {ms} ms（core 起临时内核经节点实测）",
+                "tcp" => Loc.F("nodes.latency.tcpDetail", ms),
+                "real" => Loc.F("nodes.latency.realDetail", ms),
+                "offline" => Loc.F("nodes.latency.offlineDetail", ms),
                 _ => $"{ms} ms",
             }
-            : "还没有测过");
+            : Loc.T("nodes.latency.never"));
 
     public void CopyFrom(NodeItem other)
     {

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Views;
 
@@ -17,11 +18,9 @@ namespace XMatrix.Desktop.Views;
 /// </summary>
 public partial class SubscriptionsView : UserControl
 {
-    private const string CreateHint =
-        "只导入节点。创建后会立刻按地址拉取一次；拉不到会保留这条并显示 core 的原话。";
+    private static string CreateHint => Loc.T("sub.importOnly.note");
 
-    private const string EditHint =
-        "保存时整条记录发给 core：没改的字段原样带回，id 不变。";
+    private static string EditHint => Loc.T("sub.editor.saveNote");
 
     private SubscriptionItem? _pendingDelete;
     private SubscriptionItem? _draft;
@@ -60,19 +59,19 @@ public partial class SubscriptionsView : UserControl
 
         if (!connected)
         {
-            SummaryText.Text = "core 未连接，读不到订阅。";
+            SummaryText.Text = Loc.T("sub.error.coreDown");
             return;
         }
         int failing = items.Count(item => item.HasError);
         int disabled = items.Count(item => !item.Enabled);
-        string text = $"{items.Count} 条订阅";
+        string text = Loc.F("sub.count", items.Count);
         if (disabled > 0)
         {
-            text += $" · {disabled} 条已停用";
+            text += Loc.F("sub.count.disabled", disabled);
         }
         if (failing > 0)
         {
-            text += $" · {failing} 条更新失败";
+            text += Loc.F("sub.count.failed", failing);
         }
         SummaryText.Text = text;
     }
@@ -120,7 +119,7 @@ public partial class SubscriptionsView : UserControl
         // that only fills name+url ends up identical to what the core makes.
         _draft = new SubscriptionItem { Enabled = true, UpdateIntervalMinutes = 360 };
         _editingExisting = false;
-        EditorTitle.Text = "新建订阅";
+        EditorTitle.Text = Loc.T("sub.toolbar.new");
         EditorHint.Text = CreateHint;
         EditorName.Text = string.Empty;
         EditorUrl.Text = string.Empty;
@@ -142,7 +141,7 @@ public partial class SubscriptionsView : UserControl
         }
         _draft = item.Clone();
         _editingExisting = true;
-        EditorTitle.Text = $"编辑订阅「{item.Name}」";
+        EditorTitle.Text = Loc.F("sub.titleEdit", item.Name);
         EditorHint.Text = EditHint;
         EditorName.Text = item.Name;
         EditorUrl.Text = item.Url;
@@ -183,7 +182,7 @@ public partial class SubscriptionsView : UserControl
         string url = (EditorUrl.Text ?? string.Empty).Trim();
         if (name.Length == 0)
         {
-            ShowEditorError("订阅名称不能为空");
+            ShowEditorError(Loc.T("sub.validation.nameEmpty"));
             return;
         }
         // A brand-new row is the only case where the address is typed in; an
@@ -192,7 +191,7 @@ public partial class SubscriptionsView : UserControl
             && !url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
             && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            ShowEditorError("订阅地址必须以 http:// 或 https:// 开头");
+            ShowEditorError(Loc.T("sub.validation.urlScheme"));
             return;
         }
         // The Rust field is a u32, so anything a u32 accepts must be let through
@@ -200,12 +199,12 @@ public partial class SubscriptionsView : UserControl
         if (!long.TryParse((EditorInterval.Text ?? string.Empty).Trim(), out long interval)
             || interval < 0 || interval > uint.MaxValue)
         {
-            ShowEditorError("更新间隔要填 0 或更大的整数（分钟），0 = 只在手动时刷新");
+            ShowEditorError(Loc.T("sub.validation.interval"));
             return;
         }
 
         // The three filter strings go back exactly as typed: a rename prefix
-        // like "机场A · " ends in a meaningful space, and a regex may too.
+        // like Loc.T("sub.editor.prefixPlaceholder") ends in a meaningful space, and a regex may too.
         draft.Name = name;
         draft.Url = url;
         draft.RenamePrefix = EditorRenamePrefix.Text ?? string.Empty;
@@ -242,7 +241,7 @@ public partial class SubscriptionsView : UserControl
             return;
         }
         _pendingDelete = item;
-        ConfirmText.Text = $"删除「{item.Name}」（{item.NodeCount} 个节点）？";
+        ConfirmText.Text = Loc.F("sub.confirmDelete", item.Name, item.NodeCount);
         ConfirmDelete.IsEnabled = true;
         ConfirmLayer.IsVisible = true;
         SizeDialogs();

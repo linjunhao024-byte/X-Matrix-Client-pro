@@ -25,7 +25,7 @@ public partial class AboutView : UserControl
         FillPaths();
         CapabilityList.ItemsSource = BuildCapabilities();
         // P4-S12: the diagnostics card is the one localised block on this page.
-        // The status line is not bound: it also reports "正在打包…" and the core's
+        // The status line is not bound: it also reports Loc.T("about.diagnostics.zip.busy") and the core's
         // failure sentence, so it is re-derived from state instead of one key.
         LocUi.Bind(DiagnosticsTitle, "about.diagnostics.zip.title");
         LocUi.Bind(DiagnosticsNote, "about.diagnostics.zip.note");
@@ -114,9 +114,9 @@ public partial class AboutView : UserControl
     {
         ElevatedText.Text = elevated switch
         {
-            true => "已提权（管理员）",
-            false => "未提权（普通用户）",
-            null => "问不到（core 没应答 app_elevated）",
+            true => Loc.T("about.elevate.admin"),
+            false => Loc.T("about.elevate.user"),
+            null => Loc.T("about.elevate.unknown"),
         };
         ElevatedBadge.Classes.Set("success", elevated == true);
         ElevatedBadge.Classes.Set("danger", elevated == false);
@@ -125,39 +125,39 @@ public partial class AboutView : UserControl
 
     public void RenderUpdate(UpdateStatus status)
     {
-        UpdateButton.Content = "检查更新";
+        UpdateButton.Content = Loc.T("about.update.check");
         UpdateButton.IsEnabled = true;
         if (status.HasUpdate)
         {
-            UpdateStatusText.Text = "有新版本可以装。";
+            UpdateStatusText.Text = Loc.T("about.update.available");
             UpdateDetail.IsVisible = true;
             UpdateDetail.Text =
-                $"当前 {Show(status.Current)} → 最新 {Show(status.Latest)}\n{status.Url}"
-                + (string.IsNullOrWhiteSpace(status.Notes) ? string.Empty : "\n\nGitHub 上这个版本的发布说明原文（写于当时，可能已过时；能力以下面的能力表为准）：\n" + status.Notes);
+                Loc.F("about.update.summary", Show(status.Current), Show(status.Latest), status.Url)
+                + (string.IsNullOrWhiteSpace(status.Notes) ? string.Empty : Loc.T("about.update.releaseHeader") + status.Notes);
         }
         else
         {
-            UpdateStatusText.Text = $"已经是最新的（当前 {Show(status.Current)}，最新 {Show(status.Latest)}）。";
+            UpdateStatusText.Text = Loc.F("about.update.upToDate", Show(status.Current), Show(status.Latest));
             UpdateDetail.IsVisible = true;
             UpdateDetail.Text = string.IsNullOrWhiteSpace(status.Notes)
                 ? string.Empty
-                : "GitHub 上这个版本的发布说明原文（写于当时，可能已过时；能力以下面的能力表为准）：\n" + status.Notes;
+                : Loc.T("about.update.releaseHeaderPlain") + status.Notes;
         }
     }
 
     /// <summary>The core's own sentence, printed as-is (it may say it could not ask).</summary>
     public void ShowUpdateError(string verbatim)
     {
-        UpdateButton.Content = "检查更新";
+        UpdateButton.Content = Loc.T("about.update.check");
         UpdateButton.IsEnabled = true;
-        UpdateStatusText.Text = "没问到。";
+        UpdateStatusText.Text = Loc.T("about.update.unknown");
         UpdateDetail.IsVisible = true;
         UpdateDetail.Text = verbatim;
     }
 
     public void RenderExitIp(ExitIp exit)
     {
-        ExitIpButton.Content = "看出口 IP";
+        ExitIpButton.Content = Loc.T("about.exitIp.check");
         ExitIpButton.IsEnabled = true;
         ExitIpStatusText.Text = $"{Show(exit.Ip)}（{exit.ViaText}）";
         ExitIpDetail.IsVisible = false;
@@ -169,9 +169,9 @@ public partial class AboutView : UserControl
     /// </summary>
     public void ShowExitIpError(string verbatim)
     {
-        ExitIpButton.Content = "看出口 IP";
+        ExitIpButton.Content = Loc.T("about.exitIp.check");
         ExitIpButton.IsEnabled = true;
-        ExitIpStatusText.Text = "问不到。";
+        ExitIpStatusText.Text = Loc.T("about.exitIp.unknown");
         ExitIpDetail.IsVisible = true;
         ExitIpDetail.Text = verbatim;
     }
@@ -207,8 +207,8 @@ public partial class AboutView : UserControl
         ConfigDirText.Text = Path.Combine(dataDir, "configs");
         LogDirText.Text = Path.Combine(dataDir, "logs");
         EngineLogText.Text =
-            $"用户模式：{Path.Combine(dataDir, "logs", "xray.log")}"
-            + $"\n服务模式：{Path.Combine(programData, "X-Matrix", "xray.log")}（服务模式把引擎日志也写进这里）";
+            Loc.F("about.logs.userMode", Path.Combine(dataDir, "logs", "xray.log"))
+            + Loc.F("about.logs.serviceMode", Path.Combine(programData, "X-Matrix", "xray.log"));
     }
 
     /// <summary>
@@ -218,15 +218,15 @@ public partial class AboutView : UserControl
     /// </summary>
     private static CapabilityRow[] BuildCapabilities() =>
     [
-        new("系统代理", "接管 Windows 的代理设置，启动时接管、停止或退出时还原。"),
-        new("分流规则", "7 种匹配方式 × 4 种动作（代理 / 直连 / 拦截 / 策略组），外加远程与本地规则集。"),
-        new("策略组", "手动选择与自动测速；Xray 下组渲染成选中成员的静态副本。"),
-        new("订阅", "定时刷新、读流量配额与到期日、跨订阅去重。"),
-        new("连接管理", "仅 sing-box：Xray 不提供连接列表接口。"),
-        new("配置备份", "导出与恢复整份配置，含本地规则集内容。"),
-        new("TUN 虚拟网卡", "支持，但只对 sing-box：Xray 内核没有 TUN 入站；TUN 与系统代理互斥；非管理员要先装内核服务。"),
-        new("PAC 自动配置", "可选：生成 PAC 脚本并按域名直连，只表达域名这一层（IP、端口、协议规则仍靠内核路由）。"),
-        new("在线更新内核", "支持：查 GitHub Release → 下载 → 有 sha256 就核对、没有就明说「未核对」→ 替换，旧文件留 .old。"),
+        new(Loc.T("about.caps.proxy"), Loc.T("about.caps.proxy.note")),
+        new(Loc.T("page.routing.subtitle"), Loc.T("about.caps.rules.note")),
+        new(Loc.T("ruleEditor.group"), Loc.T("about.caps.groups.note")),
+        new(Loc.T("page.subscriptions.title"), Loc.T("about.caps.subscription.note")),
+        new(Loc.T("about.caps.connections"), Loc.T("about.caps.connections.note")),
+        new(Loc.T("about.caps.backup"), Loc.T("about.caps.backup.note")),
+        new(Loc.T("about.caps.tun"), Loc.T("about.caps.tun.note")),
+        new(Loc.T("about.caps.pac"), Loc.T("about.caps.pac.note")),
+        new(Loc.T("about.caps.update"), Loc.T("about.caps.update.note")),
     ];
 
     private static string Show(string value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
@@ -236,18 +236,18 @@ public partial class AboutView : UserControl
 
     private void OnCheckUpdate(object? sender, RoutedEventArgs e)
     {
-        UpdateButton.Content = "问 core…";
+        UpdateButton.Content = Loc.T("about.update.asking");
         UpdateButton.IsEnabled = false;
-        UpdateStatusText.Text = "正在问 core…";
+        UpdateStatusText.Text = Loc.T("about.update.askingNow");
         UpdateDetail.IsVisible = false;
         CheckUpdateRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnExitIp(object? sender, RoutedEventArgs e)
     {
-        ExitIpButton.Content = "问 core…";
+        ExitIpButton.Content = Loc.T("about.update.asking");
         ExitIpButton.IsEnabled = false;
-        ExitIpStatusText.Text = "正在问 core…";
+        ExitIpStatusText.Text = Loc.T("about.update.askingNow");
         ExitIpDetail.IsVisible = false;
         ExitIpRequested?.Invoke(this, EventArgs.Empty);
     }

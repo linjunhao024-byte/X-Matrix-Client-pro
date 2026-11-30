@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -83,6 +84,32 @@ public static class Loc
             return fallbackValue;
         }
         return key;
+    }
+
+    /// <summary>
+    /// Translate one key and fill its <c>{0}</c>, <c>{1}</c> … holes. The
+    /// template comes from the catalog, the arguments are supplied by the
+    /// caller, so word order can differ per language without touching the call
+    /// site. Culture is invariant: numbers inside messages keep their ASCII
+    /// digits in every language.
+    /// </summary>
+    public static string F(string key, params object?[] args)
+    {
+        var template = T(key);
+        if (args.Length == 0)
+        {
+            return template;
+        }
+        try
+        {
+            return string.Format(CultureInfo.InvariantCulture, template, args);
+        }
+        catch (FormatException)
+        {
+            // A broken placeholder must not take the window down; show the raw
+            // template so the mistake is visible instead of swallowed.
+            return template;
+        }
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="using:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.ProfilesView">
 
@@ -9,11 +10,11 @@
 
       <StackPanel Spacing="8">
         <WrapPanel Orientation="Horizontal">
-          <Button Classes="primary" Content="新建配置" Margin="0,0,8,8" Click="OnCreateOpen" />
-          <Button Classes="btn" Content="刷新" Margin="0,0,0,8" Click="OnRefresh" />
+          <Button Classes="primary" Content="{i18n:Tr profiles.new}" Margin="0,0,8,8" Click="OnCreateOpen" />
+          <Button Classes="btn" Content="{i18n:Tr common.refresh}" Margin="0,0,0,8" Click="OnRefresh" />
         </WrapPanel>
         <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
-        <TextBlock Text="切换会让 core 按这套节点重启；正在使用的配置不能删除。合并覆盖（merge）是一段 YAML，会并到内核配置的顶层。"
+        <TextBlock Text="{i18n:Tr profiles.intro}"
                    Classes="muted" TextWrapping="Wrap" />
       </StackPanel>
 
@@ -34,7 +35,7 @@
                     <TextBlock Text="{Binding Name}" Classes="card-title"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <Border Classes="badge accent" IsVisible="{Binding ActiveBadgeVisible}">
-                      <TextBlock Text="使用中" />
+                      <TextBlock Text="{i18n:Tr profiles.active}" />
                     </Border>
                   </StackPanel>
 
@@ -43,17 +44,17 @@
 
                   <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
                              Margin="0,2,0,0">
-                    <Button Classes="btn sm" Content="合并覆盖" Margin="0,0,8,0"
+                    <Button Classes="btn sm" Content="{i18n:Tr profiles.mergeLabel}" Margin="0,0,8,0"
                             AutomationProperties.AutomationId="{Binding MergeAutomationId}"
                             Click="OnMergeOpen" />
-                    <Button Classes="primary sm" Content="使用"
+                    <Button Classes="primary sm" Content="{i18n:Tr profiles.useAction}"
                             AutomationProperties.AutomationId="{Binding UseAutomationId}"
                             IsEnabled="{Binding CanSwitch}" Margin="0,0,8,0"
                             Click="OnSwitch" />
-                    <Button Classes="btn sm" Content="改名" Margin="0,0,8,0"
+                    <Button Classes="btn sm" Content="{i18n:Tr profiles.renameAction}" Margin="0,0,8,0"
                             AutomationProperties.AutomationId="{Binding RenameAutomationId}"
                             Click="OnRename" />
-                    <Button Classes="danger sm" Content="删除"
+                    <Button Classes="danger sm" Content="{i18n:Tr common.delete}"
                             AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                             Click="OnDelete" />
                   </WrapPanel>
@@ -65,8 +66,8 @@
         </ListBox>
 
         <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
-          <TextBlock Text="读不到配置" Classes="card-title" HorizontalAlignment="Center" />
-          <TextBlock Text="core 里至少有一个「默认」配置。列表为空通常是 core 没连上，点上面的「刷新」重试。"
+          <TextBlock Text="{i18n:Tr profiles.readError}" Classes="card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="{i18n:Tr profiles.empty.note}"
                      Classes="muted" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="380" />
         </StackPanel>
       </Grid>
@@ -80,16 +81,16 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock x:Name="FormTitle" Text="新建配置" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock x:Name="FormTitle" Text="{i18n:Tr profiles.new}" FontSize="16" FontWeight="SemiBold" />
             <TextBlock x:Name="FormHint" Classes="muted" TextWrapping="Wrap" />
             <StackPanel Spacing="2">
-              <TextBlock Text="名称" Classes="field-label" />
-              <TextBox x:Name="FormName" Classes="input" Watermark="例如：工作" />
+              <TextBlock Text="{i18n:Tr about.version.name}" Classes="field-label" />
+              <TextBox x:Name="FormName" Classes="input" Watermark="{i18n:Tr profiles.nameWatermark}" />
             </StackPanel>
             <TextBlock x:Name="FormError" Classes="field-error" IsVisible="False" />
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button Classes="ghost" Content="取消" Click="OnFormCancel" />
-              <Button x:Name="FormSubmit" Classes="primary" Content="创建" Click="OnFormSubmit" />
+              <Button Classes="ghost" Content="{i18n:Tr common.cancel}" Click="OnFormCancel" />
+              <Button x:Name="FormSubmit" Classes="primary" Content="{i18n:Tr profiles.create}" Click="OnFormSubmit" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
@@ -102,13 +103,13 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock Text="删除配置" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{i18n:Tr profiles.delete.title}" FontSize="16" FontWeight="SemiBold" />
             <TextBlock x:Name="ConfirmText" Classes="muted" TextWrapping="Wrap" />
-            <TextBlock Text="只删这份配置，其他配置和节点不受影响；无法撤回。"
+            <TextBlock Text="{i18n:Tr profiles.delete.body}"
                        Classes="field-error" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button Classes="ghost" Content="取消" Click="OnConfirmCancel" />
-              <Button x:Name="ConfirmDelete" Classes="danger" Content="删除" Click="OnConfirmDelete" />
+              <Button Classes="ghost" Content="{i18n:Tr common.cancel}" Click="OnConfirmCancel" />
+              <Button x:Name="ConfirmDelete" Classes="danger" Content="{i18n:Tr common.delete}" Click="OnConfirmDelete" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
@@ -125,16 +126,16 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock x:Name="MergeTitle" Text="合并覆盖" FontSize="16" FontWeight="SemiBold" />
-            <TextBlock Text="这不是 JSON，是 YAML 片段：会并到内核配置的顶层（和顶层 dns:、routing: 同级）。"
+            <TextBlock x:Name="MergeTitle" Text="{i18n:Tr profiles.mergeLabel}" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{i18n:Tr profiles.merge.note}"
                        Classes="muted" TextWrapping="Wrap" />
             <TextBox x:Name="MergeBox" Classes="area" MinHeight="160"
                      Watermark="dns:&#x0a;  enable: true" />
-            <TextBlock Text="清空后保存等于去掉覆盖。" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock Text="{i18n:Tr profiles.merge.emptyNote}" Classes="muted" TextWrapping="Wrap" />
             <TextBlock x:Name="MergeError" Classes="field-error" IsVisible="False" />
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button Classes="ghost" Content="取消" Click="OnMergeCancel" />
-              <Button x:Name="MergeSubmit" Classes="primary" Content="保存" Click="OnMergeSubmit" />
+              <Button Classes="ghost" Content="{i18n:Tr common.cancel}" Click="OnMergeCancel" />
+              <Button x:Name="MergeSubmit" Classes="primary" Content="{i18n:Tr common.save}" Click="OnMergeSubmit" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>

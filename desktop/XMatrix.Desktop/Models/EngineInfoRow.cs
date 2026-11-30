@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -16,7 +17,7 @@ namespace XMatrix.Desktop.Models;
 /// </summary>
 public sealed class EngineInfoRow : INotifyPropertyChanged
 {
-    private string _version = "版本还没读";
+    private string _version = Loc.T("about.engine.versionPending");
 
     public EngineInfoRow(string kind, string binaryName, string path, bool present)
     {
@@ -45,11 +46,11 @@ public sealed class EngineInfoRow : INotifyPropertyChanged
 
     public bool Present { get; }
 
-    public string PresentText => Present ? "文件在" : "文件不在";
+    public string PresentText => Present ? Loc.T("about.engine.filePresent") : Loc.T("about.engine.fileMissing");
 
     /// <summary>
     /// The binary's self-report, or the core's refusal verbatim (a missing file
-    /// says 找不到…内核文件). Never "未知": an unanswered version says so.
+    /// says 找不到…内核文件). Never Loc.T("settings.autostartUnknown"): an unanswered version says so.
     /// </summary>
     public string Version
     {

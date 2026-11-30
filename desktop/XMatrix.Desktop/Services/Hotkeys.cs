@@ -52,10 +52,10 @@ public static class HotkeyActions
 
     public static string DisplayName(this HotkeyAction action) => action switch
     {
-        HotkeyAction.Toggle => "启动/停止内核",
-        HotkeyAction.Window => "显示/隐藏窗口",
-        HotkeyAction.Mode => "切换代理模式",
-        HotkeyAction.TestAll => "测速全部节点",
+        HotkeyAction.Toggle => Loc.T("hotkey.action.toggle"),
+        HotkeyAction.Window => Loc.T("hotkey.action.window"),
+        HotkeyAction.Mode => Loc.T("hotkey.action.mode"),
+        HotkeyAction.TestAll => Loc.T("hotkey.action.testAll"),
         _ => action.ToString(),
     };
 }
@@ -116,7 +116,7 @@ public static class HotkeyParser
         string text = (raw ?? string.Empty).Trim();
         if (text.Length == 0)
         {
-            return Invalid("快捷键不能是空的；留空即表示关掉这一项");
+            return Invalid(Loc.T("hotkey.err.empty"));
         }
 
         uint modifiers = 0;
@@ -128,7 +128,7 @@ public static class HotkeyParser
             string token = tokens[index].Trim();
             if (token.Length == 0)
             {
-                return Invalid($"快捷键「{text}」里有一个空的按键名");
+                return Invalid(Loc.F("hotkey.err.emptyToken", text));
             }
             bool isLast = index + 1 == tokens.Length;
             string lowered = token.ToLowerInvariant();
@@ -144,29 +144,29 @@ public static class HotkeyParser
             {
                 if (isLast)
                 {
-                    return Invalid($"「{token}」是修饰键，后面还要跟一个真正的按键，例如 Ctrl+Shift+X");
+                    return Invalid(Loc.F("hotkey.err.modifierLast", token));
                 }
                 if ((modifiers & bit) != 0)
                 {
-                    return Invalid($"「{token}」出现了两次");
+                    return Invalid(Loc.F("hotkey.err.duplicateModifier", token));
                 }
                 modifiers |= bit;
                 continue;
             }
             if (!isLast)
             {
-                return Invalid($"「{token}」不是修饰键；一个快捷键只能有一个真正的按键，而且它要放在最后");
+                return Invalid(Loc.F("hotkey.err.keyNotLast", token));
             }
             if (!TryKeyCode(token, out key))
             {
-                return Invalid($"看不懂「{token}」这个按键；可以是 A–Z、0–9、F1–F24，或 Space/Enter/Tab/Esc/方向键");
+                return Invalid(Loc.F("hotkey.err.unknownKey", token));
             }
             hasKey = true;
         }
 
         if (!hasKey)
         {
-            return Invalid($"快捷键「{text}」里没有按键");
+            return Invalid(Loc.F("hotkey.err.noKey", text));
         }
         return new HotkeyParseResult(HotkeyParseStatus.Ok, new HotkeyCombination(modifiers, key), null);
     }
@@ -363,13 +363,13 @@ internal sealed class HotkeyService : IDisposable
                         Action = action,
                         Raw = raw,
                         Status = HotkeyParseStatus.Disabled,
-                        Message = "未注册（留空即关闭这一项）",
+                        Message = Loc.T("settings.hotkey.unregistered"),
                     });
                     MainWindow.Log($"热键：{action.DisplayName()} 留空，不注册。");
                     continue;
 
                 case HotkeyParseStatus.Invalid:
-                    string error = parsed.Error ?? "组合键写法不对";
+                    string error = parsed.Error ?? Loc.T("hotkey.err.badCombo");
                     results.Add(new HotkeyRegistration
                     {
                         Action = action,
@@ -384,7 +384,7 @@ internal sealed class HotkeyService : IDisposable
             HotkeyCombination combo = parsed.Combination!.Value;
             if (!CanRegister)
             {
-                const string reason = "没有可用的窗口句柄，无法注册";
+                string reason = Loc.T("hotkey.err.noWindow");
                 results.Add(new HotkeyRegistration
                 {
                     Action = action,
@@ -404,7 +404,7 @@ internal sealed class HotkeyService : IDisposable
                     Action = action,
                     Raw = raw,
                     Status = HotkeyParseStatus.Ok,
-                    Message = $"已注册（{combo.Label}）",
+                    Message = Loc.F("hotkey.state.registered", combo.Label),
                 });
                 MainWindow.Log($"热键：已注册 {action.DisplayName()} → {combo.Label}（id={(int)action}）");
             }
@@ -412,8 +412,8 @@ internal sealed class HotkeyService : IDisposable
             {
                 int code = Marshal.GetLastWin32Error();
                 string message = code == ErrorHotkeyAlreadyRegistered
-                    ? "这条组合键已被另一个程序占用"
-                    : $"注册失败（Win32 错误码 {code}）";
+                    ? Loc.T("hotkey.state.occupied")
+                    : Loc.F("hotkey.state.failed", code);
                 results.Add(new HotkeyRegistration
                 {
                     Action = action,

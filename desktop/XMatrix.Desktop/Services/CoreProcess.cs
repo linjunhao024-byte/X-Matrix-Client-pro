@@ -253,7 +253,7 @@ public static class CoreProcess
         string? exe = ResolveExe();
         if (exe is null)
         {
-            string message = $"找不到 core 可执行文件 {ExeName}：找过壳所在目录和它的上三级目录。壳没法自己起 core。";
+            string message = Loc.F("core.err.exeMissing", ExeName);
             MainWindow.Log($"启动：{message}");
             AppendLog(message);
             return new CoreStartResult { Message = message };
@@ -298,7 +298,7 @@ public static class CoreProcess
         }
         catch (Exception error)
         {
-            string message = $"core 起不来：启动 {exe} 失败（{error.GetType().Name}: {error.Message}）。日志：{LogPath}";
+            string message = Loc.F("core.err.spawnFailed", exe, error.GetType().Name, error.Message, LogPath);
             MainWindow.Log($"启动：{message}");
             AppendLog(message);
             process.Dispose();
@@ -316,7 +316,7 @@ public static class CoreProcess
         {
             if (process.HasExited)
             {
-                string message = $"core 起不来：进程启动后立刻退出了（退出码 {process.ExitCode}）。日志：{LogPath}";
+                string message = Loc.F("core.err.exitedEarly", process.ExitCode, LogPath);
                 MainWindow.Log($"启动：{message}");
                 AppendLog(message);
                 _owned = null;
@@ -337,7 +337,7 @@ public static class CoreProcess
         }
 
         string timeoutMessage =
-            $"core 起不来：{budget.TotalSeconds:0} 秒内没有写出 core.endpoint 或 /health 不应答。日志：{LogPath}";
+            Loc.F("core.err.notReady", budget.TotalSeconds, LogPath);
         MainWindow.Log($"启动：{timeoutMessage}");
         AppendLog(timeoutMessage);
         return new CoreStartResult { Message = timeoutMessage };

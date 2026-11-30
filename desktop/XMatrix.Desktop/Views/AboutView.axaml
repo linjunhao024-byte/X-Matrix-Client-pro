@@ -1,12 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="clr-namespace:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.AboutView">
 
   <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
 
     <TextBlock Grid.Row="0" Classes="muted" TextWrapping="Wrap"
-               Text="这里的东西都来自 core：版本、引擎、出口 IP 由 core 现场回答；路径是本程序自己算的，因为 core 没有这条通道。" />
+               Text="{i18n:Tr about.intro}" />
 
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="12">
@@ -16,21 +17,21 @@
           <StackPanel Spacing="10">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <TextBlock Text="X-Matrix" Classes="card-title" VerticalAlignment="Center" />
-              <Border Classes="badge accent"><TextBlock Text="桌面壳" /></Border>
+              <Border Classes="badge accent"><TextBlock Text="{i18n:Tr about.badge.shell}" /></Border>
             </StackPanel>
             <Grid ColumnDefinitions="Auto,16,*" RowDefinitions="Auto,8,Auto,8,Auto,8,Auto">
-              <TextBlock Grid.Row="0" Grid.Column="0" Text="core 版本" Classes="label" />
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="{i18n:Tr about.coreVersion}" Classes="label" />
               <TextBlock Grid.Row="0" Grid.Column="2" x:Name="VersionText" Classes="mono" Text="—" />
-              <TextBlock Grid.Row="2" Grid.Column="0" Text="平台" Classes="label" />
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="{i18n:Tr about.version.platform}" Classes="label" />
               <TextBlock Grid.Row="2" Grid.Column="2" x:Name="PlatformText" Classes="mono" Text="—" />
-              <TextBlock Grid.Row="4" Grid.Column="0" Text="架构" Classes="label" />
+              <TextBlock Grid.Row="4" Grid.Column="0" Text="{i18n:Tr about.version.arch}" Classes="label" />
               <TextBlock Grid.Row="4" Grid.Column="2" x:Name="ArchText" Classes="mono" Text="—" />
-              <TextBlock Grid.Row="6" Grid.Column="0" Text="编译时间" Classes="label" />
+              <TextBlock Grid.Row="6" Grid.Column="0" Text="{i18n:Tr about.buildTime}" Classes="label" />
               <TextBlock Grid.Row="6" Grid.Column="2" Classes="mono" TextWrapping="Wrap"
-                         Text="core 的 app_info 只给名称、版本、平台、架构，没有编译时间字段——不编一个出来。" />
+                         Text="{i18n:Tr about.buildTime.note}" />
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="版本号取自 core 的 CARGO_PKG_VERSION，也就是你正在连的这个 core 可执行文件的版本，不是壳的版本。" />
+                       Text="{i18n:Tr about.coreVersion.note}" />
           </StackPanel>
         </Border>
 
@@ -38,18 +39,18 @@
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
             <StackPanel Orientation="Horizontal" Spacing="12">
-              <TextBlock Text="现场问答" Classes="card-title" VerticalAlignment="Center" />
-              <Button x:Name="RefreshButton" Classes="btn sm" Content="刷新" Click="OnRefresh" />
+              <TextBlock Text="{i18n:Tr about.live.title}" Classes="card-title" VerticalAlignment="Center" />
+              <Button x:Name="RefreshButton" Classes="btn sm" Content="{i18n:Tr common.refresh}" Click="OnRefresh" />
             </StackPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="下面三件事都直接问 core：问不到就照 core 的原话显示，不假装成功。" />
+                       Text="{i18n:Tr about.live.note}" />
 
             <!-- 升级 -->
             <StackPanel Spacing="6">
               <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button x:Name="UpdateButton" AutomationProperties.AutomationId="check-update" Classes="btn" Content="检查更新" Click="OnCheckUpdate" />
+                <Button x:Name="UpdateButton" AutomationProperties.AutomationId="check-update" Classes="btn" Content="{i18n:Tr settings.kernel.check}" Click="OnCheckUpdate" />
                 <TextBlock x:Name="UpdateStatusText" Classes="muted" VerticalAlignment="Center"
-                           TextWrapping="Wrap" Text="还没问过。" />
+                           TextWrapping="Wrap" Text="{i18n:Tr about.never}" />
               </StackPanel>
               <TextBlock x:Name="UpdateDetail" Classes="mono" TextWrapping="Wrap" IsVisible="False" />
             </StackPanel>
@@ -57,16 +58,16 @@
             <!-- 出口 IP -->
             <StackPanel Spacing="6">
               <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button x:Name="ExitIpButton" AutomationProperties.AutomationId="exit-ip" Classes="btn" Content="看出口 IP" Click="OnExitIp" />
+                <Button x:Name="ExitIpButton" AutomationProperties.AutomationId="exit-ip" Classes="btn" Content="{i18n:Tr about.exitIp.check}" Click="OnExitIp" />
                 <TextBlock x:Name="ExitIpStatusText" Classes="muted" VerticalAlignment="Center"
-                           TextWrapping="Wrap" Text="还没问过。" />
+                           TextWrapping="Wrap" Text="{i18n:Tr about.never}" />
               </StackPanel>
               <TextBlock x:Name="ExitIpDetail" Classes="mono" TextWrapping="Wrap" IsVisible="False" />
             </StackPanel>
 
             <!-- 提权 -->
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Text="当前进程提权状态" Classes="label" VerticalAlignment="Center" />
+              <TextBlock Text="{i18n:Tr about.elevation.title}" Classes="label" VerticalAlignment="Center" />
               <Border x:Name="ElevatedBadge" Classes="badge"><TextBlock x:Name="ElevatedText" Text="—" /></Border>
             </StackPanel>
           </StackPanel>
@@ -75,14 +76,13 @@
         <!-- ==================================================== 诊断包 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="DiagnosticsTitle" Text="排查用的诊断包" Classes="card-title" />
-            <TextBlock x:Name="DiagnosticsNote" Classes="muted" TextWrapping="Wrap"
-                       Text="把版本、设置、节点清单和最近的日志打进一个 zip。设置里本来就没有密码字段；日志里的敏感字样会替换成 ***。" />
+            <TextBlock x:Name="DiagnosticsTitle" Text="{i18n:Tr about.diagnostics.zip.title}" Classes="card-title" />
+            <TextBlock x:Name="DiagnosticsNote" Classes="muted" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="10">
               <Button x:Name="DiagnosticsButton" AutomationProperties.AutomationId="about-diagnostics"
-                      Classes="btn" Content="导出诊断包…" Click="OnDiagnostics" IsEnabled="False" />
+                      Classes="btn" Content="{i18n:Tr about.diagnostics.zip.export}" Click="OnDiagnostics" IsEnabled="False" />
               <TextBlock x:Name="DiagnosticsStatusText" Classes="muted" VerticalAlignment="Center"
-                         TextWrapping="Wrap" Text="core 连上以后才能导出。" />
+                         TextWrapping="Wrap" Text="{i18n:Tr about.diag.wait}" />
             </StackPanel>
           </StackPanel>
         </Border>
@@ -90,23 +90,23 @@
         <!-- ==================================================== 路径 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="本机路径" Classes="card-title" />
+            <TextBlock Text="{i18n:Tr about.paths.heading}" Classes="card-title" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="数据都在本机，没有云端账号。改坏了直接删掉对应文件即可回到默认。路径由壳用 Environment.GetFolderPath 算出（core 没有 app_paths 通道）。" />
+                       Text="{i18n:Tr about.paths.note}" />
             <Grid ColumnDefinitions="Auto,16,*" RowDefinitions="Auto,8,Auto,8,Auto,8,Auto,8,Auto,8,Auto">
-              <TextBlock Grid.Row="0" Grid.Column="0" Text="数据目录" Classes="label" />
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="{i18n:Tr about.dir.data}" Classes="label" />
               <TextBlock Grid.Row="0" Grid.Column="2" x:Name="DataDirText" Classes="mono" TextWrapping="Wrap" Text="—" />
-              <TextBlock Grid.Row="2" Grid.Column="0" Text="内核目录" Classes="label" />
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="{i18n:Tr about.dir.engines}" Classes="label" />
               <TextBlock Grid.Row="2" Grid.Column="2" x:Name="EnginesDirText" Classes="mono" TextWrapping="Wrap" Text="—" />
-              <TextBlock Grid.Row="4" Grid.Column="0" Text="配置目录" Classes="label" />
+              <TextBlock Grid.Row="4" Grid.Column="0" Text="{i18n:Tr about.dir.configs}" Classes="label" />
               <TextBlock Grid.Row="4" Grid.Column="2" x:Name="ConfigDirText" Classes="mono" TextWrapping="Wrap" Text="—" />
-              <TextBlock Grid.Row="6" Grid.Column="0" Text="日志目录" Classes="label" />
+              <TextBlock Grid.Row="6" Grid.Column="0" Text="{i18n:Tr about.dir.logs}" Classes="label" />
               <TextBlock Grid.Row="6" Grid.Column="2" x:Name="LogDirText" Classes="mono" TextWrapping="Wrap" Text="—" />
-              <TextBlock Grid.Row="8" Grid.Column="0" Text="内核日志" Classes="label" />
+              <TextBlock Grid.Row="8" Grid.Column="0" Text="{i18n:Tr log.title}" Classes="label" />
               <TextBlock Grid.Row="8" Grid.Column="2" x:Name="EngineLogText" Classes="mono" TextWrapping="Wrap" Text="—" />
-              <TextBlock Grid.Row="10" Grid.Column="0" Text="内核目录说明" Classes="label" />
+              <TextBlock Grid.Row="10" Grid.Column="0" Text="{i18n:Tr about.dir.enginesNote}" Classes="label" />
               <TextBlock Grid.Row="10" Grid.Column="2" Classes="muted" TextWrapping="Wrap"
-                         Text="把 xray.exe 或 sing-box.exe 放进内核目录，本程序只负责生成配置和启停，不内置任何内核。" />
+                         Text="{i18n:Tr about.engines.body}" />
             </Grid>
           </StackPanel>
         </Border>
@@ -114,9 +114,9 @@
         <!-- ==================================================== 能力对照 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="能力对照" Classes="card-title" />
+            <TextBlock Text="{i18n:Tr about.caps.title}" Classes="card-title" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="与 V2RayN / Clash Verge 对得上的地方，以及明确没做的部分——没做的不会以开关形式出现。" />
+                       Text="{i18n:Tr about.caps.hint}" />
             <ItemsControl x:Name="CapabilityList">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="models:CapabilityRow">
@@ -143,13 +143,13 @@
         <!-- ==================================================== 许可 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="8">
-            <TextBlock Text="许可与出处" Classes="card-title" />
+            <TextBlock Text="{i18n:Tr about.license.heading}" Classes="card-title" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="X-Matrix 以 MIT 许可发布：可以自由使用、修改与再分发，请保留版权声明。" />
+                       Text="{i18n:Tr about.license.body}" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="分流思路与配置格式参考了 v2rayN（GPL-3.0）与 Clash Verge Rev（GPL-3.0），本项目只借鉴行为，不含它们的代码。" />
+                       Text="{i18n:Tr about.license.upstream}" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="TUI 命令行界面：本项目不提供。macOS / Linux：不提供，仅 Windows。订阅转换的 merge 覆盖写的是 YAML，不是 JS。" />
+                       Text="{i18n:Tr about.license.limits}" />
           </StackPanel>
         </Border>
 

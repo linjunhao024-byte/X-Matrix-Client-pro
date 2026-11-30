@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="clr-namespace:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.SettingsView">
 
@@ -14,7 +15,7 @@
         <TextBlock x:Name="HotkeyBannerText" TextWrapping="Wrap" />
       </Border>
       <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="这里的字段就是 core 设置文件里的全部内容：改完点「保存」整份回写，保存成功后 core 会再读一遍，下面显示的就是它真正存下来的值。端口 0（HTTP/SOCKS）表示跟随混合端口。" />
+                 Text="{i18n:Tr settings.intro}" />
     </StackPanel>
 
     <ScrollViewer Grid.Row="1"
@@ -25,66 +26,65 @@
         <!-- =========================================================== 外观 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="AppearanceTitle" Text="外观" Classes="card-title" />
-            <TextBlock x:Name="AppearanceHint" Classes="muted" TextWrapping="Wrap"
-                       Text="强调色用在侧栏选中项、主按钮、输入框聚焦边框和标题栏标记上；深色模式下同一个色会换成更亮的版本。这里的选择存在 shell-ui.json，和 core 的 settings.json 无关，改完立刻生效、不用点保存。" />
+            <TextBlock x:Name="AppearanceTitle" Text="{i18n:Tr settings.appearance}" Classes="card-title" />
+            <TextBlock x:Name="AppearanceHint" Classes="muted" TextWrapping="Wrap" />
             <WrapPanel x:Name="AccentChips">
               <Button Classes="accent-chip" Tag="indigo" Margin="0,0,8,8"
                       AutomationProperties.AutomationId="accent-indigo" Click="OnAccentPreset">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Border Width="14" Height="14" CornerRadius="7" Background="#5B5BD6" />
-                  <TextBlock Text="靛蓝" Classes="accent-chip-label" />
+                  <TextBlock Text="{i18n:Tr settings.accent.indigo}" Classes="accent-chip-label" />
                 </StackPanel>
               </Button>
               <Button Classes="accent-chip" Tag="violet" Margin="0,0,8,8"
                       AutomationProperties.AutomationId="accent-violet" Click="OnAccentPreset">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Border Width="14" Height="14" CornerRadius="7" Background="#7C3AED" />
-                  <TextBlock Text="紫罗兰" Classes="accent-chip-label" />
+                  <TextBlock Text="{i18n:Tr settings.accent.violet}" Classes="accent-chip-label" />
                 </StackPanel>
               </Button>
               <Button Classes="accent-chip" Tag="sky" Margin="0,0,8,8"
                       AutomationProperties.AutomationId="accent-sky" Click="OnAccentPreset">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Border Width="14" Height="14" CornerRadius="7" Background="#0EA5E9" />
-                  <TextBlock Text="天蓝" Classes="accent-chip-label" />
+                  <TextBlock Text="{i18n:Tr settings.accent.sky}" Classes="accent-chip-label" />
                 </StackPanel>
               </Button>
               <Button Classes="accent-chip" Tag="emerald" Margin="0,0,8,8"
                       AutomationProperties.AutomationId="accent-emerald" Click="OnAccentPreset">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Border Width="14" Height="14" CornerRadius="7" Background="#10B981" />
-                  <TextBlock Text="翡翠绿" Classes="accent-chip-label" />
+                  <TextBlock Text="{i18n:Tr settings.accent.emerald}" Classes="accent-chip-label" />
                 </StackPanel>
               </Button>
               <Button Classes="accent-chip" Tag="amber" Margin="0,0,8,8"
                       AutomationProperties.AutomationId="accent-amber" Click="OnAccentPreset">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Border Width="14" Height="14" CornerRadius="7" Background="#F59E0B" />
-                  <TextBlock Text="琥珀" Classes="accent-chip-label" />
+                  <TextBlock Text="{i18n:Tr settings.accent.amber}" Classes="accent-chip-label" />
                 </StackPanel>
               </Button>
               <Button Classes="accent-chip" Tag="red" Margin="0,0,8,8"
                       AutomationProperties.AutomationId="accent-red" Click="OnAccentPreset">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Border Width="14" Height="14" CornerRadius="7" Background="#EF4444" />
-                  <TextBlock Text="赤红" Classes="accent-chip-label" />
+                  <TextBlock Text="{i18n:Tr settings.accent.crimson}" Classes="accent-chip-label" />
                 </StackPanel>
               </Button>
             </WrapPanel>
             <StackPanel Spacing="6">
-              <TextBlock Text="自定义强调色（#rrggbb 或 rrggbb）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr settings.accent.customLabel}" Classes="field-label" />
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBox x:Name="AccentCustomBox" Classes="input" Width="150" Watermark="#0ea5e9"
                          AutomationProperties.AutomationId="accent-custom" />
-                <Button x:Name="AccentApply" Classes="btn sm" Content="应用"
+                <Button x:Name="AccentApply" Classes="btn sm" Content="{i18n:Tr settings.accentApply}"
                         AutomationProperties.AutomationId="accent-apply" Click="OnAccentApply" />
-                <Button x:Name="AccentReset" Classes="btn sm" Content="恢复默认"
+                <Button x:Name="AccentReset" Classes="btn sm" Content="{i18n:Tr settings.hotkeyReset}"
                         AutomationProperties.AutomationId="accent-reset" Click="OnAccentReset" />
               </StackPanel>
               <TextBlock x:Name="AccentError" Classes="field-error" IsVisible="False"
                          AutomationProperties.AutomationId="accent-error" />
-              <TextBlock x:Name="AccentCurrent" Classes="muted" Text="当前：靛蓝 #5B5BD6（默认）" />
+              <TextBlock x:Name="AccentCurrent" Classes="muted" Text="{i18n:Tr settings.accent.currentDefault}" />
             </StackPanel>
           </StackPanel>
         </Border>
@@ -97,7 +97,7 @@
         -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="ModeTitle" Text="代理模式" Classes="card-title" />
+            <TextBlock x:Name="ModeTitle" Text="{i18n:Tr settings.mode}" Classes="card-title" />
             <Border Classes="seg" HorizontalAlignment="Left">
               <StackPanel Orientation="Horizontal" Spacing="2">
                 <Button x:Name="ModeRuleButton" Classes="active" Tag="rule"
@@ -116,64 +116,63 @@
         <!-- ======================================================= 1 端口 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="PortsTitle" Text="端口与监听" Classes="card-title" />
+            <TextBlock x:Name="PortsTitle" Classes="card-title" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="混合端口同时提供 HTTP 与 SOCKS；HTTP/SOCKS 填 0 表示和混合端口同一个数。API 端口是壳与本机调用的通道，不能和混合端口重复。" />
+                       Text="{i18n:Tr settings.ports.note}" />
             <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,12,Auto">
               <StackPanel Grid.Column="0" Grid.Row="0">
-                <TextBlock Text="混合端口（mixed_port）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.mixedPort}" Classes="field-label" />
                 <TextBox x:Name="MixedPortBox" AutomationProperties.AutomationId="mixed-port" Classes="input" Watermark="7890"
                          TextChanged="OnPortTextChanged" />
               </StackPanel>
               <StackPanel Grid.Column="2" Grid.Row="0">
-                <TextBlock Text="API 端口（api_port）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.apiPort}" Classes="field-label" />
                 <TextBox x:Name="ApiPortBox" Classes="input" Watermark="9090"
                          TextChanged="OnPortTextChanged" />
               </StackPanel>
               <StackPanel Grid.Column="0" Grid.Row="2">
-                <TextBlock Text="HTTP 端口（http_port）" Classes="field-label" />
-                <TextBox x:Name="HttpPortBox" Classes="input" Watermark="0 = 跟随混合端口"
+                <TextBlock Text="{i18n:Tr settings.field.httpPort}" Classes="field-label" />
+                <TextBox x:Name="HttpPortBox" Classes="input" Watermark="{i18n:Tr settings.placeholder.followMixed}"
                          TextChanged="OnPortTextChanged" />
               </StackPanel>
               <StackPanel Grid.Column="2" Grid.Row="2">
-                <TextBlock Text="SOCKS 端口（socks_port）" Classes="field-label" />
-                <TextBox x:Name="SocksPortBox" Classes="input" Watermark="0 = 跟随混合端口"
+                <TextBlock Text="{i18n:Tr settings.field.socksPort}" Classes="field-label" />
+                <TextBox x:Name="SocksPortBox" Classes="input" Watermark="{i18n:Tr settings.placeholder.followMixed}"
                          TextChanged="OnPortTextChanged" />
               </StackPanel>
             </Grid>
             <TextBlock x:Name="EffectivePortText" Classes="mono" TextWrapping="Wrap" />
-            <CheckBox x:Name="AllowLanCheck" Content="允许局域网连接（allow_lan）" />
+            <CheckBox x:Name="AllowLanCheck" Content="{i18n:Tr settings.field.allowLan}" />
           </StackPanel>
         </Border>
 
         <!-- =================================================== 2 系统代理 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="SystemProxyTitle" Text="系统代理" Classes="card-title" />
+            <TextBlock x:Name="SystemProxyTitle" Text="{i18n:Tr about.caps.proxy}" Classes="card-title" />
             <CheckBox x:Name="SystemProxyCheck" AutomationProperties.AutomationId="system-proxy"
-                      Content="接管 Windows 系统代理（启动时接管，停止或退出时还原）"
                       IsCheckedChanged="OnSystemProxyToggled" />
             <TextBlock x:Name="SystemProxyHint" Classes="muted" TextWrapping="Wrap" />
             <CheckBox x:Name="PacEnabledCheck" AutomationProperties.AutomationId="pac-enabled"
-                      Content="同时生成 PAC 脚本（只做域名层直连）" />
+                      Content="{i18n:Tr settings.field.pac}" />
             <TextBlock x:Name="PacHint" Classes="muted" TextWrapping="Wrap"
-                       Text="PAC 只在系统代理开启时才有效；它只表达域名这一层，IP、端口、协议规则仍靠内核路由。" />
+                       Text="{i18n:Tr settings.pac.note}" />
             <!-- What the registry really says, not what the checkbox above says:
                  another client can own the proxy while ours is off. -->
             <TextBlock x:Name="PacStateText" Classes="mono" TextWrapping="Wrap"
                        AutomationProperties.AutomationId="proxy-pac-state" />
             <TextBlock x:Name="ProxyStateText" Classes="mono" TextWrapping="Wrap"
                        AutomationProperties.AutomationId="proxy-state" />
-            <Button x:Name="RestoreProxyButton" Content="还原系统代理" HorizontalAlignment="Left"
+            <Button x:Name="RestoreProxyButton" Content="{i18n:Tr settings.restoreProxy}" HorizontalAlignment="Left"
                     AutomationProperties.AutomationId="restore-proxy" Click="OnRestoreProxy" />
             <TextBlock x:Name="ProxyErrorText" Classes="field-error" IsVisible="False"
                        TextWrapping="Wrap" AutomationProperties.AutomationId="proxy-error" />
             <StackPanel>
-              <TextBlock Text="不走代理的地址（proxy_bypass）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr settings.field.bypass}" Classes="field-label" />
               <TextBox x:Name="ProxyBypassBox" Classes="area" MinHeight="96"
                        Watermark="localhost;127.*;10.*;192.168.*;&lt;local&gt;" />
               <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0"
-                         Text="按分号或换行分隔。这里原样存下来，core 不改写你的写法。" />
+                         Text="{i18n:Tr settings.bypass.note}" />
             </StackPanel>
           </StackPanel>
         </Border>
@@ -182,29 +181,29 @@
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="TUN 虚拟网卡" Classes="card-title" VerticalAlignment="Center" />
-              <Border Classes="badge warning"><TextBlock Text="只对 sing-box" /></Border>
+              <TextBlock Text="{i18n:Tr about.caps.tun}" Classes="card-title" VerticalAlignment="Center" />
+              <Border Classes="badge warning"><TextBlock Text="{i18n:Tr settings.onlySingBox}" /></Border>
             </StackPanel>
-            <CheckBox x:Name="TunEnabledCheck" AutomationProperties.AutomationId="tun-enabled" Content="启用 TUN（tun_enabled）"
+            <CheckBox x:Name="TunEnabledCheck" AutomationProperties.AutomationId="tun-enabled" Content="{i18n:Tr settings.field.tun}"
                       IsCheckedChanged="OnTunToggled" />
             <StackPanel>
-              <TextBlock Text="协议栈（tun_stack）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr settings.field.tunStack}" Classes="field-label" />
               <ComboBox x:Name="TunStackCombo" Classes="input" Width="220"
                         HorizontalAlignment="Left">
                 <ComboBoxItem Content="system" Tag="system" />
                 <ComboBoxItem Content="gvisor" Tag="gvisor" />
-                <ComboBoxItem Content="mixed（默认）" Tag="mixed" />
+                <ComboBoxItem Content="{i18n:Tr settings.tun.stackMixedOpt}" Tag="mixed" />
               </ComboBox>
             </StackPanel>
             <TextBlock x:Name="TunHint" Classes="muted" TextWrapping="Wrap" />
-            <TextBlock Classes="label" Text="三条硬约束（core 在启动时按原话拒绝）：" Margin="0,2,0,0" />
+            <TextBlock Classes="label" Text="{i18n:Tr settings.tun.rulesTitle}" Margin="0,2,0,0" />
             <StackPanel Spacing="4">
               <TextBlock Classes="muted" TextWrapping="Wrap"
-                         Text="· 只对 sing-box：Xray 内核没有 TUN 入站，Xray 下打开 TUN 会在启动前被拒。" />
+                         Text="{i18n:Tr settings.tun.rule1}" />
               <TextBlock Classes="muted" TextWrapping="Wrap"
-                         Text="· 与系统代理互斥：两个同时开，启动会被拒；打开 TUN 时这里会自动关掉系统代理开关。" />
+                         Text="{i18n:Tr settings.tun.rule2}" />
               <TextBlock Classes="muted" TextWrapping="Wrap"
-                         Text="· 非管理员要先装内核服务：TUN 需要管理员权限，普通用户请先在系统里安装内核服务。" />
+                         Text="{i18n:Tr settings.tun.rule3}" />
             </StackPanel>
           </StackPanel>
         </Border>
@@ -212,27 +211,27 @@
         <!-- ================================================== 4 内核与启动 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="KernelTitle" Text="内核与启动" Classes="card-title" />
+            <TextBlock x:Name="KernelTitle" Classes="card-title" />
             <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,12,Auto">
               <StackPanel Grid.Column="0" Grid.Row="0">
-                <TextBlock Text="Xray 路径（xray_binary）" Classes="field-label" />
-                <TextBox x:Name="XrayBinaryBox" Classes="input" Watermark="留空 = engines 目录里的 xray" />
+                <TextBlock Text="{i18n:Tr settings.field.xrayPath}" Classes="field-label" />
+                <TextBox x:Name="XrayBinaryBox" Classes="input" Watermark="{i18n:Tr settings.placeholder.xrayPath}" />
               </StackPanel>
               <StackPanel Grid.Column="2" Grid.Row="0">
-                <TextBlock Text="sing-box 路径（singbox_binary）" Classes="field-label" />
-                <TextBox x:Name="SingboxBinaryBox" Classes="input" Watermark="留空 = engines 目录里的 sing-box" />
+                <TextBlock Text="{i18n:Tr settings.field.singboxPath}" Classes="field-label" />
+                <TextBox x:Name="SingboxBinaryBox" Classes="input" Watermark="{i18n:Tr settings.placeholder.singboxPath}" />
               </StackPanel>
               <StackPanel Grid.Column="0" Grid.Row="2">
-                <TextBlock Text="日志级别（log_level）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.logLevel}" Classes="field-label" />
                 <ComboBox x:Name="LogLevelCombo" Classes="input">
-                  <ComboBoxItem Content="warn（默认）" Tag="warn" />
+                  <ComboBoxItem Content="{i18n:Tr settings.logLevel.warnOpt}" Tag="warn" />
                   <ComboBoxItem Content="info" Tag="info" />
                   <ComboBoxItem Content="debug" Tag="debug" />
                 </ComboBox>
               </StackPanel>
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="路径留空表示用内核目录（engines）里的同名程序；填了就用你指定的那个。core 不会检查文件在不在。" />
+                       Text="{i18n:Tr settings.kernelPath.note}" />
 
             <!-- What the core actually sees, next to what will be saved above.
                  The paths come from /engine/engine_binaries (they already fold in
@@ -243,7 +242,7 @@
                  never claims "可执行". -->
             <Border Classes="panel" Padding="12" Margin="0,4,0,0">
               <StackPanel Spacing="8">
-                <TextBlock Text="core 现在看到的两种内核" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.kernelNow}" Classes="field-label" />
                 <ItemsControl x:Name="EngineRows">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="models:EngineInfoRow">
@@ -258,7 +257,7 @@
                                      Margin="10,0,0,0" IsVisible="{Binding !Present}" />
                         </Grid>
                         <Grid ColumnDefinitions="110,*">
-                          <TextBlock Text="版本" Classes="muted" FontSize="11" />
+                          <TextBlock Text="{i18n:Tr about.version.version}" Classes="muted" FontSize="11" />
                           <TextBlock Grid.Column="1" Text="{Binding Version}" Classes="mono"
                                      FontSize="11" TextWrapping="Wrap" />
                         </Grid>
@@ -269,25 +268,25 @@
                 <TextBlock x:Name="EngineHint" Classes="muted" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="engine-hint" />
                 <WrapPanel Orientation="Horizontal">
-                  <Button x:Name="EnginePreviewButton" Classes="btn sm" Content="预览将要交给内核的配置"
+                  <Button x:Name="EnginePreviewButton" Classes="btn sm" Content="{i18n:Tr settings.preview.button}"
                           IsEnabled="False"
                           AutomationProperties.AutomationId="engine-preview" Click="OnEnginePreview" />
-                  <Button x:Name="EngineRefreshButton" Classes="btn sm" Content="重新读版本" Margin="8,0,0,0"
+                  <Button x:Name="EngineRefreshButton" Classes="btn sm" Content="{i18n:Tr settings.version.reload}" Margin="8,0,0,0"
                           IsEnabled="False"
                           AutomationProperties.AutomationId="engine-refresh" Click="OnEngineRefresh" />
                 </WrapPanel>
                 <TextBlock x:Name="EnginePreviewHint" Classes="muted" TextWrapping="Wrap"
-                           Text="预览要 core 现场渲染，core 连上后才可点。"
+                           Text="{i18n:Tr settings.preview.note}"
                            AutomationProperties.AutomationId="engine-preview-hint" />
               </StackPanel>
             </Border>
             <WrapPanel Orientation="Horizontal">
-              <CheckBox x:Name="AutoStartCheck" AutomationProperties.AutomationId="auto-start" Content="开机自启（X-Matrix Desktop）" Margin="0,0,24,0" />
-              <CheckBox x:Name="AutoConnectCheck" Content="启动后自动连接（auto_connect）" />
+              <CheckBox x:Name="AutoStartCheck" AutomationProperties.AutomationId="auto-start" Content="{i18n:Tr settings.field.autostart}" Margin="0,0,24,0" />
+              <CheckBox x:Name="AutoConnectCheck" Content="{i18n:Tr settings.field.autoConnect}" />
             </WrapPanel>
             <WrapPanel Orientation="Horizontal">
-              <CheckBox x:Name="StartMinimizedCheck" Content="启动时最小化（start_minimized）" Margin="0,0,24,0" />
-              <CheckBox x:Name="CloseToTrayCheck" Content="关窗口收到托盘（close_to_tray）" />
+              <CheckBox x:Name="StartMinimizedCheck" Content="{i18n:Tr settings.field.startMinimized}" Margin="0,0,24,0" />
+              <CheckBox x:Name="CloseToTrayCheck" Content="{i18n:Tr settings.field.closeToTray}" />
             </WrapPanel>
             <TextBlock x:Name="AutostartHint" Classes="muted" TextWrapping="Wrap" />
             <!-- Elevation: TUN needs an elevated core, the system proxy does not.
@@ -298,7 +297,7 @@
                          TextWrapping="Wrap" VerticalAlignment="Center"
                          AutomationProperties.AutomationId="elevation-status" />
               <Button x:Name="ElevationButton" Grid.Row="0" Grid.Column="1" Margin="12,0,0,0"
-                      Classes="btn sm" Content="以管理员身份重启"
+                      Classes="btn sm" Content="{i18n:Tr settings.elevate.restart}"
                       AutomationProperties.AutomationId="elevation-restart"
                       Click="OnElevationRestart" />
               <TextBlock x:Name="ElevationError" Grid.Row="1" Grid.ColumnSpan="2"
@@ -315,26 +314,26 @@
              unless an upstream sha256 was fetched and matched. -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="KernelUpdateTitle" Text="内核更新" Classes="card-title" />
+            <TextBlock x:Name="KernelUpdateTitle" Text="{i18n:Tr settings.kernel.updateTitle}" Classes="card-title" />
             <TextBlock x:Name="KernelUpdateHint" Classes="muted" TextWrapping="Wrap"
-                       Text="检查更新只读上游发布页，不下载、不改文件；更新会把新内核下载到内核目录并替换其中的官方文件（旧文件保留为 .old）。用的是自定义内核路径时，这个按钮会拒绝并说明原因。" />
+                       Text="{i18n:Tr settings.kernel.updateHint}" />
 
             <Grid ColumnDefinitions="90,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
               <TextBlock Grid.Row="0" Grid.Column="0" Text="Xray" Classes="field-label"
                          VerticalAlignment="Center" />
               <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                 <TextBlock x:Name="KernelXrayCurrent" Classes="mono" TextWrapping="Wrap"
-                           Text="本机：未检查"
+                           Text="{i18n:Tr settings.kernel.localUnchecked}"
                            AutomationProperties.AutomationId="kernel-xray-current" />
                 <TextBlock x:Name="KernelXrayUpstream" Classes="mono" TextWrapping="Wrap"
-                           Text="上游：未检查"
+                           Text="{i18n:Tr settings.kernel.upstreamUnchecked}"
                            AutomationProperties.AutomationId="kernel-xray-upstream" />
               </StackPanel>
               <WrapPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="KernelXrayCheck" Classes="btn sm" Content="检查更新" Tag="xray"
+                <Button x:Name="KernelXrayCheck" Classes="btn sm" Content="{i18n:Tr settings.kernel.check}" Tag="xray"
                         AutomationProperties.AutomationId="kernel-xray-check"
                         Click="OnKernelCheck" />
-                <Button x:Name="KernelXrayInstall" Classes="btn sm" Content="更新到上游版本"
+                <Button x:Name="KernelXrayInstall" Classes="btn sm" Content="{i18n:Tr settings.kernel.installUpstream}"
                         Margin="8,0,0,0" Tag="xray" IsEnabled="False"
                         AutomationProperties.AutomationId="kernel-xray-install"
                         Click="OnKernelInstall" />
@@ -348,17 +347,17 @@
                          VerticalAlignment="Center" />
               <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                 <TextBlock x:Name="KernelSingboxCurrent" Classes="mono" TextWrapping="Wrap"
-                           Text="本机：未检查"
+                           Text="{i18n:Tr settings.kernel.localUnchecked}"
                            AutomationProperties.AutomationId="kernel-singbox-current" />
                 <TextBlock x:Name="KernelSingboxUpstream" Classes="mono" TextWrapping="Wrap"
-                           Text="上游：未检查"
+                           Text="{i18n:Tr settings.kernel.upstreamUnchecked}"
                            AutomationProperties.AutomationId="kernel-singbox-upstream" />
               </StackPanel>
               <WrapPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="KernelSingboxCheck" Classes="btn sm" Content="检查更新" Tag="sing-box"
+                <Button x:Name="KernelSingboxCheck" Classes="btn sm" Content="{i18n:Tr settings.kernel.check}" Tag="sing-box"
                         AutomationProperties.AutomationId="kernel-singbox-check"
                         Click="OnKernelCheck" />
-                <Button x:Name="KernelSingboxInstall" Classes="btn sm" Content="更新到上游版本"
+                <Button x:Name="KernelSingboxInstall" Classes="btn sm" Content="{i18n:Tr settings.kernel.installUpstream}"
                         Margin="8,0,0,0" Tag="sing-box" IsEnabled="False"
                         AutomationProperties.AutomationId="kernel-singbox-install"
                         Click="OnKernelInstall" />
@@ -380,26 +379,25 @@
              verbatim — a grey button would hide the reason. -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock x:Name="ServiceTitle" Text="内核服务（管理员）" Classes="card-title" />
-            <TextBlock x:Name="ServiceHint" Classes="muted" TextWrapping="Wrap"
-                       Text="服务在运行时，内核以 SYSTEM 身份启动，界面不再直接拉起内核；关掉服务就回到原来的行为。安装与卸载需要管理员权限。" />
+            <TextBlock x:Name="ServiceTitle" Text="{i18n:Tr settings.service.titleAdmin}" Classes="card-title" />
+            <TextBlock x:Name="ServiceHint" Classes="muted" TextWrapping="Wrap" />
             <WrapPanel Orientation="Horizontal">
               <Border Classes="badge" Margin="0,0,8,0">
-                <TextBlock x:Name="ServiceInstalledText" Text="未安装" />
+                <TextBlock x:Name="ServiceInstalledText" Text="{i18n:Tr settings.service.stateOff}" />
               </Border>
               <Border Classes="badge">
-                <TextBlock x:Name="ServiceRunningText" Text="已停止" />
+                <TextBlock x:Name="ServiceRunningText" Text="{i18n:Tr settings.service.runningOff}" />
               </Border>
             </WrapPanel>
             <TextBlock x:Name="ServiceDetail" Classes="mono" TextWrapping="Wrap"
-                       Text="core 未连接，读不到服务状态。"
+                       Text="{i18n:Tr settings.service.disconnected}"
                        AutomationProperties.AutomationId="service-detail" />
             <TextBlock x:Name="ServiceEngines" Classes="mono" TextWrapping="Wrap" IsVisible="False" />
             <WrapPanel Orientation="Horizontal">
-              <Button x:Name="ServiceInstallButton" Classes="btn sm" Content="安装并启动服务"
+              <Button x:Name="ServiceInstallButton" Classes="btn sm" Content="{i18n:Tr settings.service.installAndStart}"
                       AutomationProperties.AutomationId="service-install"
                       Click="OnServiceInstall" />
-              <Button x:Name="ServiceUninstallButton" Classes="btn sm" Content="卸载服务"
+              <Button x:Name="ServiceUninstallButton" Classes="btn sm" Content="{i18n:Tr settings.service.uninstall}"
                       Margin="8,0,0,0"
                       AutomationProperties.AutomationId="service-uninstall"
                       Click="OnServiceUninstall" />
@@ -412,91 +410,91 @@
         <!-- ===================================================== 5 测速 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="测速" Classes="card-title" />
+            <TextBlock Text="{i18n:Tr common.test}" Classes="card-title" />
             <StackPanel>
-              <TextBlock Text="测速地址（test_url）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr settings.field.testUrl}" Classes="field-label" />
               <TextBox x:Name="TestUrlBox" Classes="input"
                        Watermark="http://www.gstatic.com/generate_204" />
               <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0"
-                         Text="core 只接受 http:// 开头的探测地址。" />
+                         Text="{i18n:Tr settings.testUrl.note2}" />
             </StackPanel>
             <Grid ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto">
               <StackPanel Grid.Column="0">
-                <TextBlock Text="超时毫秒（test_timeout_ms）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.testTimeout}" Classes="field-label" />
                 <TextBox x:Name="TestTimeoutBox" Classes="input" Watermark="3000" />
               </StackPanel>
               <StackPanel Grid.Column="2">
-                <TextBlock Text="并发数（test_concurrency）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.testConcurrency}" Classes="field-label" />
                 <TextBox x:Name="TestConcurrencyBox" Classes="input" Watermark="2" />
               </StackPanel>
               <StackPanel Grid.Column="4">
-                <TextBlock Text="定时测速分钟（auto_test_minutes）" Classes="field-label" />
-                <TextBox x:Name="AutoTestMinutesBox" Classes="input" Watermark="0 = 不定时" />
+                <TextBlock Text="{i18n:Tr settings.field.autoTestMinutes}" Classes="field-label" />
+                <TextBox x:Name="AutoTestMinutesBox" Classes="input" Watermark="{i18n:Tr settings.placeholder.noAuto}" />
               </StackPanel>
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="超时 500–20000 毫秒，并发 1–16；定时测速填 0 表示不自动测。" />
-            <CheckBox x:Name="TestOnStartCheck" Content="启动后测一次全部节点（test_on_start）" />
+                       Text="{i18n:Tr settings.testLimits}" />
+            <CheckBox x:Name="TestOnStartCheck" Content="{i18n:Tr settings.field.testOnStart}" />
           </StackPanel>
         </Border>
 
         <!-- ================================================== 6 网络细节 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="网络细节" Classes="card-title" />
+            <TextBlock Text="{i18n:Tr settings.section.network}" Classes="card-title" />
             <StackPanel>
-              <TextBlock Text="DNS 服务器（dns_servers）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr settings.field.dns}" Classes="field-label" />
               <TextBox x:Name="DnsServersBox" Classes="area" MinHeight="80"
                        Watermark="1.1.1.1&#x0a;tls://dns.google&#x0a;https://dns.alidns.com/dns-query" />
               <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0"
-                         Text="每行一个；只接受 IP 字面量，或 tls:// / https:// 形式的地址。" />
+                         Text="{i18n:Tr settings.dns.note2}" />
             </StackPanel>
             <WrapPanel Orientation="Horizontal">
-              <CheckBox x:Name="MuxEnabledCheck" Content="多路复用（mux_enabled）" Margin="0,0,16,0" />
+              <CheckBox x:Name="MuxEnabledCheck" Content="{i18n:Tr settings.field.mux}" Margin="0,0,16,0" />
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Text="并发（mux_concurrency）" Classes="label" VerticalAlignment="Center" />
+                <TextBlock Text="{i18n:Tr settings.field.muxConcurrency}" Classes="label" VerticalAlignment="Center" />
                 <TextBox x:Name="MuxConcurrencyBox" Classes="input" Width="90" Watermark="8" />
               </StackPanel>
             </WrapPanel>
             <WrapPanel Orientation="Horizontal">
-              <CheckBox x:Name="FragmentEnabledCheck" Content="分片（fragment_enabled）" Margin="0,0,16,0" />
-              <Border Classes="badge warning" Margin="0,0,16,0"><TextBlock Text="Xray 专用" /></Border>
+              <CheckBox x:Name="FragmentEnabledCheck" Content="{i18n:Tr settings.field.fragment}" Margin="0,0,16,0" />
+              <Border Classes="badge warning" Margin="0,0,16,0"><TextBlock Text="{i18n:Tr settings.xrayOnly}" /></Border>
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Text="长度" Classes="label" VerticalAlignment="Center" />
+                <TextBlock Text="{i18n:Tr settings.fragment.length}" Classes="label" VerticalAlignment="Center" />
                 <TextBox x:Name="FragmentLengthBox" Classes="input" Width="110" Watermark="100-200" />
-                <TextBlock Text="间隔" Classes="label" VerticalAlignment="Center" />
+                <TextBlock Text="{i18n:Tr settings.fragment.interval}" Classes="label" VerticalAlignment="Center" />
                 <TextBox x:Name="FragmentIntervalBox" Classes="input" Width="110" Watermark="10-20" />
               </StackPanel>
             </WrapPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="分片只对 Xray 生效；长度和间隔都写成 a-b 这样的范围，例如 100-200 / 10-20。" />
+                       Text="{i18n:Tr settings.fragment.note2}" />
             <StackPanel>
-              <TextBlock Text="订阅 User-Agent（subscription_user_agent）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr settings.field.subAgent}" Classes="field-label" />
               <TextBox x:Name="SubscriptionUserAgentBox" Classes="input"
-                       Watermark="留空 = 用程序默认的 UA" />
+                       Watermark="{i18n:Tr settings.placeholder.subAgent}" />
             </StackPanel>
             <CheckBox x:Name="SubscriptionViaProxyCheck"
-                      Content="更新订阅也走代理（subscription_via_proxy）" />
+                      Content="{i18n:Tr settings.field.subViaProxy}" />
           </StackPanel>
         </Border>
 
         <!-- ================================================== 7 WebDAV 备份 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="WebDAV 备份" Classes="card-title" />
+            <TextBlock Text="{i18n:Tr settings.webdav.heading}" Classes="card-title" />
             <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto">
               <StackPanel Grid.Column="0">
-                <TextBlock Text="地址（webdav_url）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.webdavUrl}" Classes="field-label" />
                 <TextBox x:Name="WebdavUrlBox" Classes="input" Watermark="https://dav.example.com/xmatrix" />
               </StackPanel>
               <StackPanel Grid.Column="2">
-                <TextBlock Text="用户名（webdav_username）" Classes="field-label" />
-                <TextBox x:Name="WebdavUsernameBox" Classes="input" Watermark="用户名" />
+                <TextBlock Text="{i18n:Tr settings.field.webdavUser}" Classes="field-label" />
+                <TextBox x:Name="WebdavUsernameBox" Classes="input" Watermark="{i18n:Tr settings.webdav.username}" />
               </StackPanel>
             </Grid>
-            <CheckBox x:Name="WebdavViaProxyCheck" Content="备份也走代理（webdav_via_proxy）" />
+            <CheckBox x:Name="WebdavViaProxyCheck" Content="{i18n:Tr settings.field.webdavProxy}" />
             <Border Classes="notice">
-              <TextBlock Text="密码不在这个文件里，保存时单独处理：密码走 Windows 凭据管理器，保存设置时经 webdavPassword 字段单独交给 core，不会写进 store.json。备份/恢复页随后续切片接入，这里先只给地址与账号。" />
+              <TextBlock Text="{i18n:Tr settings.webdav.note2}" />
             </Border>
           </StackPanel>
         </Border>
@@ -504,33 +502,33 @@
         <!-- ===================================================== 8 快捷键 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="全局快捷键" Classes="card-title" />
+            <TextBlock Text="{i18n:Tr settings.hotkeysTitle}" Classes="card-title" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="留空 = 关闭该快捷键；写法像 Ctrl+Shift+X（修饰键加一个键）。" />
+                       Text="{i18n:Tr settings.hotkey.note2}" />
             <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,12,Auto">
               <StackPanel Grid.Column="0" Grid.Row="0">
-                <TextBlock Text="启停内核（hotkey_toggle）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.hotkeyToggle}" Classes="field-label" />
                 <TextBox x:Name="HotkeyToggleBox" AutomationProperties.AutomationId="hotkey-toggle" Classes="input" Watermark="Ctrl+Shift+X"
                          TextChanged="OnHotkeyTextChanged" />
                 <TextBlock x:Name="HotkeyToggleHint" Classes="muted" TextWrapping="Wrap" IsVisible="False"
                            AutomationProperties.AutomationId="hotkey-toggle-hint" />
               </StackPanel>
               <StackPanel Grid.Column="2" Grid.Row="0">
-                <TextBlock Text="显示/隐藏窗口（hotkey_window）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.hotkeyWindow}" Classes="field-label" />
                 <TextBox x:Name="HotkeyWindowBox" AutomationProperties.AutomationId="hotkey-window" Classes="input" Watermark="Ctrl+Shift+W"
                          TextChanged="OnHotkeyTextChanged" />
                 <TextBlock x:Name="HotkeyWindowHint" Classes="muted" TextWrapping="Wrap" IsVisible="False"
                            AutomationProperties.AutomationId="hotkey-window-hint" />
               </StackPanel>
               <StackPanel Grid.Column="0" Grid.Row="2">
-                <TextBlock Text="切换模式（hotkey_mode）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.hotkeyMode}" Classes="field-label" />
                 <TextBox x:Name="HotkeyModeBox" AutomationProperties.AutomationId="hotkey-mode" Classes="input" Watermark="Ctrl+Shift+M"
                          TextChanged="OnHotkeyTextChanged" />
                 <TextBlock x:Name="HotkeyModeHint" Classes="muted" TextWrapping="Wrap" IsVisible="False"
                            AutomationProperties.AutomationId="hotkey-mode-hint" />
               </StackPanel>
               <StackPanel Grid.Column="2" Grid.Row="2">
-                <TextBlock Text="测速全部节点（hotkey_test_all）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr settings.field.hotkeyTestAll}" Classes="field-label" />
                 <TextBox x:Name="HotkeyTestAllBox" AutomationProperties.AutomationId="hotkey-test-all" Classes="input" Watermark="Ctrl+Shift+T"
                          TextChanged="OnHotkeyTextChanged" />
                 <TextBlock x:Name="HotkeyTestAllHint" Classes="muted" TextWrapping="Wrap" IsVisible="False"
@@ -543,19 +541,19 @@
         <!-- ======================================================= 9 其他 -->
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="10">
-            <TextBlock Text="其他" Classes="card-title" />
-            <CheckBox x:Name="PromptElevationCheck" Content="需要时提示提权（prompt_elevation）" />
-            <CheckBox x:Name="LiteModeCheck" Content="精简模式（lite_mode）"
+            <TextBlock Text="{i18n:Tr settings.section.other}" Classes="card-title" />
+            <CheckBox x:Name="PromptElevationCheck" Content="{i18n:Tr settings.field.promptElevation}" />
+            <CheckBox x:Name="LiteModeCheck" Content="{i18n:Tr settings.field.lite}"
                       AutomationProperties.AutomationId="lite-mode" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="精简模式会停掉窗口隐藏时的 5 秒轮询、日志实时追尾和流量页自动刷新，并收缩一次工作集（前后 MB 写进 shell.log）。代价是窗口隐藏时状态不会自己更新，要等重新打开页面才拉一次。关掉后托盘心跳恢复，日志追尾在下次打开日志页时自动继续。" />
+                       Text="{i18n:Tr settings.lite.note2}" />
             <StackPanel>
-              <TextBlock Text="界面语言（language）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr settings.field.language}" Classes="field-label" />
               <ComboBox x:Name="LanguageCombo" Classes="input" Width="220" HorizontalAlignment="Left"
                         AutomationProperties.AutomationId="language-combo">
-                <ComboBoxItem Content="简体中文" Tag="zh" />
+                <ComboBoxItem Content="{i18n:Tr settings.lang.zh}" Tag="zh" />
                 <ComboBoxItem Content="English" Tag="en" />
-                <ComboBoxItem Content="繁體中文" Tag="tw" />
+                <ComboBoxItem Content="{i18n:Tr settings.lang.tw}" Tag="tw" />
               </ComboBox>
             </StackPanel>
           </StackPanel>
@@ -588,9 +586,9 @@
       <TextBlock x:Name="SaveStatus" Classes="muted" VerticalAlignment="Center"
                  TextWrapping="Wrap" Margin="0,0,12,0" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-        <Button x:Name="ReloadButton" Classes="btn" Content="重新读取" Click="OnReload" />
-        <Button x:Name="DefaultsButton" Classes="btn" Content="恢复默认" Click="OnDefaults" />
-        <Button x:Name="SaveButton" AutomationProperties.AutomationId="save-settings" Classes="primary" Content="保存" Click="OnSave" />
+        <Button x:Name="ReloadButton" Classes="btn" Click="OnReload" />
+        <Button x:Name="DefaultsButton" Classes="btn" Click="OnDefaults" />
+        <Button x:Name="SaveButton" AutomationProperties.AutomationId="save-settings" Classes="primary" Content="{i18n:Tr common.save}" Click="OnSave" />
       </StackPanel>
     </Grid>
 
@@ -600,7 +598,7 @@
   <Grid Grid.RowSpan="4" x:Name="PreviewLayer" Background="{DynamicResource OverlayScrim}" IsVisible="False">
     <Border Classes="dialog" MaxWidth="780" Margin="16" VerticalAlignment="Center">
       <StackPanel Spacing="10">
-        <TextBlock Text="将要交给内核的配置，不会写入磁盘" Classes="card-title" TextWrapping="Wrap" />
+        <TextBlock Text="{i18n:Tr settings.preview.subtitle}" Classes="card-title" TextWrapping="Wrap" />
         <TextBlock x:Name="PreviewHint" Classes="muted" TextWrapping="Wrap" />
         <TextBox x:Name="PreviewText" Classes="area" IsReadOnly="True" Height="420"
                  TextWrapping="NoWrap"
@@ -608,7 +606,7 @@
                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
                  AutomationProperties.AutomationId="preview-text" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-          <Button x:Name="PreviewCloseButton" Classes="btn" Content="关闭"
+          <Button x:Name="PreviewCloseButton" Classes="btn" Content="{i18n:Tr common.close}"
                   AutomationProperties.AutomationId="preview-close" Click="OnPreviewClose" />
         </StackPanel>
       </StackPanel>

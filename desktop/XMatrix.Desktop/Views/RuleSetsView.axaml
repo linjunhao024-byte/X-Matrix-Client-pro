@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="using:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.RuleSetsView">
 
@@ -9,9 +10,9 @@
 
       <StackPanel Spacing="8">
         <WrapPanel Orientation="Horizontal">
-          <Button x:Name="CreateButton" Classes="primary" Content="新建规则集"
+          <Button x:Name="CreateButton" Classes="primary" Content="{i18n:Tr rs.editor.new}"
                   Margin="0,0,8,8" Click="OnCreateOpen" />
-          <Button x:Name="RefreshButton" Classes="btn" Content="刷新"
+          <Button x:Name="RefreshButton" Classes="btn" Content="{i18n:Tr common.refresh}"
                   Margin="0,0,0,8" Click="OnRefresh" />
         </WrapPanel>
         <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
@@ -41,10 +42,10 @@
                       </Border>
                       <Border Classes="badge warning"
                               IsVisible="{Binding DisabledBadgeVisible}">
-                        <TextBlock Text="已停用" />
+                        <TextBlock Text="{i18n:Tr common.disabled}" />
                       </Border>
                       <Border Classes="badge danger" IsVisible="{Binding HasError}">
-                        <TextBlock Text="更新失败" />
+                        <TextBlock Text="{i18n:Tr rs.updateFailed}" />
                       </Border>
                     </StackPanel>
                   </Grid>
@@ -61,19 +62,19 @@
                     <Button Classes="btn sm" Content="{Binding ToggleLabel}"
                             AutomationProperties.AutomationId="{Binding ToggleAutomationId}"
                             Margin="0,0,6,6" Click="OnToggle" />
-                    <Button Classes="btn sm" Content="刷新"
+                    <Button Classes="btn sm" Content="{i18n:Tr common.refresh}"
                             AutomationProperties.AutomationId="{Binding RefreshAutomationId}"
                             Margin="0,0,6,6" Click="OnRefreshRow" />
                     <!-- Only a local set's body is maintained here; a remote
                          one's body comes from its URL and is refreshed instead. -->
-                    <Button Classes="btn sm" Content="编辑正文"
+                    <Button Classes="btn sm" Content="{i18n:Tr rs.editBody}"
                             AutomationProperties.AutomationId="{Binding EditBodyAutomationId}"
                             IsVisible="{Binding IsLocal}"
                             Margin="0,0,6,6" Click="OnEditBody" />
-                    <Button Classes="btn sm" Content="改名"
+                    <Button Classes="btn sm" Content="{i18n:Tr profiles.renameAction}"
                             AutomationProperties.AutomationId="{Binding RenameAutomationId}"
                             Margin="0,0,6,6" Click="OnRename" />
-                    <Button Classes="danger sm" Content="删除"
+                    <Button Classes="danger sm" Content="{i18n:Tr common.delete}"
                             AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                             Margin="0,0,0,6" Click="OnDelete" />
                   </WrapPanel>
@@ -85,8 +86,8 @@
         </ListBox>
 
         <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
-          <TextBlock Text="还没有规则集" Classes="card-title" HorizontalAlignment="Center" />
-          <TextBlock Text="新建一个本地集，把域名或 IP 段一行一条贴进去。"
+          <TextBlock Text="{i18n:Tr rs.empty.title}" Classes="card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="{i18n:Tr rs.newLocal.note}"
                      Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
         </StackPanel>
       </Grid>
@@ -99,10 +100,10 @@
           <StackPanel Spacing="8">
 
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="Geo 数据文件" Classes="card-title"
+              <TextBlock Text="{i18n:Tr rs.geo.heading}" Classes="card-title"
                          VerticalAlignment="Center" />
               <Button x:Name="UpdateGeoButton" Grid.Column="1" Classes="btn sm"
-                      Content="更新资产" Click="OnUpdateGeo" />
+                      Content="{i18n:Tr rs.geo.updateBtn}" Click="OnUpdateGeo" />
             </Grid>
 
             <TextBlock x:Name="GeoSummary" Classes="muted" TextWrapping="Wrap" />
@@ -117,10 +118,10 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
                                 Margin="6,0,0,0">
                       <Border Classes="badge success" IsVisible="{Binding Exists}">
-                        <TextBlock Text="已就绪" />
+                        <TextBlock Text="{i18n:Tr rs.geo.ready}" />
                       </Border>
                       <Border Classes="badge warning" IsVisible="{Binding Missing}">
-                        <TextBlock Text="缺失" />
+                        <TextBlock Text="{i18n:Tr rs.geo.missingLabel}" />
                       </Border>
                       <TextBlock Text="{Binding SizeText}" Classes="mono"
                                  VerticalAlignment="Center" />
@@ -130,7 +131,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock Text="「更新资产」会联网下载这几个文件（通常几十 MB，可能要几分钟）；正在使用的内核要重启才会用上新数据。"
+            <TextBlock Text="{i18n:Tr rs.geo.note}"
                        Classes="muted" TextWrapping="Wrap" />
 
           </StackPanel>
@@ -146,22 +147,22 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock Text="新建规则集" FontSize="16" FontWeight="SemiBold" />
-            <TextBlock Text="填了下载地址就是远程集（刷新时按地址拉取）；地址留空就是本地集，正文在这个应用里编辑。"
+            <TextBlock Text="{i18n:Tr rs.editor.new}" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{i18n:Tr rs.source.note}"
                        Classes="muted" TextWrapping="Wrap" />
             <StackPanel>
-              <TextBlock Text="名称" Classes="field-label" />
-              <TextBox x:Name="CreateName" Classes="input" Watermark="例如 广告域名" />
+              <TextBlock Text="{i18n:Tr about.version.name}" Classes="field-label" />
+              <TextBox x:Name="CreateName" Classes="input" Watermark="{i18n:Tr rs.nameWatermark}" />
             </StackPanel>
             <StackPanel>
-              <TextBlock Text="下载地址（可留空）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr rs.field.url}" Classes="field-label" />
               <TextBox x:Name="CreateUrl" Classes="input"
                        Watermark="https://…/list.txt" />
             </StackPanel>
             <TextBlock x:Name="CreateError" Classes="field-error" IsVisible="False" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-              <Button Classes="btn" Content="取消" Click="OnCreateCancel" />
-              <Button x:Name="CreateSubmit" Classes="primary" Content="创建"
+              <Button Classes="btn" Content="{i18n:Tr common.cancel}" Click="OnCreateCancel" />
+              <Button x:Name="CreateSubmit" Classes="primary" Content="{i18n:Tr profiles.create}"
                       Click="OnCreateSubmit" />
             </StackPanel>
           </StackPanel>
@@ -177,15 +178,15 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock x:Name="TextTitle" Text="编辑正文" FontSize="16"
+            <TextBlock x:Name="TextTitle" Text="{i18n:Tr rs.editBody}" FontSize="16"
                        FontWeight="SemiBold" />
             <TextBlock x:Name="TextHint" Classes="muted" TextWrapping="Wrap" />
             <TextBox x:Name="BodyBox" Classes="area" MinHeight="160"
                      Watermark="example.com&#x0a;full:www.example.org&#x0a;1.2.3.0/24" />
             <TextBlock x:Name="TextError" Classes="field-error" IsVisible="False" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-              <Button Classes="btn" Content="取消" Click="OnTextCancel" />
-              <Button x:Name="TextSubmit" Classes="primary" Content="整份替换"
+              <Button Classes="btn" Content="{i18n:Tr common.cancel}" Click="OnTextCancel" />
+              <Button x:Name="TextSubmit" Classes="primary" Content="{i18n:Tr rs.replaceAll}"
                       Click="OnTextSubmit" />
             </StackPanel>
           </StackPanel>
@@ -201,22 +202,22 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock x:Name="RenameTitle" Text="改名" FontSize="16"
+            <TextBlock x:Name="RenameTitle" Text="{i18n:Tr profiles.renameAction}" FontSize="16"
                        FontWeight="SemiBold" />
-            <TextBlock Text="其他字段（启用状态、条数、更新时间）保持不变。"
+            <TextBlock Text="{i18n:Tr rs.replaceAll.note}"
                        Classes="muted" TextWrapping="Wrap" />
             <StackPanel>
-              <TextBlock Text="名称" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr about.version.name}" Classes="field-label" />
               <TextBox x:Name="RenameName" Classes="input" />
             </StackPanel>
             <StackPanel>
-              <TextBlock Text="下载地址（本地集留空）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr rs.field.urlLocal}" Classes="field-label" />
               <TextBox x:Name="RenameUrl" Classes="input" Watermark="https://…/list.txt" />
             </StackPanel>
             <TextBlock x:Name="RenameError" Classes="field-error" IsVisible="False" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-              <Button Classes="btn" Content="取消" Click="OnRenameCancel" />
-              <Button x:Name="RenameSubmit" Classes="primary" Content="保存"
+              <Button Classes="btn" Content="{i18n:Tr common.cancel}" Click="OnRenameCancel" />
+              <Button x:Name="RenameSubmit" Classes="primary" Content="{i18n:Tr common.save}"
                       Click="OnRenameSubmit" />
             </StackPanel>
           </StackPanel>
@@ -228,13 +229,13 @@
       <Border x:Name="ConfirmCard" Classes="dialog" MaxWidth="420" Margin="16"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Classes="form">
-          <TextBlock Text="删除这个规则集？" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="{i18n:Tr rs.confirm.title}" FontSize="16" FontWeight="SemiBold" />
           <TextBlock x:Name="ConfirmText" Classes="muted" TextWrapping="Wrap" />
-          <TextBlock Text="引用它的规则会因此匹配不到东西。"
+          <TextBlock Text="{i18n:Tr rs.confirm.body}"
                      Classes="muted" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Classes="btn" Content="取消" Click="OnConfirmCancel" />
-            <Button x:Name="ConfirmDelete" Classes="danger" Content="删除"
+            <Button Classes="btn" Content="{i18n:Tr common.cancel}" Click="OnConfirmCancel" />
+            <Button x:Name="ConfirmDelete" Classes="danger" Content="{i18n:Tr common.delete}"
                     Click="OnConfirmDelete" />
           </StackPanel>
         </StackPanel>

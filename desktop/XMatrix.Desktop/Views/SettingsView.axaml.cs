@@ -192,7 +192,7 @@ public partial class SettingsView : UserControl
             // A kind with no row from the core still gets a line, so "core 没给
             // 这一种" is visible instead of a missing section.
             EngineInfoRow row = binary is null
-                ? new EngineInfoRow(kind, kind, "core 没有给出这一种的路径", false)
+                ? new EngineInfoRow(kind, kind, Loc.T("settings.kernel.noPath"), false)
                 : new EngineInfoRow(kind, binary.Name, binary.Path, binary.Present);
             _engineRows.Add(row);
             _engineRowsByKind[kind] = row;
@@ -201,8 +201,8 @@ public partial class SettingsView : UserControl
         EngineRows.ItemsSource = _engineRows;
         EngineRefreshButton.IsEnabled = kinds.Count > 0;
         EngineHint.Text = kinds.Count == 0
-            ? "core 没有列出任何内核类型。"
-            : "core 只报文件在不在（EngineBinary 没有执行位字段），所以这里不写「可执行」；版本来自内核自己的 version 输出，失败时照抄 core 原话。";
+            ? Loc.T("settings.kernel.noKinds")
+            : Loc.T("settings.kernel.binaryNote");
         if (_previewKind is { } kind2 && !_engineRowsByKind.ContainsKey(kind2))
         {
             SetPreviewAvailability(_previewNodeId, null);
@@ -251,18 +251,18 @@ public partial class SettingsView : UserControl
                      && _engineRowsByKind.ContainsKey(kind!);
         EnginePreviewButton.IsEnabled = ready;
         EnginePreviewHint.Text = ready
-            ? $"将预览 {kind} 给这个节点渲染的配置。"
+            ? Loc.F("settings.preview.target", kind)
             : string.IsNullOrEmpty(nodeId)
-                ? "预览需要先有一个节点：在节点页选一个节点（内核没跑时用上次选的那个）。"
+                ? Loc.T("settings.preview.needNode")
                 : string.IsNullOrEmpty(kind)
-                    ? "还不知道该用哪种内核，预览先禁用。"
-                    : "core 没有列出这种内核，预览先禁用。";
+                    ? Loc.T("settings.preview.unknownKind")
+                    : Loc.T("settings.preview.kindMissing");
     }
 
     /// <summary>Open the read-only preview with the document the core rendered.</summary>
     public void ShowPreview(string kind, string nodeLabel, string text)
     {
-        PreviewHint.Text = $"内核 {kind} · 节点 {nodeLabel} · core 在内存里渲染，configs 目录不会被写入。";
+        PreviewHint.Text = Loc.F("settings.preview.summary", kind, nodeLabel);
         PreviewText.Text = text;
         PreviewLayer.IsVisible = true;
         PreviewCloseButton.Focus();
@@ -295,7 +295,7 @@ public partial class SettingsView : UserControl
     public void FillDefaults()
     {
         FillFrom(SettingsDocument.Defaults());
-        ShowNotice("已经把 core 的默认值填进表单；点「保存」才会写进 core。", false);
+        ShowNotice(Loc.T("settings.loadedDefaults"), false);
     }
 
     public void ShowNotice(string text, bool error)
@@ -312,7 +312,7 @@ public partial class SettingsView : UserControl
         SaveButton.Content = Loc.T("common.save");
         SaveButton.IsEnabled = true;
         // A save that succeeded means the earlier "can't save" complaint no longer
-        // applies; leaving the red bar up next to "已保存" reads as a contradiction.
+        // applies; leaving the red bar up next to Loc.T("common.saved") reads as a contradiction.
         if (NoticeBar.Classes.Contains("error"))
         {
             NoticeBar.IsVisible = false;
@@ -344,9 +344,9 @@ public partial class SettingsView : UserControl
         AutoStartCheck.IsChecked = enabled == true;
         AutostartHint.Text = enabled switch
         {
-            true => $@"开机自启当前已登记在系统里（HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName} 指向本程序）。",
-            false => $@"开机自启当前没有登记在系统里。勾上「开机自启」并保存后，壳会写 HKCU\{AutostartService.RunKeyPath}\{AutostartService.ValueName}（值是壳自己的 exe 全路径）。",
-            null => "读不到开机自启的当前状态（外壳自己的注册表值读不到）。",
+            true => Loc.F("settings.autostart.registered", AutostartService.RunKeyPath, AutostartService.ValueName),
+            false => Loc.F("settings.autostart.notRegistered", AutostartService.RunKeyPath, AutostartService.ValueName),
+            null => Loc.T("settings.autostart.unknown"),
         };
     }
 
@@ -361,7 +361,7 @@ public partial class SettingsView : UserControl
     {
         _base = null;
         SaveButton.IsEnabled = false;
-        SaveStatus.Text = "core 未连接，读不到设置。";
+        SaveStatus.Text = Loc.T("settings.error.coreDown");
         // The engine block is answered by the core too, so it forgets its rows
         // instead of leaving a stale path and version on screen.
         _engineRows.Clear();
@@ -369,8 +369,8 @@ public partial class SettingsView : UserControl
         EngineRows.ItemsSource = null;
         EngineRefreshButton.IsEnabled = false;
         EnginePreviewButton.IsEnabled = false;
-        EngineHint.Text = "core 没连上，没有可读的内核路径与版本。";
-        EnginePreviewHint.Text = "预览要 core 现场渲染，core 没连上时禁用。";
+        EngineHint.Text = Loc.T("settings.kernel.coreDown");
+        EnginePreviewHint.Text = Loc.T("settings.preview.coreDown");
         ClosePreview();
 
         // P4-S9: both new cards are answered by the core too, so they forget
@@ -427,8 +427,8 @@ public partial class SettingsView : UserControl
     private void RenderModeRun()
     {
         ModeRunText.Text = _kernelRunning
-            ? $"内核正在跑的模式：{CoreStatus.ModeLabel(_runningMode)}。上面选的是已保存的值；改了要点「保存」，再让内核重启才生效。"
-            : "内核没在运行：上面选的是已保存的值，下次启动内核才生效。";
+            ? Loc.F("settings.mode.runningNote", CoreStatus.ModeLabel(_runningMode))
+            : Loc.T("settings.mode.stoppedNote");
     }
 
     // ---- saved but not running (stale config) ------------------------------
@@ -514,16 +514,16 @@ public partial class SettingsView : UserControl
         {
             PacStateText.Text = $"{Loc.T("settings.pacState")} —";
             ProxyStateText.Text = _canRestore
-                ? $"{Loc.T("settings.proxyState")} 读不到（core 没应答 /sysproxy/system_proxy_status）"
-                : $"{Loc.T("settings.proxyState")} 读不到（core 未连接）";
+                ? Loc.F("settings.sysproxy.readFailed", Loc.T("settings.proxyState"))
+                : Loc.F("settings.sysproxy.coreDown", Loc.T("settings.proxyState"));
         }
 
         RestoreProxyButton.IsEnabled = _canRestore;
         ToolTip.SetTip(
             RestoreProxyButton,
             _canRestore
-                ? "让 core 把注册表还原成接管前的样子；本来没接管时这次点击什么也不改，并会如实说明。"
-                : "core 未连接：还原系统代理要由 core 改注册表，先点刷新连上它。");
+                ? Loc.T("settings.sysproxy.restoreNote")
+                : Loc.T("settings.sysproxy.coreDownRestore"));
     }
 
     private void OnRestoreProxy(object? sender, RoutedEventArgs e)
@@ -531,7 +531,7 @@ public partial class SettingsView : UserControl
 
     // ---- elevation (TUN needs an elevated core) ---------------------------
 
-    /// <summary>Raised by the "以管理员身份重启" button; the window owns the relaunch.</summary>
+    /// <summary>Raised by the Loc.T("settings.elevate.restart") button; the window owns the relaunch.</summary>
     public event EventHandler? ElevationRestartRequested;
 
     /// <summary>
@@ -553,22 +553,22 @@ public partial class SettingsView : UserControl
             case true:
                 // Wording is fixed by the acceptance sheet; the cause lives on the
                 // disabled button (label + tooltip) so it is visible, not guessed.
-                ElevationText.Text = "已以管理员身份运行";
-                ElevationButton.Content = "无需提权";
+                ElevationText.Text = Loc.T("settings.elevate.admin");
+                ElevationButton.Content = Loc.T("settings.elevate.notNeeded");
                 ElevationButton.IsEnabled = false;
-                ToolTip.SetTip(ElevationButton, "当前已经是管理员，不需要重复提权。");
+                ToolTip.SetTip(ElevationButton, Loc.T("settings.elevate.alreadyAdmin"));
                 break;
             case false:
-                ElevationText.Text = "当前不是管理员：TUN 需要内核服务，系统代理不受影响";
-                ElevationButton.Content = "以管理员身份重启";
+                ElevationText.Text = Loc.T("settings.elevate.user");
+                ElevationButton.Content = Loc.T("settings.elevate.restart");
                 ElevationButton.IsEnabled = true;
-                ToolTip.SetTip(ElevationButton, "会弹 UAC 确认框；授权后本程序以管理员身份重新启动。");
+                ToolTip.SetTip(ElevationButton, Loc.T("settings.elevate.uacNote"));
                 break;
             default:
-                ElevationText.Text = "不知道当前是否以管理员身份运行（core 没应答）。";
-                ElevationButton.Content = "以管理员身份重启";
+                ElevationText.Text = Loc.T("settings.elevate.unknown");
+                ElevationButton.Content = Loc.T("settings.elevate.restart");
                 ElevationButton.IsEnabled = false;
-                ToolTip.SetTip(ElevationButton, "core 没连上，先连上再判断。");
+                ToolTip.SetTip(ElevationButton, Loc.T("settings.elevate.coreDown"));
                 break;
         }
 
@@ -664,7 +664,7 @@ public partial class SettingsView : UserControl
     private static void SetHotkeyHint(TextBlock hint, string? text)
     {
         bool empty = string.IsNullOrWhiteSpace(text);
-        hint.Text = empty ? "未注册（留空即关闭这一项）" : string.Empty;
+        hint.Text = empty ? Loc.T("settings.hotkey.unregistered") : string.Empty;
         hint.Classes.Set("field-error", false);
         hint.Classes.Set("muted", true);
         hint.IsVisible = empty;
@@ -704,7 +704,7 @@ public partial class SettingsView : UserControl
             })
             .ToList();
         ApplyHotkeyResults();
-        HotkeyBannerText.Text = "全局热键不可用：" + reason;
+        HotkeyBannerText.Text = Loc.T("settings.hotkey.unavailable") + reason;
         HotkeyBanner.IsVisible = true;
     }
 
@@ -757,14 +757,14 @@ public partial class SettingsView : UserControl
                     hint.Classes.Set("field-error", true);
                     hint.IsVisible = true;
                     failed++;
-                    first ??= $"{result.Action.DisplayName()}：{result.Message}";
+                    first ??= Loc.F("hotkey.failedItem", result.Action.DisplayName(), result.Message);
                     break;
             }
         }
 
         if (failed > 0)
         {
-            HotkeyBannerText.Text = $"有 {failed} 条全局热键没注册上。{first}";
+            HotkeyBannerText.Text = Loc.F("settings.hotkey.failedCount", failed, first);
             HotkeyBanner.IsVisible = true;
         }
         else
@@ -898,8 +898,8 @@ public partial class SettingsView : UserControl
             SystemProxyCheck.IsChecked = false;
         }
         SystemProxyHint.Text = tun
-            ? "TUN 已打开：系统代理开关被禁用并已自动关掉（两者互斥，core 启动时会拒绝同时开）。"
-            : "启动时接管系统代理，停止或退出时还原。";
+            ? Loc.T("settings.tun.proxyOffNote")
+            : Loc.T("settings.sysproxy.note");
 
         bool proxyOn = !tun && SystemProxyCheck.IsChecked == true;
         PacEnabledCheck.IsEnabled = proxyOn;
@@ -938,17 +938,17 @@ public partial class SettingsView : UserControl
         bool socksOk = TryParsePort(SocksPortBox.Text, out int socks);
         if (!mixedOk || !apiOk || !httpOk || !socksOk || mixed <= 0)
         {
-            EffectivePortText.Text = "生效端口：—（有端口没填对）";
+            EffectivePortText.Text = Loc.T("settings.ports.invalid");
             EffectivePortText.Opacity = 0.55;
             return;
         }
         EffectivePortText.Opacity = 1.0;
         int effectiveHttp = http == 0 ? mixed : http;
         int effectiveSocks = socks == 0 ? mixed : socks;
-        string httpNote = http == 0 ? "（跟随混合）" : string.Empty;
-        string socksNote = socks == 0 ? "（跟随混合）" : string.Empty;
+        string httpNote = http == 0 ? Loc.T("settings.ports.followMixed") : string.Empty;
+        string socksNote = socks == 0 ? Loc.T("settings.ports.followMixed") : string.Empty;
         EffectivePortText.Text =
-            $"生效端口：混合 {mixed} · HTTP {effectiveHttp}{httpNote} · SOCKS {effectiveSocks}{socksNote} · API {api}";
+            Loc.F("settings.ports.summary", mixed, effectiveHttp, httpNote, effectiveSocks, socksNote, api);
     }
 
     private void OnReload(object? sender, RoutedEventArgs e)
@@ -977,53 +977,53 @@ public partial class SettingsView : UserControl
         payload = _base?.DeepClone() as JsonObject ?? SettingsDocument.Defaults();
         error = null;
 
-        if (!TryReadPort(MixedPortBox, "混合端口", min: 1024, max: 65535, out int mixed, out error))
+        if (!TryReadPort(MixedPortBox, Loc.T("settings.mixedPortLabel"), min: 1024, max: 65535, out int mixed, out error))
         {
             return false;
         }
-        if (!TryReadPort(ApiPortBox, "API 端口", min: 1024, max: 65535, out int api, out error))
+        if (!TryReadPort(ApiPortBox, Loc.T("settings.apiPort"), min: 1024, max: 65535, out int api, out error))
         {
             return false;
         }
-        if (!TryReadPort(HttpPortBox, "HTTP 端口", min: 0, max: 65535, out int http, out error))
+        if (!TryReadPort(HttpPortBox, Loc.T("settings.httpPort"), min: 0, max: 65535, out int http, out error))
         {
             return false;
         }
-        if (!TryReadPort(SocksPortBox, "SOCKS 端口", min: 0, max: 65535, out int socks, out error))
+        if (!TryReadPort(SocksPortBox, Loc.T("settings.socksPort"), min: 0, max: 65535, out int socks, out error))
         {
             return false;
         }
         if (mixed == api)
         {
-            error = "混合端口和 API 端口不能是同一个数字：core 会在两个端口上抢监听。";
+            error = Loc.T("settings.validation.mixedApiSame");
             return false;
         }
         if (http != 0 && http == api)
         {
-            error = "HTTP 端口不能和 API 端口相同。";
+            error = Loc.T("settings.validation.httpApiSame");
             return false;
         }
         if (socks != 0 && socks == api)
         {
-            error = "SOCKS 端口不能和 API 端口相同。";
+            error = Loc.T("settings.validation.socksApiSame");
             return false;
         }
 
         string testUrl = (TestUrlBox.Text ?? string.Empty).Trim();
         if (testUrl.Length == 0)
         {
-            error = "测速地址不能为空。";
+            error = Loc.T("settings.validation.testUrlEmpty");
             return false;
         }
         if (!testUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
         {
-            error = "测速地址必须以 http:// 开头（core 只接受 HTTP 探测地址）。";
+            error = Loc.T("settings.validation.testUrlScheme");
             return false;
         }
-        if (!TryReadRange(TestTimeoutBox, "测速超时（毫秒）", 500, 20000, out int timeout, out error)
-            || !TryReadRange(TestConcurrencyBox, "测速并发数", 1, 16, out int concurrency, out error)
-            || !TryReadRange(MuxConcurrencyBox, "多路复用并发数", 1, 128, out int mux, out error)
-            || !TryReadRange(AutoTestMinutesBox, "定时测速分钟", 0, 1440, out int autoMinutes, out error))
+        if (!TryReadRange(TestTimeoutBox, Loc.T("settings.testTimeout"), 500, 20000, out int timeout, out error)
+            || !TryReadRange(TestConcurrencyBox, Loc.T("settings.testConcurrency"), 1, 16, out int concurrency, out error)
+            || !TryReadRange(MuxConcurrencyBox, Loc.T("settings.muxConcurrency"), 1, 128, out int mux, out error)
+            || !TryReadRange(AutoTestMinutesBox, Loc.T("settings.testOnStartMinutes"), 0, 1440, out int autoMinutes, out error))
         {
             return false;
         }
@@ -1038,11 +1038,11 @@ public partial class SettingsView : UserControl
         string fragmentInterval = (FragmentIntervalBox.Text ?? string.Empty).Trim();
         if (fragment)
         {
-            if (!TryCheckRangePair(fragmentLength, "分片长度", out error))
+            if (!TryCheckRangePair(fragmentLength, Loc.T("settings.fragmentLength"), out error))
             {
                 return false;
             }
-            if (!TryCheckRangePair(fragmentInterval, "分片间隔", out error))
+            if (!TryCheckRangePair(fragmentInterval, Loc.T("settings.fragmentInterval"), out error))
             {
                 return false;
             }
@@ -1052,7 +1052,7 @@ public partial class SettingsView : UserControl
         bool proxy = SystemProxyCheck.IsChecked == true;
         if (tun && proxy)
         {
-            error = "TUN 和系统代理不能同时开：TUN 已经在网卡层接管，系统代理只会把流量再绕回本机一遍。关掉其中一个再保存。";
+            error = Loc.T("settings.validation.tunProxyBoth");
             return false;
         }
 
@@ -1122,19 +1122,19 @@ public partial class SettingsView : UserControl
         error = null;
         if (!TryParsePort(box.Text, out value))
         {
-            error = $"{label}要填一个整数数字。";
+            error = Loc.F("settings.validation.intRequired", label);
             return false;
         }
         if (value < min)
         {
             error = min <= 0
-                ? $"{label}不能是负数（0 表示跟随混合端口）。"
-                : $"{label}至少 {min}：{value} 太小了（0–1023 是系统保留端口）。";
+                ? Loc.F("settings.validation.notNegative", label)
+                : Loc.F("settings.validation.tooLow", label, min, value);
             return false;
         }
         if (value > max)
         {
-            error = $"{label}不能超过 {max}：{value} 不是合法端口。";
+            error = Loc.F("settings.validation.tooHigh", label, max, value);
             return false;
         }
         return true;
@@ -1145,12 +1145,12 @@ public partial class SettingsView : UserControl
         error = null;
         if (!int.TryParse((box.Text ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
         {
-            error = $"{label}要填一个整数数字。";
+            error = Loc.F("settings.validation.intRequired", label);
             return false;
         }
         if (value < min || value > max)
         {
-            error = $"{label}要在 {min}–{max} 之间，现在是 {value}。";
+            error = Loc.F("settings.validation.outOfRange", label, min, max, value);
             return false;
         }
         return true;
@@ -1175,14 +1175,14 @@ public partial class SettingsView : UserControl
             {
                 if (!Uri.TryCreate(entry, UriKind.Absolute, out _))
                 {
-                    error = $"DNS 服务器地址写错了：{entry}";
+                    error = Loc.F("settings.validation.dnsInvalid", entry);
                     return false;
                 }
                 continue;
             }
             if (!IPAddress.TryParse(entry, out _))
             {
-                error = $"DNS 服务器要写成 IP 字面量（例如 1.1.1.1），或 tls:// / https:// 形式的地址：{entry}";
+                error = Loc.F("settings.validation.dnsLiteral", entry);
                 return false;
             }
         }
@@ -1200,7 +1200,7 @@ public partial class SettingsView : UserControl
             || high <= 0
             || low >= high)
         {
-            error = $"{label}要写成 a-b 这样的范围，例如 100-200（两个正整数，前小后大）。";
+            error = Loc.F("settings.validation.rangeShape", label);
             return false;
         }
         return true;
@@ -1223,7 +1223,7 @@ public partial class SettingsView : UserControl
         string id = AccentTheme.Resolve(accent).Id;
         string custom = id.StartsWith('#') ? id : string.Empty;
         AccentCustomBox.Text = custom;
-        AccentCurrent.Text = "当前：" + AccentTheme.Describe(accent);
+        AccentCurrent.Text = Loc.T("settings.accent.current") + AccentTheme.Describe(accent);
         AccentError.IsVisible = false;
         foreach (Control child in AccentChips.Children)
         {
@@ -1246,7 +1246,7 @@ public partial class SettingsView : UserControl
     {
         if (!AccentTheme.TryParseHex(AccentCustomBox.Text, out string hex))
         {
-            AccentError.Text = "这不是合法的颜色：填 #rrggbb 或 rrggbb，例如 #0ea5e9。";
+            AccentError.Text = Loc.T("settings.validation.color");
             AccentError.IsVisible = true;
             return;
         }
@@ -1454,7 +1454,7 @@ public partial class SettingsView : UserControl
             progress.IsVisible = false;
             progress.Text = string.Empty;
         }
-        KernelUpdateNotice.Text = "core 未连接，检查更新要由 core 去上游查。";
+        KernelUpdateNotice.Text = Loc.T("settings.kernel.coreDownCheck");
         KernelUpdateNotice.Classes.Set("muted", true);
         KernelUpdateNotice.Classes.Set("field-error", false);
         KernelUpdateNotice.IsVisible = true;
@@ -1538,7 +1538,7 @@ public partial class SettingsView : UserControl
     {
         ServiceInstalledText.Text = Loc.T("settings.service.stateOff");
         ServiceRunningText.Text = Loc.T("settings.service.runningOff");
-        ServiceDetail.Text = "core 未连接，读不到服务状态。";
+        ServiceDetail.Text = Loc.T("settings.service.disconnected");
         ServiceEngines.Text = string.Empty;
         ServiceEngines.IsVisible = false;
         ServiceInstallButton.IsEnabled = false;

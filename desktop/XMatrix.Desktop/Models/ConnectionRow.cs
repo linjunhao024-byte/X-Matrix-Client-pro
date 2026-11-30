@@ -61,7 +61,7 @@ public sealed class ConnectionRow
             IsGroup = false,
             HostText = info.HostText,
             TrafficText = info.TrafficText,
-            DetailText = $"网络 {info.NetworkText} · 规则 {info.RuleText} · 链路 {info.ChainsText} · 起于 {info.StartText}",
+            DetailText = Loc.F("conn.row.chips", info.NetworkText, info.RuleText, info.ChainsText, info.StartText),
             ProcessText = info.ProcessText,
             // A row with no kernel id cannot be closed: "" is not an id, and
             // posting it back would close nothing while looking like it did.
@@ -77,23 +77,23 @@ public sealed class ConnectionRow
         string startText,
         IReadOnlyList<string> processes)
     {
-        string displayHost = string.IsNullOrWhiteSpace(host) ? "（内核未报告）" : host;
+        string displayHost = string.IsNullOrWhiteSpace(host) ? Loc.T("conn.group.unknown") : host;
         string processText = processes.Count switch
         {
             0 => string.Empty,
             1 => processes[0],
             <= 3 => string.Join("、", processes),
-            _ => string.Join("、", processes.Take(3)) + $" 等 {processes.Count} 个进程",
+            _ => string.Join("、", processes.Take(3)) + Loc.F("conn.row.processesMore", processes.Count),
         };
         return new ConnectionRow
         {
             Key = ConnectionTable.GroupKey(host),
-            AutomationName = $"{displayHost} {count} 条连接",
+            AutomationName = Loc.F("conn.row.countPair", displayHost, count),
             IsGroup = true,
             HostText = displayHost,
-            BadgeText = $"{count} 条",
+            BadgeText = Loc.F("rs.entryCount", count),
             TrafficText = $"↑ {ByteText.Format(upload)} · ↓ {ByteText.Format(download)}",
-            DetailText = $"{count} 条连接 · 起于 {startText}",
+            DetailText = Loc.F("conn.row.countSince", count, startText),
             ProcessText = processText,
             CloseId = null,
         };

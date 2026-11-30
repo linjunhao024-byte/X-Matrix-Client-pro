@@ -195,3 +195,13 @@
   + 真机上「诊断包按钮可点、包落地 3020 字节、成功提示出现」。见 §98 判据 7/8/9。
 - 补验清单（机器回来后照做）：`s12-accept.sh` 一次干净跑 → 拉回 `C:\t9\diag.zip` 做
   `unzip -l` 与 `grep -ri` → 点托盘图标枚举 `MenuItem`，点 `S12-B` 后读 `/status.node_id` 与 PID。
+
+### I-19 切片 13 的真机语言切换未验
+
+- 现象：`cloud-pc-test` 自 2026-11-30 19:47 起从 tailnet 掉线，切片 13 的「切 English / 繁體后
+  首页、节点、路由、设置、关于五页正文与托盘菜单真的变」无法在真机上验；只有单测里的 Avalonia
+  视图证据（`PageLanguageTests`）。
+- 已知取舍（不是缺陷，但要记）：切语言会 `RepaintPages → LoadDocument`，设置页未保存的编辑会被覆盖；
+  托盘 `Relocalize()` 没在真实 `TrayIcon` 上跑过；繁中 185/1757 与简中逐字相同（无母语校对）。
+- 补验清单（机器回来后与 I-18 合并一次跑）：`s12-accept.sh` 同款启动 → 切 English 截图五页 →
+  切繁體截图五页 → 展开托盘菜单截图 → 重启确认语言保持 → 查 `HKCU ProxyEnable=0x0`。

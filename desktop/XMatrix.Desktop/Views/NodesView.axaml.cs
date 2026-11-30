@@ -169,7 +169,7 @@ public partial class NodesView : UserControl
     public void OpenNewEditor()
     {
         FillForm(NodeDocument.NewNode());
-        EditorTitle.Text = "新建节点";
+        EditorTitle.Text = Loc.T("nodes.toolbar.new");
         ShowEditorError(string.Empty);
         EditorLayer.IsVisible = true;
         SizeDialogs();
@@ -181,7 +181,7 @@ public partial class NodesView : UserControl
     public void OpenEditor(NodeDocument document)
     {
         FillForm(document);
-        EditorTitle.Text = $"编辑「{document.Name}」";
+        EditorTitle.Text = Loc.F("groups.titleEdit", document.Name);
         ShowEditorError(string.Empty);
         EditorLayer.IsVisible = true;
         SizeDialogs();
@@ -373,37 +373,37 @@ public partial class NodesView : UserControl
 
         var lines = new List<string>
         {
-            preview.Nodes.Count == 0 ? "没有解析出节点" : $"可导入 {preview.Nodes.Count} 个节点",
+            preview.Nodes.Count == 0 ? Loc.T("nodes.import.none") : Loc.F("nodes.import.preview.ok", preview.Nodes.Count),
         };
 
         if (preview.Skipped.Count > 0)
         {
-            lines.Add($"跳过 {preview.Skipped.Count} 行");
+            lines.Add(Loc.F("nodes.import.preview.skipped", preview.Skipped.Count));
             lines.AddRange(preview.Skipped.Select(line => $"  · {line}"));
         }
         else
         {
-            lines.Add("跳过 0 行");
+            lines.Add(Loc.T("nodes.import.preview.skippedZero"));
         }
 
         if (preview.Groups.Count > 0)
         {
-            lines.Add($"组 {preview.Groups.Count} 个");
+            lines.Add(Loc.F("nodes.import.preview.groups", preview.Groups.Count));
             lines.AddRange(preview.Groups.Select(name => $"  · {name}"));
         }
         else
         {
-            lines.Add("组 0 个");
+            lines.Add(Loc.T("nodes.import.preview.groupsZero"));
         }
 
         if (preview.Rules.Count > 0)
         {
-            lines.Add($"规则 {preview.Rules.Count} 条");
+            lines.Add(Loc.F("nodes.import.preview.rules", preview.Rules.Count));
             lines.AddRange(preview.Rules.Select(rule => $"  · {rule}"));
         }
         else
         {
-            lines.Add("规则 0 条");
+            lines.Add(Loc.T("nodes.import.preview.rulesZero"));
         }
 
         ImportPreviewText.Text = string.Join(Environment.NewLine, lines);
@@ -459,9 +459,9 @@ public partial class NodesView : UserControl
         BatchDeleteButton.IsEnabled = !_busy && count > 0;
         BatchTagButton.IsEnabled = !_busy && count > 0;
         BatchExportButton.IsEnabled = !_busy && count > 0;
-        BatchDeleteButton.Content = count > 0 ? $"删除勾选（{count}）" : "删除勾选";
-        BatchTagButton.Content = count > 0 ? $"给勾选打标签（{count}）" : "给勾选打标签";
-        BatchExportButton.Content = count > 0 ? $"导出勾选（{count}）" : "导出勾选";
+        BatchDeleteButton.Content = count > 0 ? Loc.F("nodes.bulk.deleteN", count) : Loc.T("nodes.bulkDelete");
+        BatchTagButton.Content = count > 0 ? Loc.F("nodes.bulk.tagN", count) : Loc.T("nodes.bulkTag");
+        BatchExportButton.Content = count > 0 ? Loc.F("nodes.bulk.exportN", count) : Loc.T("nodes.bulkExport");
     }
 
     private void ApplyFilter()
@@ -505,17 +505,17 @@ public partial class NodesView : UserControl
         var total = _source.Count;
         var checkedCount = _source.Count(node => node.IsSelected);
         var summary = total == 0
-            ? "core 里还没有节点。"
-            : $"共 {total} 个节点";
+            ? Loc.T("nodes.empty.core")
+            : Loc.F("nodes.count.total", total);
 
         if (_visible.Count != total && !string.IsNullOrEmpty(query))
         {
-            summary += $"，匹配 {_visible.Count} 个";
+            summary += Loc.F("nodes.count.filtered", _visible.Count);
         }
 
         if (checkedCount > 0)
         {
-            summary += $"，勾选 {checkedCount} 个";
+            summary += Loc.F("nodes.count.selected", checkedCount);
         }
 
         SummaryText.Text = summary;
@@ -582,7 +582,7 @@ public partial class NodesView : UserControl
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (clipboard is null)
         {
-            ShowImportError("这个窗口拿不到剪贴板。");
+            ShowImportError(Loc.T("common.error.noClipboard"));
             return;
         }
 
@@ -593,7 +593,7 @@ public partial class NodesView : UserControl
             var text = await clipboard.TryGetTextAsync();
             if (string.IsNullOrWhiteSpace(text))
             {
-                ShowImportError("剪贴板里没有文本。");
+                ShowImportError(Loc.T("nodes.error.clipboardEmpty"));
                 return;
             }
 
@@ -616,7 +616,7 @@ public partial class NodesView : UserControl
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
         if (storage is null)
         {
-            ShowImportError("这个窗口拿不到文件选择器。");
+            ShowImportError(Loc.T("common.error.noPicker"));
             return;
         }
 
@@ -624,11 +624,11 @@ public partial class NodesView : UserControl
         {
             var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "选择要导入的配置文件",
+                Title = Loc.T("nodes.import.pickerTitle"),
                 AllowMultiple = false,
                 FileTypeFilter =
                 [
-                    new FilePickerFileType("配置文件")
+                    new FilePickerFileType(Loc.T("home.fact.config"))
                     {
                         Patterns = ["*.yaml", "*.yml", "*.json", "*.txt", "*.conf"],
                     },
@@ -644,7 +644,7 @@ public partial class NodesView : UserControl
             var text = await reader.ReadToEndAsync();
             if (string.IsNullOrWhiteSpace(text))
             {
-                ShowImportError("文件是空的。");
+                ShowImportError(Loc.T("nodes.import.fileEmpty"));
                 return;
             }
 
@@ -668,7 +668,7 @@ public partial class NodesView : UserControl
         var text = ImportText.Text ?? string.Empty;
         if (string.IsNullOrWhiteSpace(text))
         {
-            ShowImportError("请先粘贴、输入或选择要导入的内容。");
+            ShowImportError(Loc.T("nodes.import.needText"));
             return;
         }
 
@@ -686,7 +686,7 @@ public partial class NodesView : UserControl
         var text = ImportText.Text ?? string.Empty;
         if (string.IsNullOrWhiteSpace(text))
         {
-            ShowImportError("请先粘贴、输入或选择要导入的内容。");
+            ShowImportError(Loc.T("nodes.import.needText"));
             return;
         }
 
@@ -736,7 +736,7 @@ public partial class NodesView : UserControl
             return;
         }
 
-        AskDelete(ids, $"将删除勾选的 {ids.Count} 个节点。");
+        AskDelete(ids, Loc.F("nodes.confirm.bulkDelete", ids.Count));
     }
 
     private void OnTagSelected(object? sender, RoutedEventArgs e)
@@ -747,7 +747,7 @@ public partial class NodesView : UserControl
             return;
         }
 
-        OpenTagDialog(ids, $"勾选的 {ids.Count} 个节点");
+        OpenTagDialog(ids, Loc.F("nodes.confirm.selectedCount", ids.Count));
     }
 
     private void OnExportSelected(object? sender, RoutedEventArgs e)
@@ -798,7 +798,7 @@ public partial class NodesView : UserControl
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (clipboard is null)
         {
-            LinkError.Text = "这个窗口拿不到剪贴板。";
+            LinkError.Text = Loc.T("common.error.noClipboard");
             LinkError.IsVisible = true;
             return;
         }
@@ -809,7 +809,7 @@ public partial class NodesView : UserControl
             var count = text
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Length;
-            LinkInfo.Text = $"已复制 {count} 条链接。";
+            LinkInfo.Text = Loc.F("nodes.link.copiedN", count);
             LinkInfo.IsVisible = true;
         }
         catch (Exception error)
@@ -829,14 +829,14 @@ public partial class NodesView : UserControl
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (clipboard is null)
         {
-            ShowNotice("这个窗口拿不到剪贴板。", true);
+            ShowNotice(Loc.T("common.error.noClipboard"), true);
             return;
         }
 
         try
         {
             await clipboard.SetTextAsync(_qrLink);
-            ShowNotice("已复制链接。", false);
+            ShowNotice(Loc.T("nodes.link.copied"), false);
         }
         catch (Exception error)
         {
@@ -917,7 +917,7 @@ public partial class NodesView : UserControl
     {
         if (sender is Button { DataContext: NodeItem node })
         {
-            AskDelete([node.Id], $"将删除节点「{node.Name}」。");
+            AskDelete([node.Id], Loc.F("nodes.confirm.deleteOne", node.Name));
         }
     }
 
@@ -953,7 +953,7 @@ public partial class NodesView : UserControl
     {
         _pendingDelete = null;
         _pendingTagIds = ids;
-        TagTargets.Text = $"作用对象：{targets}";
+        TagTargets.Text = Loc.F("nodes.editor.target", targets);
         TagInput.Text = string.Empty;
         TagError.Text = string.Empty;
         TagError.IsVisible = false;
@@ -982,13 +982,13 @@ public partial class NodesView : UserControl
         var tag = TagInput.Text?.Trim() ?? string.Empty;
         if (tag.Length == 0)
         {
-            ShowTagError("标签不能为空");
+            ShowTagError(Loc.T("nodes.tag.empty"));
             return;
         }
 
         if (tag.StartsWith("sub:", StringComparison.Ordinal))
         {
-            ShowTagError("标签不能以 sub: 开头（那是订阅自己用的）");
+            ShowTagError(Loc.T("nodes.tag.reservedPrefix"));
             return;
         }
 
@@ -1052,7 +1052,7 @@ public partial class NodesView : UserControl
         PanelBandwidth.IsVisible = kind == "Hysteria2";
         PanelCongestion.IsVisible = kind == "Tuic";
         PanelUdpRelay.IsVisible = kind == "Tuic";
-        UuidLabel.Text = kind == "Vmess" ? "uuid（VMess 的用户 ID）" : "uuid";
+        UuidLabel.Text = kind == "Vmess" ? Loc.T("nodes.editor.uuidHint") : "uuid";
     }
 
     private void ApplyTransportVisibility()
@@ -1075,12 +1075,12 @@ public partial class NodesView : UserControl
         var quic = kind is "Hysteria2" or "Tuic";
         if (quic && _engineKind == "xray")
         {
-            EditorKindHint.Text = "Xray 内核没有这个协议；保存后要切到 sing-box 才能启动它。";
+            EditorKindHint.Text = Loc.T("nodes.editor.xrayUnsupported");
             EditorKindHint.Classes.Set("field-error", true);
         }
         else
         {
-            EditorKindHint.Text = "字段跟着协议、传输、安全变；提交后 core 会校验，不通过就把它的原话显示在这里。";
+            EditorKindHint.Text = Loc.T("nodes.editor.note");
             EditorKindHint.Classes.Set("field-error", false);
         }
     }
@@ -1172,19 +1172,19 @@ public partial class NodesView : UserControl
         var valid = true;
         if (name.Length == 0)
         {
-            ShowFieldError(NameError, "节点名称不能为空");
+            ShowFieldError(NameError, Loc.T("nodes.validation.name"));
             valid = false;
         }
 
         if (server.Length == 0)
         {
-            ShowFieldError(ServerError, "节点服务器不能为空");
+            ShowFieldError(ServerError, Loc.T("nodes.validation.server"));
             valid = false;
         }
 
         if (!int.TryParse(portText, out var port) || port < 1 || port > 65535)
         {
-            ShowFieldError(PortError, "节点端口必须在 1–65535 之间");
+            ShowFieldError(PortError, Loc.T("nodes.validation.port"));
             valid = false;
         }
 
@@ -1192,20 +1192,20 @@ public partial class NodesView : UserControl
         if (protocolKind is "Vless" or "Vmess" or "Tuic"
             && string.IsNullOrWhiteSpace(FormUuid.Text))
         {
-            ShowFieldError(UuidError, "uuid 不能为空");
+            ShowFieldError(UuidError, Loc.T("nodes.validation.uuid"));
             valid = false;
         }
 
         if (protocolKind is "Trojan" or "Shadowsocks" or "Hysteria2" or "Tuic"
             && string.IsNullOrEmpty(FormPassword.Text))
         {
-            ShowFieldError(PasswordError, "密码不能为空");
+            ShowFieldError(PasswordError, Loc.T("nodes.validation.password"));
             valid = false;
         }
 
         if (protocolKind == "Shadowsocks" && string.IsNullOrWhiteSpace(FormMethod.Text))
         {
-            ShowFieldError(MethodError, "加密方式不能为空");
+            ShowFieldError(MethodError, Loc.T("nodes.validation.method"));
             valid = false;
         }
 
@@ -1214,7 +1214,7 @@ public partial class NodesView : UserControl
         {
             if (!IsHex64(pin))
             {
-                ShowFieldError(PinsError, $"证书指纹必须是 64 位十六进制：{pin}");
+                ShowFieldError(PinsError, Loc.F("nodes.validation.pin", pin));
                 valid = false;
                 break;
             }
@@ -1229,7 +1229,7 @@ public partial class NodesView : UserControl
         if (protocolKind == "Vmess"
             && (!int.TryParse(FormAlterId.Text?.Trim(), out alterId) || alterId is < 0 or > 65535))
         {
-            ShowEditorError("alter_id 必须是 0–65535 的数字");
+            ShowEditorError(Loc.T("nodes.validation.alterId"));
             return;
         }
 

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="using:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.TrafficPage">
 
@@ -8,17 +9,17 @@
 
       <StackPanel Spacing="8">
         <WrapPanel Orientation="Horizontal">
-          <Button x:Name="RefreshButton" Classes="primary" Content="采样一次"
+          <Button x:Name="RefreshButton" Classes="primary" Content="{i18n:Tr traffic.sampleOnce}"
                   AutomationProperties.AutomationId="conn-refresh"
                   Margin="0,0,8,8" Click="OnRefresh" />
-          <CheckBox x:Name="AutoCheck" Content="每秒自动采样"
+          <CheckBox x:Name="AutoCheck" Content="{i18n:Tr traffic.autoSample}"
                     AutomationProperties.AutomationId="conn-auto"
                     Margin="0,0,12,8" VerticalAlignment="Center"
                     IsChecked="False" Checked="OnAutoChanged" Unchecked="OnAutoChanged" />
-          <Button x:Name="CloseAllButton" Classes="danger" Content="断开全部"
+          <Button x:Name="CloseAllButton" Classes="danger" Content="{i18n:Tr traffic.disconnectAll}"
                   AutomationProperties.AutomationId="conn-close-all"
                   Margin="0,0,8,8" Click="OnCloseAll" />
-          <Button x:Name="ClearHistoryButton" Classes="btn" Content="清空历史"
+          <Button x:Name="ClearHistoryButton" Classes="btn" Content="{i18n:Tr traffic.clearHistory}"
                   AutomationProperties.AutomationId="conn-clear-history"
                   Margin="0,0,0,8" Click="OnClearHistory" />
         </WrapPanel>
@@ -84,7 +85,7 @@
                                   Margin="8,0,0,0">
                         <TextBlock Text="{Binding TrafficText}" Classes="mono"
                                    VerticalAlignment="Center" />
-                        <Button Classes="btn sm" Content="断开"
+                        <Button Classes="btn sm" Content="{i18n:Tr conn.close}"
                                 IsVisible="{Binding CanClose}"
                                 AutomationProperties.AutomationId="{Binding CloseAutomationId}"
                                 Click="OnCloseOne" />
@@ -101,11 +102,11 @@
           </ListBox>
 
           <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
-            <TextBlock x:Name="EmptyTitle" Text="没有活动连接" Classes="card-title"
+            <TextBlock x:Name="EmptyTitle" Text="{i18n:Tr traffic.empty.title}" Classes="card-title"
                        AutomationProperties.AutomationId="conn-empty-title"
                        HorizontalAlignment="Center" />
             <TextBlock x:Name="EmptyBody"
-                       Text="有流量经过内核时，这里会列出每条连接。"
+                       Text="{i18n:Tr traffic.empty.body}"
                        AutomationProperties.AutomationId="conn-empty-body"
                        Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
           </StackPanel>
@@ -113,7 +114,7 @@
 
         <Border Grid.Row="1" Classes="panel" Padding="10">
           <StackPanel Spacing="6">
-            <TextBlock x:Name="HistoryTitle" Classes="section" Text="最近历史" />
+            <TextBlock x:Name="HistoryTitle" Classes="section" Text="{i18n:Tr traffic.history.title}" />
             <ScrollViewer Height="96" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
               <ListBox x:Name="HistoryList" Classes="transparent"
@@ -130,14 +131,14 @@
               </ListBox>
             </ScrollViewer>
             <TextBlock x:Name="HistoryEmpty" Classes="muted" IsVisible="False"
-                       Text="还没有历史记录（内核跑过流量后才有分钟级数据）。" />
+                       Text="{i18n:Tr traffic.history.empty}" />
           </StackPanel>
         </Border>
 
       </Grid>
 
       <TextBlock Grid.Row="3" x:Name="FootNote" Classes="muted" TextWrapping="Wrap"
-                 Text="流量是内核自启动以来的累计值；这里的「实时」是按相邻两次采样的差除以真实间隔算出来的速率，不是内核直接给的。搜索、两种视图、排序与 CSV 导出都在壳侧完成；按域名聚合时导出的是聚合行背后的每条连接。" />
+                 Text="{i18n:Tr traffic.intro}" />
 
     </Grid>
   </Grid>

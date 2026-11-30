@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -79,10 +80,10 @@ public sealed class RuleAction
 
     public string KindLabel => Kind switch
     {
-        "proxy" => "代理",
-        "direct" => "直连",
-        "block" => "拦截",
-        "group" => $"策略组 {GroupId}",
+        "proxy" => Loc.T("action.proxy"),
+        "direct" => Loc.T("settings.mode.direct"),
+        "block" => Loc.T("action.block"),
+        "group" => Loc.F("routing.rule.groupChip", GroupId),
         _ => Kind,
     };
 }
@@ -123,19 +124,19 @@ public static class RoutingActions
         string id = action.GroupId ?? string.Empty;
         if (id.Length == 0)
         {
-            return "策略组（这条规则没带组 id）";
+            return Loc.T("ruleEditor.groupNoId");
         }
         if (!groupsKnown)
         {
-            return $"组 {id}（这次没读到组列表）";
+            return Loc.F("routing.group.unknown", id);
         }
         if (groupNames is not null
             && groupNames.TryGetValue(id, out string? name)
             && !string.IsNullOrEmpty(name))
         {
-            return $"策略组「{name}」";
+            return Loc.F("routing.rule.groupName", name);
         }
-        return $"组 {id}（已不存在）";
+        return Loc.F("routing.group.dangling", id);
     }
 
     /// <summary>
@@ -160,7 +161,7 @@ public static class RoutingActions
         {
             options.Add(new GroupOption(
                 keepId,
-                groupsKnown ? $"组 {keepId}（已不存在）" : $"组 {keepId}（这次没读到组列表）"));
+                groupsKnown ? Loc.F("routing.group.dangling", keepId) : Loc.F("routing.group.unknown", keepId)));
         }
         return options;
     }
@@ -191,10 +192,10 @@ public sealed class RuleTestResult
     public string Describe(string? actionText = null)
     {
         string hit = Action is { } action
-            ? $"命中「{Rule}」→ {actionText ?? action.KindLabel}"
-            : "没有命中任何规则，走默认出口";
+            ? Loc.F("routing.rule.hit", Rule, actionText ?? action.KindLabel)
+            : Loc.T("routing.rule.miss");
         return Skipped > 0
-            ? $"{hit}（另有 {Skipped} 条规则只看域名判断不了，已跳过）"
+            ? Loc.F("routing.rule.skipped", hit, Skipped)
             : hit;
     }
 }
@@ -245,9 +246,9 @@ public sealed class RoutingRuleRow
 
     public bool DisabledBadgeVisible => !_rule.Enabled;
 
-    public string ToggleLabel => _rule.Enabled ? "停用" : "启用";
+    public string ToggleLabel => _rule.Enabled ? Loc.T("routing.disable") : Loc.T("sub.editor.enabled");
 
-    public string StateText => _rule.Enabled ? "启用中" : "已停用";
+    public string StateText => _rule.Enabled ? Loc.T("common.enabledShort") : Loc.T("sub.status.disabled");
 
     public bool CanMoveUp => Index > 0;
 
@@ -293,16 +294,16 @@ public static class RoutingMatchers
 
     public static readonly MatcherKind[] All =
     [
-        new("domain_suffix", "域名后缀", "example.com（含所有子域）"),
-        new("domain_keyword", "域名关键词", "ad（域名里含这个词就命中）"),
-        new("domain_full", "完整域名", "www.example.com（完全相等）"),
-        new("domain_regex", "域名正则", "^ads?\\.example\\.com$"),
-        new("geosite", "域名分类", "category-ads-all"),
-        new("ip_cidr", "IP 段", "192.168.0.0/16"),
-        new("geoip", "地区", "cn"),
-        new("port", "端口", "443（只能是数字）"),
-        new("process_name", "进程", "chrome.exe"),
-        new("rule_set", "规则集", "规则集的名字（先建规则集）"),
+        new("domain_suffix", Loc.T("match.domain_suffix"), Loc.T("routing.example.domainSuffix")),
+        new("domain_keyword", Loc.T("match.domainKeywordName"), Loc.T("routing.example.domainKeyword")),
+        new("domain_full", Loc.T("match.domain_full"), Loc.T("routing.example.domainFull")),
+        new("domain_regex", Loc.T("match.domain_regex"), "^ads?\\.example\\.com$"),
+        new("geosite", Loc.T("match.geosite"), "category-ads-all"),
+        new("ip_cidr", Loc.T("match.ip_cidr"), "192.168.0.0/16"),
+        new("geoip", Loc.T("match.geoip"), "cn"),
+        new("port", Loc.T("settings.stale.itemPorts"), Loc.T("routing.example.port")),
+        new("process_name", Loc.T("match.processName"), "chrome.exe"),
+        new("rule_set", Loc.T("ruleEditor.ruleSet"), Loc.T("routing.example.ruleSet")),
     ];
 
     public static string LabelOf(string kind)

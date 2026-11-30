@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Services;
 
@@ -365,7 +366,7 @@ public sealed class CoreClient : IDisposable
     /// <summary>
     /// Real delay through the *running* kernel's HTTP inbound
     /// (<c>POST /engine/proxy_latency</c>). With the kernel off the core answers
-    /// 500 and its own sentence ("内核没在运行，测不到真实延迟；先启动内核")
+    /// 500 and its own sentence (Loc.T("groups.delay.noKernelHint"))
     /// comes back verbatim; that refusal happens before any dialling, so the fast
     /// pool is enough here.
     /// </summary>

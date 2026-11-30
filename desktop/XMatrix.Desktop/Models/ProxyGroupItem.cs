@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -35,10 +36,10 @@ public sealed class ProxyGroup
     /// <summary>Stable label for `kind`; falls back to the raw token, never blank.</summary>
     public static string KindLabelOf(string kind) => kind switch
     {
-        "select" => "手动选择",
-        "url-test" => "自动测速",
-        "fallback" => "故障转移",
-        "load-balance" => "负载均衡",
+        "select" => Loc.T("groups.kind.select"),
+        "url-test" => Loc.T("settings.autoTest"),
+        "fallback" => Loc.T("groups.kind.fallbackShort"),
+        "load-balance" => Loc.T("groups.kind.loadBalance"),
         _ => kind,
     };
 }
@@ -85,13 +86,13 @@ public sealed class GroupRow
 
     public string KindLabel => ProxyGroup.KindLabelOf(Group.Kind);
 
-    public string ToggleLabel => Enabled ? "停用" : "启用";
+    public string ToggleLabel => Enabled ? Loc.T("routing.disable") : Loc.T("sub.editor.enabled");
 
     public bool DisabledBadgeVisible => !Enabled;
 
     public bool HasMembers => Members.Count > 0;
 
-    public string MembersText => Members.Count == 0 ? "没有成员" : $"{Members.Count} 个成员";
+    public string MembersText => Members.Count == 0 ? Loc.T("groups.members.none") : Loc.F("groups.members.count", Members.Count);
 
     /// <summary>Name of the member a Select group currently uses, or "—".</summary>
     public string CurrentText
@@ -109,10 +110,10 @@ public sealed class GroupRow
         }
     }
 
-    /// <summary>"当前" only means something for a Select group; say so the rest of the time.</summary>
+    /// <summary>Loc.T("groups.header.current") only means something for a Select group; say so the rest of the time.</summary>
     public string SelectionHint => Group.Kind == "select"
-        ? "「选它」挑一个固定出口。"
-        : $"这个组的出口由内核按「{KindLabel}」自动决定；「选它」只改手动选中项。";
+        ? Loc.T("groups.hint.select")
+        : Loc.F("groups.hint.auto", KindLabel);
 
     // UIA ids for the card's buttons (J2 I-12), derived from the group's primary key.
     public string ToggleAutomationId => $"group-toggle-{Id}";

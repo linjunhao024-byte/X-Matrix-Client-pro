@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -43,13 +44,13 @@ public sealed class RuleSet
 
     public bool IsRemote => Source == "remote";
 
-    public string SourceText => IsLocal ? "本地" : "远程";
+    public string SourceText => IsLocal ? Loc.T("rs.source.local") : Loc.T("rs.source.remote");
 
-    public string EntryText => $"{EntryCount} 条";
+    public string EntryText => Loc.F("rs.entryCount", EntryCount);
 
     public string UrlText => IsRemote
         ? Url
-        : "正文由本地维护（没有下载地址）";
+        : Loc.T("rs.local.note");
 
     public bool HasError => !string.IsNullOrEmpty(LastError);
 
@@ -57,11 +58,11 @@ public sealed class RuleSet
 
     public bool DisabledBadgeVisible => !Enabled;
 
-    public string ToggleLabel => Enabled ? "停用" : "启用";
+    public string ToggleLabel => Enabled ? Loc.T("routing.disable") : Loc.T("sub.editor.enabled");
 
     public string UpdatedText => UpdatedAtMs is double milliseconds
-        ? $"上次更新 {DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds).ToLocalTime():MM-dd HH:mm}"
-        : "还没更新过";
+        ? Loc.F("rs.updatedAt", DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds).ToLocalTime().ToString("MM-dd HH:mm"))
+        : Loc.T("rs.neverUpdated");
 
     public string MetaText => $"{SourceText} · {EntryText} · {UpdatedText}";
 
@@ -94,7 +95,7 @@ public sealed class GeoAsset
     [JsonPropertyName("exists")]
     public bool Exists { get; set; }
 
-    /// <summary>The inverse of <see cref="Exists"/>, for the "缺失" badge.</summary>
+    /// <summary>The inverse of <see cref="Exists"/>, for the Loc.T("rs.geo.missingLabel") badge.</summary>
     public bool Missing => !Exists;
 
     [JsonPropertyName("bytes")]
@@ -103,7 +104,7 @@ public sealed class GeoAsset
     [JsonPropertyName("modified")]
     public double? Modified { get; set; }
 
-    public string ExistsLabel => Exists ? "已就绪" : "缺失";
+    public string ExistsLabel => Exists ? Loc.T("rs.geo.ready") : Loc.T("rs.geo.missingLabel");
 
     public string SizeText => Exists ? FormatBytes(Bytes) : string.Empty;
 
@@ -145,10 +146,10 @@ public sealed class GeoUpdate
     /// <summary>One sentence for the notice bar; the raw lines go to the log.</summary>
     public string Summary()
     {
-        string head = $"已更新 {Updated} 个 geo 文件";
+        string head = Loc.F("rs.geo.updatedCount", Updated);
         if (RestartNeeded)
         {
-            head += "；正在跑的内核要重启后才用得上新数据";
+            head += Loc.T("rs.geo.restartNote");
         }
         return Lines.Count == 0 ? head : $"{head} · {string.Join("；", Lines)}";
     }

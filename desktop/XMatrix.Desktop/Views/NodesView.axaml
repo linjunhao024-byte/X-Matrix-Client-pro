@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="using:XMatrix.Desktop.Models"
              xmlns:conv="using:XMatrix.Desktop.Converters"
              x:Class="XMatrix.Desktop.Views.NodesView">
@@ -14,22 +15,22 @@
       <StackPanel Spacing="8">
         <WrapPanel Orientation="Horizontal">
           <Button x:Name="AddButton" AutomationProperties.AutomationId="node-add"
-                  Classes="primary" Content="新建节点" Margin="0,0,8,8" Click="OnAddOpen" />
+                  Classes="primary" Content="{i18n:Tr nodes.toolbar.new}" Margin="0,0,8,8" Click="OnAddOpen" />
           <!-- Import sits next to New because both add nodes; it takes a whole
                list at once instead of one form. -->
           <Button x:Name="ImportButton" AutomationProperties.AutomationId="node-import"
-                  Classes="btn" Content="导入" Margin="0,0,8,8" Click="OnImportOpen" />
+                  Classes="btn" Content="{i18n:Tr import.apply}" Margin="0,0,8,8" Click="OnImportOpen" />
           <Button x:Name="RefreshButton" AutomationProperties.AutomationId="node-refresh"
-                  Classes="btn" Content="刷新" Margin="0,0,8,8" Click="OnRefresh" />
+                  Classes="btn" Content="{i18n:Tr common.refresh}" Margin="0,0,8,8" Click="OnRefresh" />
           <Button x:Name="TestAllButton" AutomationProperties.AutomationId="node-test-all"
-                  Classes="btn" Content="全部测速（TCP）" Margin="0,0,8,8" Click="OnTestAll" />
+                  Classes="btn" Content="{i18n:Tr nodes.testAllTcp}" Margin="0,0,8,8" Click="OnTestAll" />
           <Button x:Name="ClearProbesButton" AutomationProperties.AutomationId="node-clear-probes"
-                  Classes="btn" Content="清除测速记录" Margin="0,0,0,8" Click="OnClearProbes" />
+                  Classes="btn" Content="{i18n:Tr nodes.probe.clear}" Margin="0,0,0,8" Click="OnClearProbes" />
         </WrapPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="10">
           <TextBox x:Name="SearchBox" Classes="input" Width="190"
-                   Watermark="搜索节点 / 地址 / 协议 / 标签" />
+                   Watermark="{i18n:Tr nodes.searchPlaceholder}" />
           <TextBlock x:Name="SummaryText" Classes="muted" VerticalAlignment="Center"
                      TextWrapping="Wrap" />
         </StackPanel>
@@ -45,15 +46,15 @@
           </Border>
           <Button x:Name="BatchDeleteButton" Classes="danger sm" IsEnabled="False"
                   AutomationProperties.AutomationId="node-delete-selected"
-                  Content="删除勾选" Margin="0,0,8,8" Click="OnDeleteSelected" />
+                  Content="{i18n:Tr nodes.bulkDelete}" Margin="0,0,8,8" Click="OnDeleteSelected" />
           <Button x:Name="BatchTagButton" Classes="btn sm" IsEnabled="False"
                   AutomationProperties.AutomationId="node-tag-selected"
-                  Content="给勾选打标签" Margin="0,0,8,8" Click="OnTagSelected" />
+                  Content="{i18n:Tr nodes.bulkTag}" Margin="0,0,8,8" Click="OnTagSelected" />
           <!-- Batch export mirrors the single-row "链接" action for every checked
                row, and stays disabled until something is checked. -->
           <Button x:Name="BatchExportButton" Classes="btn sm" IsEnabled="False"
                   AutomationProperties.AutomationId="node-export"
-                  Content="导出勾选" Margin="0,0,0,8" Click="OnExportSelected" />
+                  Content="{i18n:Tr nodes.bulkExport}" Margin="0,0,0,8" Click="OnExportSelected" />
         </WrapPanel>
       </StackPanel>
 
@@ -89,8 +90,8 @@
                               Width="20" Height="32"
                               MinHeight="0" Padding="0"
                               AutomationProperties.AutomationId="{Binding SelectAutomationId}"
-                              AutomationProperties.Name="勾选这个节点"
-                              ToolTip.Tip="勾选后可以批量删除、批量打标签"
+                              AutomationProperties.Name="{i18n:Tr nodes.checkbox.name}"
+                              ToolTip.Tip="{i18n:Tr nodes.checkbox.tip}"
                               Click="OnSelectToggled" />
                     <StackPanel Grid.Column="1" Margin="8,4,0,0" Spacing="3">
                       <TextBlock Text="{Binding Name}" Classes="card-title"
@@ -106,13 +107,13 @@
                         <TextBlock Text="{Binding ProtocolLabel}" />
                       </Border>
                       <Border Classes="badge success" IsVisible="{Binding RunningBadgeVisible}">
-                        <TextBlock Text="运行中" />
+                        <TextBlock Text="{i18n:Tr common.running}" />
                       </Border>
                     </StackPanel>
                   </Grid>
 
                   <TextBlock Classes="muted" IsVisible="{Binding HasTags}" TextWrapping="Wrap">
-                    <Run Text="标签：" />
+                    <Run Text="{i18n:Tr nodes.tagList}" />
                     <Run Text="{Binding TagsText}" />
                   </TextBlock>
 
@@ -126,42 +127,42 @@
                     </Border>
                     <WrapPanel Grid.Column="1" Orientation="Horizontal"
                                HorizontalAlignment="Right">
-                      <Button Classes="primary sm" Content="启动" Margin="6,0,0,6"
+                      <Button Classes="primary sm" Content="{i18n:Tr common.start}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding StartAutomationId}"
                               Click="OnStartOne" IsEnabled="{Binding CanStart}" />
-                      <Button Classes="btn sm" Content="连通延迟" Margin="6,0,0,6"
+                      <Button Classes="btn sm" Content="{i18n:Tr nodes.delayTcp}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding TcpAutomationId}"
-                              ToolTip.Tip="TCP 握手延迟：core 直连这个地址，只说明通不通"
+                              ToolTip.Tip="{i18n:Tr nodes.delayTcp.tip}"
                               Click="OnTestOne" IsEnabled="{Binding CanProbe}" />
-                      <Button Classes="btn sm" Content="真实延迟" Margin="6,0,0,6"
+                      <Button Classes="btn sm" Content="{i18n:Tr home.control.realDelay}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding RealAutomationId}"
-                              ToolTip.Tip="走正在运行的内核测这个节点；内核没跑、节点不是当前节点又不在启用的策略组里、或内核是 Xray 时，照抄 core 的拒绝原话"
+                              ToolTip.Tip="{i18n:Tr nodes.delayReal.tip}"
                               Click="OnRealDelay" IsEnabled="{Binding CanProbe}" />
-                      <Button Classes="btn sm" Content="离线真实延迟" Margin="6,0,0,6"
+                      <Button Classes="btn sm" Content="{i18n:Tr nodes.delayOffline}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding OfflineAutomationId}"
-                              ToolTip.Tip="core 起一个临时内核单测这个节点（不用先启动内核），慢，可能十几秒"
+                              ToolTip.Tip="{i18n:Tr nodes.delayOffline.tip}"
                               Click="OnOfflineDelay" IsEnabled="{Binding CanProbe}" />
-                      <Button Classes="btn sm" Content="链接" Margin="6,0,0,6"
+                      <Button Classes="btn sm" Content="{i18n:Tr nodes.link}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding LinkAutomationId}"
-                              ToolTip.Tip="导出这个节点的分享链接"
+                              ToolTip.Tip="{i18n:Tr nodes.link.tip}"
                               Click="OnLinkOne" />
-                      <Button Classes="btn sm" Content="二维码" Margin="6,0,0,6"
+                      <Button Classes="btn sm" Content="{i18n:Tr nodes.qr.action}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding QrAutomationId}"
-                              ToolTip.Tip="把分享链接画成二维码"
+                              ToolTip.Tip="{i18n:Tr nodes.qr.tip}"
                               Click="OnQrOne" />
-                      <Button Classes="btn sm" Content="上移" Margin="6,0,0,6"
+                      <Button Classes="btn sm" Content="{i18n:Tr nodes.moveUp}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding MoveUpAutomationId}"
                               Click="OnMoveUp" />
-                      <Button Classes="btn sm" Content="下移" Margin="6,0,0,6"
+                      <Button Classes="btn sm" Content="{i18n:Tr nodes.moveDown}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding MoveDownAutomationId}"
                               Click="OnMoveDown" />
-                      <Button Classes="btn sm" Content="编辑" Margin="6,0,0,6"
+                      <Button Classes="btn sm" Content="{i18n:Tr common.edit}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding EditAutomationId}"
                               Click="OnEdit" />
-                      <Button Classes="btn sm" Content="标签" Margin="6,0,0,6"
+                      <Button Classes="btn sm" Content="{i18n:Tr editor.tags}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding TagAutomationId}"
                               Click="OnTagOne" />
-                      <Button Classes="danger sm" Content="删除" Margin="6,0,0,6"
+                      <Button Classes="danger sm" Content="{i18n:Tr common.delete}" Margin="6,0,0,6"
                               AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                               Click="OnDeleteOne" />
                     </WrapPanel>
@@ -173,9 +174,9 @@
         </ListBox>
 
         <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
-          <TextBlock Text="没有节点" FontSize="15" FontWeight="SemiBold"
+          <TextBlock Text="{i18n:Tr nodes.blank.title}" FontSize="15" FontWeight="SemiBold"
                      HorizontalAlignment="Center" />
-          <TextBlock Text="点「新建节点」手动加一个；从订阅导入的节点也会出现在这里。"
+          <TextBlock Text="{i18n:Tr nodes.blank.body}"
                      Classes="muted" TextWrapping="Wrap" MaxWidth="360" TextAlignment="Center" />
         </StackPanel>
       </Grid>
@@ -190,29 +191,29 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock x:Name="EditorTitle" Text="新建节点" FontSize="16"
+            <TextBlock x:Name="EditorTitle" Text="{i18n:Tr nodes.toolbar.new}" FontSize="16"
                        FontWeight="SemiBold" />
             <TextBlock x:Name="EditorKindHint" Classes="muted" TextWrapping="Wrap"
-                       Text="字段跟着协议、传输、安全变；提交后 core 会校验，不通过就把它的原话显示在这里。" />
+                       Text="{i18n:Tr nodes.editor.note}" />
 
             <StackPanel Spacing="2">
-              <TextBlock Text="名称" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr about.version.name}" Classes="field-label" />
               <TextBox x:Name="FormName" Classes="input"
                        AutomationProperties.AutomationId="node-form-name"
-                       Watermark="例如 S2-ONE" />
+                       Watermark="{i18n:Tr nodes.namePlaceholder}" />
               <TextBlock x:Name="NameError" Classes="field-error" IsVisible="False" />
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="服务器" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr editor.server}" Classes="field-label" />
               <TextBox x:Name="FormServer" Classes="input"
                        AutomationProperties.AutomationId="node-form-server"
-                       Watermark="域名或 IP，例如 203.0.113.9" />
+                       Watermark="{i18n:Tr nodes.serverPlaceholder}" />
               <TextBlock x:Name="ServerError" Classes="field-error" IsVisible="False" />
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="端口" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr editor.port}" Classes="field-label" />
               <TextBox x:Name="FormPort" Classes="input" Width="120"
                        HorizontalAlignment="Left"
                        AutomationProperties.AutomationId="node-form-port"
@@ -221,7 +222,7 @@
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="协议" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr editor.protocol}" Classes="field-label" />
               <ComboBox x:Name="FormProtocol" Classes="input" SelectedIndex="0"
                         AutomationProperties.AutomationId="node-form-protocol"
                         SelectionChanged="OnProtocolChanged">
@@ -229,8 +230,8 @@
                 <ComboBoxItem Content="VMess" Tag="Vmess" />
                 <ComboBoxItem Content="Trojan" Tag="Trojan" />
                 <ComboBoxItem Content="Shadowsocks" Tag="Shadowsocks" />
-                <ComboBoxItem Content="Hysteria2（只 sing-box）" Tag="Hysteria2" />
-                <ComboBoxItem Content="TUIC v5（只 sing-box）" Tag="Tuic" />
+                <ComboBoxItem Content="{i18n:Tr nodes.protocol.hysteria2}" Tag="Hysteria2" />
+                <ComboBoxItem Content="{i18n:Tr nodes.protocol.tuic}" Tag="Tuic" />
               </ComboBox>
             </StackPanel>
 
@@ -238,7 +239,7 @@
               <TextBlock x:Name="UuidLabel" Text="uuid" Classes="field-label" />
               <TextBox x:Name="FormUuid" Classes="input"
                        AutomationProperties.AutomationId="node-form-uuid"
-                       Watermark="用户 ID / uuid" />
+                       Watermark="{i18n:Tr nodes.uuidPlaceholder}" />
               <TextBlock x:Name="UuidError" Classes="field-error" IsVisible="False" />
             </StackPanel>
 
@@ -246,7 +247,7 @@
               <TextBlock Text="flow" Classes="field-label" />
               <TextBox x:Name="FormFlow" Classes="input"
                        AutomationProperties.AutomationId="node-form-flow"
-                       Watermark="可空，例如 xtls-rprx-vision" />
+                       Watermark="{i18n:Tr nodes.flowPlaceholder}" />
             </StackPanel>
 
             <StackPanel x:Name="PanelAlterId" Spacing="2">
@@ -258,7 +259,7 @@
             </StackPanel>
 
             <StackPanel x:Name="PanelPassword" Spacing="2">
-              <TextBlock Text="密码" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr editor.password}" Classes="field-label" />
               <TextBox x:Name="FormPassword" Classes="input"
                        AutomationProperties.AutomationId="node-form-password"
                        PasswordChar="•" />
@@ -266,51 +267,51 @@
             </StackPanel>
 
             <StackPanel x:Name="PanelMethod" Spacing="2">
-              <TextBlock Text="加密方式" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr editor.method}" Classes="field-label" />
               <TextBox x:Name="FormMethod" Classes="input"
                        AutomationProperties.AutomationId="node-form-method"
-                       Watermark="例如 aes-256-gcm" />
+                       Watermark="{i18n:Tr nodes.methodPlaceholder}" />
               <TextBlock x:Name="MethodError" Classes="field-error" IsVisible="False" />
             </StackPanel>
 
             <StackPanel x:Name="PanelObfs" Spacing="2">
-              <TextBlock Text="混淆密码（obfs_password）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr nodes.field.obfsPassword}" Classes="field-label" />
               <TextBox x:Name="FormObfsPassword" Classes="input"
                        AutomationProperties.AutomationId="node-form-obfs-password"
-                       Watermark="可空；服务器不混淆就留空" />
+                       Watermark="{i18n:Tr nodes.obfsPasswordPlaceholder}" />
             </StackPanel>
 
             <Grid x:Name="PanelBandwidth" ColumnDefinitions="*,*" ColumnSpacing="12">
               <StackPanel Spacing="2">
-                <TextBlock Text="上行 Mbps" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr nodes.field.upMbps}" Classes="field-label" />
                 <TextBox x:Name="FormUpMbps" Classes="input"
                          AutomationProperties.AutomationId="node-form-up-mbps"
-                         Watermark="可空" />
+                         Watermark="{i18n:Tr nodes.optionalPlaceholder}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Spacing="2">
-                <TextBlock Text="下行 Mbps" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr nodes.field.downMbps}" Classes="field-label" />
                 <TextBox x:Name="FormDownMbps" Classes="input"
                          AutomationProperties.AutomationId="node-form-down-mbps"
-                         Watermark="可空" />
+                         Watermark="{i18n:Tr nodes.optionalPlaceholder}" />
               </StackPanel>
             </Grid>
 
             <StackPanel x:Name="PanelCongestion" Spacing="2">
-              <TextBlock Text="拥塞控制" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr editor.congestionControl}" Classes="field-label" />
               <TextBox x:Name="FormCongestion" Classes="input"
                        AutomationProperties.AutomationId="node-form-congestion"
-                       Watermark="可空；cubic / new_reno / bbr" />
+                       Watermark="{i18n:Tr nodes.congestionPlaceholder}" />
             </StackPanel>
 
             <StackPanel x:Name="PanelUdpRelay" Spacing="2">
-              <TextBlock Text="UDP relay 模式" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr nodes.field.udpRelay}" Classes="field-label" />
               <TextBox x:Name="FormUdpRelay" Classes="input"
                        AutomationProperties.AutomationId="node-form-udp-relay"
-                       Watermark="可空；native / quic" />
+                       Watermark="{i18n:Tr nodes.udpRelayPlaceholder}" />
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="传输" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr editor.transport}" Classes="field-label" />
               <ComboBox x:Name="FormTransport" Classes="input" SelectedIndex="0"
                         AutomationProperties.AutomationId="node-form-transport"
                         SelectionChanged="OnTransportChanged">
@@ -322,13 +323,13 @@
 
             <StackPanel x:Name="PanelWs" Spacing="8">
               <StackPanel Spacing="2">
-                <TextBlock Text="WS 路径（path）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr nodes.field.wsPath}" Classes="field-label" />
                 <TextBox x:Name="FormWsPath" Classes="input"
                          AutomationProperties.AutomationId="node-form-ws-path"
                          Watermark="/" />
               </StackPanel>
               <StackPanel Spacing="2">
-                <TextBlock Text="WS Host（可空）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr nodes.field.wsHost}" Classes="field-label" />
                 <TextBox x:Name="FormWsHost" Classes="input"
                          AutomationProperties.AutomationId="node-form-ws-host" />
               </StackPanel>
@@ -341,35 +342,35 @@
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="安全" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr editor.security}" Classes="field-label" />
               <ComboBox x:Name="FormSecurity" Classes="input" SelectedIndex="0"
                         AutomationProperties.AutomationId="node-form-security"
                         SelectionChanged="OnSecurityChanged">
-                <ComboBoxItem Content="无 TLS" Tag="None" />
+                <ComboBoxItem Content="{i18n:Tr nodes.security.none}" Tag="None" />
                 <ComboBoxItem Content="TLS" Tag="Tls" />
-                <ComboBoxItem Content="Reality（Xray 用）" Tag="Reality" />
+                <ComboBoxItem Content="{i18n:Tr nodes.security.reality}" Tag="Reality" />
               </ComboBox>
             </StackPanel>
 
             <StackPanel x:Name="PanelTls" Spacing="8">
               <StackPanel Spacing="2">
-                <TextBlock Text="SNI（可空）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr nodes.field.sni}" Classes="field-label" />
                 <TextBox x:Name="FormSni" Classes="input"
                          AutomationProperties.AutomationId="node-form-sni" />
               </StackPanel>
               <StackPanel Spacing="2">
-                <TextBlock Text="ALPN（逗号分隔，可空）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr nodes.field.alpn}" Classes="field-label" />
                 <TextBox x:Name="FormAlpn" Classes="input"
                          AutomationProperties.AutomationId="node-form-alpn"
                          Watermark="h2, http/1.1" />
               </StackPanel>
               <CheckBox x:Name="FormAllowInsecure"
                         AutomationProperties.AutomationId="node-form-allow-insecure"
-                        Content="跳过证书校验" />
+                        Content="{i18n:Tr nodes.security.skipVerify}" />
               <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
-                         Text="sing-box 认这个开关；Xray 26 起不认，Xray 下要填证书指纹。" />
+                         Text="{i18n:Tr nodes.security.skipVerify.note}" />
               <StackPanel Spacing="2">
-                <TextBlock Text="证书指纹（每行一个，64 位十六进制）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr nodes.field.certPin}" Classes="field-label" />
                 <TextBox x:Name="FormPins" Classes="area" Height="64" AcceptsReturn="True"
                          AutomationProperties.AutomationId="node-form-pins" />
                 <TextBlock x:Name="PinsError" Classes="field-error" IsVisible="False"
@@ -394,34 +395,34 @@
                          AutomationProperties.AutomationId="node-form-reality-server-name" />
               </StackPanel>
               <StackPanel Spacing="2">
-                <TextBlock Text="fingerprint（可空，默认 chrome）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr nodes.field.fingerprint}" Classes="field-label" />
                 <TextBox x:Name="FormFingerprint" Classes="input"
                          AutomationProperties.AutomationId="node-form-fingerprint" />
               </StackPanel>
               <StackPanel Spacing="2">
-                <TextBlock Text="spider_x（可空，默认 /）" Classes="field-label" />
+                <TextBlock Text="{i18n:Tr nodes.field.spiderX}" Classes="field-label" />
                 <TextBox x:Name="FormSpiderX" Classes="input"
                          AutomationProperties.AutomationId="node-form-spider-x" />
               </StackPanel>
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="标签（逗号分隔，可空）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr nodes.field.tags}" Classes="field-label" />
               <TextBox x:Name="FormTags" Classes="input"
                        AutomationProperties.AutomationId="node-form-tags"
-                       Watermark="例如 s2tag, home" />
+                       Watermark="{i18n:Tr nodes.tagsPlaceholder}" />
               <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
-                         Text="不能以 sub: 开头——那是订阅自己用的标签。" />
+                         Text="{i18n:Tr nodes.tags.note}" />
             </StackPanel>
 
             <TextBlock x:Name="EditorError" Classes="field-error" IsVisible="False"
                        TextWrapping="Wrap" />
 
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button x:Name="FormCancel" Classes="ghost" Content="取消"
+              <Button x:Name="FormCancel" Classes="ghost" Content="{i18n:Tr common.cancel}"
                       AutomationProperties.AutomationId="node-form-cancel"
                       Click="OnEditorCancel" />
-              <Button x:Name="FormSave" Classes="primary" Content="保存"
+              <Button x:Name="FormSave" Classes="primary" Content="{i18n:Tr common.save}"
                       AutomationProperties.AutomationId="node-form-save"
                       Click="OnEditorSubmit" />
             </StackPanel>
@@ -435,15 +436,15 @@
       <Border x:Name="ConfirmCard" Classes="dialog" MaxWidth="420" Margin="16"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Classes="form">
-          <TextBlock Text="删除节点" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="{i18n:Tr nodes.delete.title}" FontSize="16" FontWeight="SemiBold" />
           <TextBlock x:Name="ConfirmText" Classes="field-error" TextWrapping="Wrap" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="这一步不能撤销：core 会同时把它从策略组里摘掉、清掉它的测速记录。" />
+                     Text="{i18n:Tr nodes.deleteNote}" />
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button x:Name="ConfirmCancel" Classes="ghost" Content="取消"
+            <Button x:Name="ConfirmCancel" Classes="ghost" Content="{i18n:Tr common.cancel}"
                     AutomationProperties.AutomationId="node-delete-cancel"
                     Click="OnConfirmCancel" />
-            <Button x:Name="ConfirmDelete" Classes="danger" Content="删除"
+            <Button x:Name="ConfirmDelete" Classes="danger" Content="{i18n:Tr common.delete}"
                     AutomationProperties.AutomationId="node-delete-confirm"
                     Click="OnConfirmDelete" />
           </StackPanel>
@@ -456,24 +457,24 @@
       <Border x:Name="TagCard" Classes="dialog" MaxWidth="420" Margin="16"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Classes="form">
-          <TextBlock Text="打标签" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="{i18n:Tr nodes.tag.action}" FontSize="16" FontWeight="SemiBold" />
           <TextBlock x:Name="TagTargets" Classes="muted" TextWrapping="Wrap" />
           <StackPanel Spacing="2">
-            <TextBlock Text="标签" Classes="field-label" />
+            <TextBlock Text="{i18n:Tr editor.tags}" Classes="field-label" />
             <TextBox x:Name="TagInput" Classes="input"
                      AutomationProperties.AutomationId="node-tag-input"
-                     Watermark="例如 s2tag" />
+                     Watermark="{i18n:Tr nodes.tagPlaceholder}" />
           </StackPanel>
           <TextBlock x:Name="TagError" Classes="field-error" IsVisible="False"
                      TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button x:Name="TagCancel" Classes="ghost" Content="取消"
+            <Button x:Name="TagCancel" Classes="ghost" Content="{i18n:Tr common.cancel}"
                     AutomationProperties.AutomationId="node-tag-cancel"
                     Click="OnTagCancel" />
-            <Button x:Name="TagRemove" Classes="btn" Content="移除标签"
+            <Button x:Name="TagRemove" Classes="btn" Content="{i18n:Tr nodes.removeTag}"
                     AutomationProperties.AutomationId="node-tag-remove"
                     Click="OnTagRemove" />
-            <Button x:Name="TagAdd" Classes="primary" Content="添加标签"
+            <Button x:Name="TagAdd" Classes="primary" Content="{i18n:Tr nodes.addTag}"
                     AutomationProperties.AutomationId="node-tag-add"
                     Click="OnTagAdd" />
           </StackPanel>
@@ -491,23 +492,23 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock Text="导入节点" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{i18n:Tr nodes.import.title}" FontSize="16" FontWeight="SemiBold" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="一行一条分享链接（vless / vmess / ss / trojan / hysteria2 / tuic），或者整段 Clash / sing-box 配置。支持哪些由 core 判断。" />
+                       Text="{i18n:Tr nodes.import.note}" />
 
             <StackPanel Spacing="2">
-              <TextBlock Text="要导入的内容" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr nodes.import.content}" Classes="field-label" />
               <TextBox x:Name="ImportText" Classes="area" MinHeight="120" MaxHeight="200"
                        AcceptsReturn="True" TextWrapping="Wrap"
                        ScrollViewer.VerticalScrollBarVisibility="Auto"
                        AutomationProperties.AutomationId="import-text"
-                       Watermark="粘贴分享链接或整段配置…" />
+                       Watermark="{i18n:Tr nodes.import.placeholder}" />
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button x:Name="ImportPaste" Classes="btn" Content="从剪贴板粘贴"
+              <Button x:Name="ImportPaste" Classes="btn" Content="{i18n:Tr nodes.import.paste}"
                       AutomationProperties.AutomationId="import-paste" Click="OnImportPaste" />
-              <Button x:Name="ImportFile" Classes="btn" Content="选择文件…"
+              <Button x:Name="ImportFile" Classes="btn" Content="{i18n:Tr nodes.import.file}"
                       AutomationProperties.AutomationId="import-file" Click="OnImportFile" />
             </StackPanel>
 
@@ -526,12 +527,12 @@
                        AutomationProperties.AutomationId="import-error" />
 
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button x:Name="ImportCancelButton" Classes="ghost" Content="取消"
+              <Button x:Name="ImportCancelButton" Classes="ghost" Content="{i18n:Tr common.cancel}"
                       AutomationProperties.AutomationId="import-cancel" Click="OnImportCancel" />
-              <Button x:Name="ImportPreviewButton" Classes="btn" Content="预览"
+              <Button x:Name="ImportPreviewButton" Classes="btn" Content="{i18n:Tr nodes.import.preview}"
                       AutomationProperties.AutomationId="import-preview" Click="OnImportPreview" />
               <!-- Enabled only after a successful preview of the current text. -->
-              <Button x:Name="ImportConfirmButton" Classes="primary" Content="确认导入"
+              <Button x:Name="ImportConfirmButton" Classes="primary" Content="{i18n:Tr nodes.import.confirm}"
                       IsEnabled="False"
                       AutomationProperties.AutomationId="import-confirm" Click="OnImportConfirm" />
             </StackPanel>
@@ -546,9 +547,9 @@
       <Border x:Name="LinkCard" Classes="dialog" MaxWidth="560" Margin="16"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Classes="form">
-          <TextBlock Text="分享链接" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="{i18n:Tr nodes.share.title}" FontSize="16" FontWeight="SemiBold" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="一行一条，由 core 生成；协议不同，链接格式也不同。" />
+                     Text="{i18n:Tr nodes.share.note}" />
           <TextBox x:Name="LinkText" Classes="area" MinHeight="120" MaxHeight="280"
                    IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                    ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -558,9 +559,9 @@
                      AutomationProperties.AutomationId="link-error" />
           <TextBlock x:Name="LinkInfo" Classes="muted" IsVisible="False" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button x:Name="LinkCopyButton" Classes="btn" Content="复制"
+            <Button x:Name="LinkCopyButton" Classes="btn" Content="{i18n:Tr common.copy}"
                     AutomationProperties.AutomationId="link-copy" Click="OnLinkCopy" />
-            <Button x:Name="LinkCloseButton" Classes="primary" Content="关闭"
+            <Button x:Name="LinkCloseButton" Classes="primary" Content="{i18n:Tr common.close}"
                     AutomationProperties.AutomationId="link-close" Click="OnLinkClose" />
           </StackPanel>
         </StackPanel>
@@ -574,7 +575,7 @@
       <Border x:Name="QrCard" Classes="dialog" MaxWidth="420" Margin="16"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Classes="form">
-          <TextBlock Text="二维码" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="{i18n:Tr nodes.qr.action}" FontSize="16" FontWeight="SemiBold" />
           <Border x:Name="QrHost" HorizontalAlignment="Center" Background="White"
                   Padding="10" IsVisible="False" />
           <TextBlock x:Name="QrLinkText" Classes="mono" TextWrapping="Wrap"
@@ -582,9 +583,9 @@
           <TextBlock x:Name="QrError" Classes="error" TextWrapping="Wrap" IsVisible="False"
                      AutomationProperties.AutomationId="qr-error" />
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button x:Name="QrCopyButton" Classes="btn" Content="复制链接"
+            <Button x:Name="QrCopyButton" Classes="btn" Content="{i18n:Tr nodes.copyLink}"
                     AutomationProperties.AutomationId="qr-copy" Click="OnQrCopy" />
-            <Button x:Name="QrCloseButton" Classes="primary" Content="关闭"
+            <Button x:Name="QrCloseButton" Classes="primary" Content="{i18n:Tr common.close}"
                     AutomationProperties.AutomationId="qr-close" Click="OnQrClose" />
           </StackPanel>
         </StackPanel>

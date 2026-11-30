@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Models;
 
@@ -62,8 +63,8 @@ public sealed class ExitIp
 
     public string ViaText => Via switch
     {
-        "proxy" => "经代理",
-        "direct" => "直连",
+        "proxy" => Loc.T("home.exitIp.proxy"),
+        "direct" => Loc.T("settings.mode.direct"),
         _ => string.IsNullOrEmpty(Via) ? "—" : Via,
     };
 }
@@ -82,5 +83,5 @@ public sealed class CapabilityRow(string label, string note, bool supported = tr
 
     public bool Supported { get; } = supported;
 
-    public string BadgeText => Supported ? "支持" : "不支持";
+    public string BadgeText => Supported ? Loc.T("about.caps.supported") : Loc.T("about.caps.unsupported");
 }

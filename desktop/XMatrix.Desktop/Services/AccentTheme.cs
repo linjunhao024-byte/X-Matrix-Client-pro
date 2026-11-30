@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Services;
 
@@ -25,12 +26,12 @@ internal static class AccentTheme
 
     internal static readonly Preset[] Presets =
     [
-        new("indigo", "靛蓝", new("#5B5BD6", "#4A4AC4"), new("#8F8FF8", "#A5A5FF")),
-        new("violet", "紫罗兰", new("#7C3AED", "#6D28D9"), new("#A78BFA", "#C4B5FD")),
-        new("sky", "天蓝", new("#0EA5E9", "#0284C7"), new("#7DD3FC", "#BAE6FD")),
-        new("emerald", "翡翠绿", new("#10B981", "#059669"), new("#34D399", "#6EE7B7")),
-        new("amber", "琥珀", new("#F59E0B", "#D97706"), new("#FBBF24", "#FCD34D")),
-        new("red", "赤红", new("#EF4444", "#DC2626"), new("#F87171", "#FCA5A5")),
+        new("indigo", Loc.T("settings.accent.indigo"), new("#5B5BD6", "#4A4AC4"), new("#8F8FF8", "#A5A5FF")),
+        new("violet", Loc.T("settings.accent.violet"), new("#7C3AED", "#6D28D9"), new("#A78BFA", "#C4B5FD")),
+        new("sky", Loc.T("settings.accent.sky"), new("#0EA5E9", "#0284C7"), new("#7DD3FC", "#BAE6FD")),
+        new("emerald", Loc.T("settings.accent.emerald"), new("#10B981", "#059669"), new("#34D399", "#6EE7B7")),
+        new("amber", Loc.T("settings.accent.amber"), new("#F59E0B", "#D97706"), new("#FBBF24", "#FCD34D")),
+        new("red", Loc.T("settings.accent.crimson"), new("#EF4444", "#DC2626"), new("#F87171", "#FCA5A5")),
     ];
 
     internal static Preset Default => Presets[0];
@@ -118,14 +119,14 @@ internal static class AccentTheme
                 return (preset.Id, preset.Label, preset.Light, preset.Dark);
             }
         }
-        return (normalized, "自定义", DeriveLight(normalized), DeriveDark(normalized));
+        return (normalized, Loc.T("settings.accentCustom"), DeriveLight(normalized), DeriveDark(normalized));
     }
 
     /// <summary>A one-line description for the settings card and <c>shell.log</c>.</summary>
     internal static string Describe(string? accent)
     {
         (string id, string label, Variant light, _) = Resolve(accent);
-        string resolved = id == Default.Id ? $"{label} {light.Accent}（默认）" : $"{label} {light.Accent}";
+        string resolved = id == Default.Id ? Loc.F("settings.accent.valueDefault", label, light.Accent) : $"{label} {light.Accent}";
         return resolved;
     }
 

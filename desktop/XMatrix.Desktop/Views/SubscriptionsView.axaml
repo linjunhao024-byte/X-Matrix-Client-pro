@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="using:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.SubscriptionsView">
 
@@ -12,11 +13,11 @@
            wraps instead of pushing a button off the edge. -->
       <StackPanel Spacing="8">
         <WrapPanel Orientation="Horizontal">
-          <Button Classes="primary" Content="新建订阅" Margin="0,0,8,8"
+          <Button Classes="primary" Content="{i18n:Tr sub.toolbar.new}" Margin="0,0,8,8"
                   AutomationProperties.AutomationId="sub-create" Click="OnCreateOpen" />
-          <Button Classes="btn" Content="检查到期" Margin="0,0,8,8"
+          <Button Classes="btn" Content="{i18n:Tr sub.checkDue}" Margin="0,0,8,8"
                   AutomationProperties.AutomationId="sub-refresh-due" Click="OnRefreshDue" />
-          <Button Classes="btn" Content="刷新" Margin="0,0,0,8" Click="OnRefresh" />
+          <Button Classes="btn" Content="{i18n:Tr common.refresh}" Margin="0,0,0,8" Click="OnRefresh" />
         </WrapPanel>
         <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" AutomationProperties.AutomationId="sub-summary" />
       </StackPanel>
@@ -40,16 +41,16 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
                                 Margin="8,0,0,0">
                       <Border Classes="badge success" IsVisible="{Binding IsHealthy}">
-                        <TextBlock Text="正常" />
+                        <TextBlock Text="{i18n:Tr rs.status.ok}" />
                       </Border>
                       <Border Classes="badge danger" IsVisible="{Binding HasError}">
-                        <TextBlock Text="更新失败" />
+                        <TextBlock Text="{i18n:Tr rs.updateFailed}" />
                       </Border>
                       <Border Classes="badge" IsVisible="{Binding IsNeverUpdated}">
-                        <TextBlock Text="未更新" />
+                        <TextBlock Text="{i18n:Tr sub.updated.never}" />
                       </Border>
                       <Border Classes="badge warning" IsVisible="{Binding ShowDisabledBadge}">
-                        <TextBlock Text="已停用" />
+                        <TextBlock Text="{i18n:Tr common.disabled}" />
                       </Border>
                     </StackPanel>
                   </Grid>
@@ -68,20 +69,20 @@
 
                   <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right"
                              Margin="0,2,0,0">
-                    <Button Classes="btn sm" Content="编辑" Margin="0,0,8,0"
+                    <Button Classes="btn sm" Content="{i18n:Tr common.edit}" Margin="0,0,8,0"
                             AutomationProperties.AutomationId="{Binding EditAutomationId}"
                             Click="OnEdit" />
                     <!-- J2 I-12: the core has no subscription toggle endpoint, so this
                          is a whole-row upsert with `enabled` flipped (见 MainWindow). -->
                     <Button Classes="btn sm" Content="{Binding ToggleLabel}" Margin="0,0,8,0"
                             AutomationProperties.AutomationId="{Binding ToggleAutomationId}"
-                            ToolTip.Tip="停用后这条订阅不再参与自动更新；已经导入的节点保持不变"
+                            ToolTip.Tip="{i18n:Tr sub.disabled.tip}"
                             Click="OnToggle" />
                     <Button Classes="btn sm" Content="{Binding UpdateLabel}"
                             AutomationProperties.AutomationId="{Binding RefreshAutomationId}"
                             IsEnabled="{Binding CanUpdate}" Margin="0,0,8,0"
                             Click="OnUpdate" />
-                    <Button Classes="danger sm" Content="删除"
+                    <Button Classes="danger sm" Content="{i18n:Tr common.delete}"
                             AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                             Click="OnDelete" />
                   </WrapPanel>
@@ -93,8 +94,8 @@
         </ListBox>
 
         <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
-          <TextBlock Text="还没有订阅" Classes="card-title" HorizontalAlignment="Center" />
-          <TextBlock Text="用上面的「新建订阅」添加一条 http(s) 链接。更新只替换这条订阅导入的节点，不会动别的来源。"
+          <TextBlock Text="{i18n:Tr sub.empty.title}" Classes="card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="{i18n:Tr sub.empty.note}"
                      Classes="muted" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="380" />
         </StackPanel>
       </Grid>
@@ -110,64 +111,64 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock x:Name="EditorTitle" Text="新建订阅" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock x:Name="EditorTitle" Text="{i18n:Tr sub.toolbar.new}" FontSize="16" FontWeight="SemiBold" />
             <TextBlock x:Name="EditorHint" Classes="muted" TextWrapping="Wrap"
-                       Text="只导入节点。创建后会立刻按地址拉取一次；拉不到会保留这条并显示 core 的原话。" />
+                       Text="{i18n:Tr sub.importOnly.note}" />
 
             <StackPanel Spacing="2">
-              <TextBlock Text="名称" Classes="field-label" />
-              <TextBox x:Name="EditorName" Classes="input" Watermark="例如：机场 A"
+              <TextBlock Text="{i18n:Tr about.version.name}" Classes="field-label" />
+              <TextBox x:Name="EditorName" Classes="input" Watermark="{i18n:Tr sub.nameWatermark}"
                        AutomationProperties.AutomationId="sub-name" />
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="订阅地址" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr sub.editor.url}" Classes="field-label" />
               <TextBox x:Name="EditorUrl" Classes="input" Watermark="https://…"
                        AutomationProperties.AutomationId="sub-url" />
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="改名前缀（留空 = 不改名）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr sub.field.renamePrefix}" Classes="field-label" />
               <TextBox x:Name="EditorRenamePrefix" Classes="input"
                        AutomationProperties.AutomationId="sub-rename-prefix" />
-              <TextBlock Text="只在名字前面加一次，不会叠加；停在留空就保持节点原名。"
+              <TextBlock Text="{i18n:Tr sub.renamePrefix.note}"
                          Classes="muted" TextWrapping="Wrap" />
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="包含正则（留空 = 不过滤）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr sub.field.include}" Classes="field-label" />
               <TextBox x:Name="EditorInclude" Classes="input"
                        AutomationProperties.AutomationId="sub-include" />
-              <TextBlock Text="按 Rust 正则匹配节点名；写错会被 core 拒绝并显示它的原话。"
+              <TextBlock Text="{i18n:Tr sub.include.note}"
                          Classes="muted" TextWrapping="Wrap" />
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="排除正则（留空 = 不过滤）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr sub.field.exclude}" Classes="field-label" />
               <TextBox x:Name="EditorExclude" Classes="input"
                        AutomationProperties.AutomationId="sub-exclude" />
-              <TextBlock Text="排除优先于包含：同时匹配时这条节点不导入。"
+              <TextBlock Text="{i18n:Tr sub.exclude.note}"
                          Classes="muted" TextWrapping="Wrap" />
             </StackPanel>
 
             <StackPanel Spacing="2">
-              <TextBlock Text="更新间隔（分钟，0 = 只在手动时刷新）" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr sub.field.interval}" Classes="field-label" />
               <TextBox x:Name="EditorInterval" Classes="input" Watermark="360"
                        AutomationProperties.AutomationId="sub-interval" />
             </StackPanel>
 
-            <CheckBox x:Name="EditorEnabled" Content="启用这条订阅"
+            <CheckBox x:Name="EditorEnabled" Content="{i18n:Tr sub.enabled}"
                       AutomationProperties.AutomationId="sub-enabled" />
-            <TextBlock Text="新建时默认启用，与 core 的新订阅默认一致；停用后不再自动刷新，也不进内核。"
+            <TextBlock Text="{i18n:Tr sub.enabled.note}"
                        Classes="muted" TextWrapping="Wrap" />
 
             <TextBlock x:Name="EditorError" Classes="field-error" TextWrapping="Wrap"
                        IsVisible="False" AutomationProperties.AutomationId="sub-error" />
 
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button Classes="ghost" Content="取消" Click="OnEditorCancel"
+              <Button Classes="ghost" Content="{i18n:Tr common.cancel}" Click="OnEditorCancel"
                       AutomationProperties.AutomationId="sub-cancel" />
-              <Button x:Name="EditorSubmit" Classes="primary" Content="保存"
+              <Button x:Name="EditorSubmit" Classes="primary" Content="{i18n:Tr common.save}"
                       Click="OnEditorSubmit" AutomationProperties.AutomationId="sub-save" />
             </StackPanel>
           </StackPanel>
@@ -182,13 +183,13 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock Text="删除订阅" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{i18n:Tr sub.delete.title}" FontSize="16" FontWeight="SemiBold" />
             <TextBlock x:Name="ConfirmText" Classes="muted" TextWrapping="Wrap" />
-            <TextBlock Text="这条订阅导入的节点会一起消失；无法撤回。"
+            <TextBlock Text="{i18n:Tr sub.confirm.body}"
                        Classes="field-error" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button Classes="ghost" Content="取消" Click="OnConfirmCancel" />
-              <Button x:Name="ConfirmDelete" Classes="danger" Content="删除" Click="OnConfirmDelete" />
+              <Button Classes="ghost" Content="{i18n:Tr common.cancel}" Click="OnConfirmCancel" />
+              <Button x:Name="ConfirmDelete" Classes="danger" Content="{i18n:Tr common.delete}" Click="OnConfirmDelete" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>

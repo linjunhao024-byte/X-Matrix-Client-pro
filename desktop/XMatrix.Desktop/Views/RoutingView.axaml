@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="using:XMatrix.Desktop.Services"
              xmlns:models="using:XMatrix.Desktop.Models"
              x:Class="XMatrix.Desktop.Views.RoutingView">
 
@@ -12,15 +13,15 @@
            pushing a control past the edge. -->
       <StackPanel Spacing="8">
         <WrapPanel Orientation="Horizontal">
-          <Button x:Name="CreateButton" Classes="primary" Content="新建规则"
+          <Button x:Name="CreateButton" Classes="primary" Content="{i18n:Tr routing.toolbar.new}"
                   Margin="0,0,8,8" Click="OnCreateOpen" />
-          <Button x:Name="RefreshButton" Classes="btn" Content="刷新"
+          <Button x:Name="RefreshButton" Classes="btn" Content="{i18n:Tr common.refresh}"
                   Margin="0,0,0,8" Click="OnRefresh" />
         </WrapPanel>
         <WrapPanel Orientation="Horizontal">
           <TextBox x:Name="TestBox" Classes="input" Width="190"
                    Watermark="a.example.com" Margin="0,0,8,8" />
-          <Button x:Name="TestButton" Classes="btn" Content="测试域名"
+          <Button x:Name="TestButton" Classes="btn" Content="{i18n:Tr routing.testDomain}"
                   Margin="0,0,0,8" Click="OnTest" />
         </WrapPanel>
         <TextBlock x:Name="SummaryText" Classes="muted" TextWrapping="Wrap" />
@@ -59,22 +60,22 @@
                   <WrapPanel Orientation="Horizontal">
                     <Border Classes="badge accent" IsVisible="{Binding Action.IsProxy}"
                             Margin="0,0,6,0">
-                      <TextBlock Text="代理" />
+                      <TextBlock Text="{i18n:Tr action.proxy}" />
                     </Border>
                     <Border Classes="badge success" IsVisible="{Binding Action.IsDirect}"
                             Margin="0,0,6,0">
-                      <TextBlock Text="直连" />
+                      <TextBlock Text="{i18n:Tr action.direct}" />
                     </Border>
                     <Border Classes="badge danger" IsVisible="{Binding Action.IsBlock}"
                             Margin="0,0,6,0">
-                      <TextBlock Text="拦截" />
+                      <TextBlock Text="{i18n:Tr action.block}" />
                     </Border>
                     <Border Classes="badge" IsVisible="{Binding Action.IsGroup}"
                             Margin="0,0,6,0">
                       <TextBlock Text="{Binding ActionText}" TextWrapping="Wrap" />
                     </Border>
                     <Border Classes="badge warning" IsVisible="{Binding DisabledBadgeVisible}">
-                      <TextBlock Text="已停用" />
+                      <TextBlock Text="{i18n:Tr common.disabled}" />
                     </Border>
                   </WrapPanel>
 
@@ -84,18 +85,18 @@
                             Margin="0,0,6,6" Click="OnToggle" />
                     <!-- At either end the arrow is disabled instead of failing
                          after the click. -->
-                    <Button Classes="btn sm" Content="上移"
+                    <Button Classes="btn sm" Content="{i18n:Tr nodes.moveUp}"
                             AutomationProperties.AutomationId="{Binding MoveUpAutomationId}"
                             IsEnabled="{Binding CanMoveUp}" Margin="0,0,6,6"
                             Click="OnMoveUp" />
-                    <Button Classes="btn sm" Content="下移"
+                    <Button Classes="btn sm" Content="{i18n:Tr nodes.moveDown}"
                             AutomationProperties.AutomationId="{Binding MoveDownAutomationId}"
                             IsEnabled="{Binding CanMoveDown}" Margin="0,0,6,6"
                             Click="OnMoveDown" />
-                    <Button Classes="btn sm" Content="编辑"
+                    <Button Classes="btn sm" Content="{i18n:Tr common.edit}"
                             AutomationProperties.AutomationId="{Binding EditAutomationId}"
                             Margin="0,0,6,6" Click="OnEdit" />
-                    <Button Classes="danger sm" Content="删除"
+                    <Button Classes="danger sm" Content="{i18n:Tr common.delete}"
                             AutomationProperties.AutomationId="{Binding DeleteAutomationId}"
                             Margin="0,0,0,6" Click="OnDelete" />
                   </WrapPanel>
@@ -107,8 +108,8 @@
         </ListBox>
 
         <StackPanel x:Name="EmptyState" Classes="empty-state" IsVisible="False">
-          <TextBlock Text="还没有分流规则" Classes="card-title" HorizontalAlignment="Center" />
-          <TextBlock Text="新建一条，比如「域名后缀 example.com → 直连」。"
+          <TextBlock Text="{i18n:Tr routing.blank.title}" Classes="card-title" HorizontalAlignment="Center" />
+          <TextBlock Text="{i18n:Tr routing.blank.body}"
                      Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
         </StackPanel>
       </Grid>
@@ -124,18 +125,18 @@
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
 
-            <TextBlock x:Name="FormTitle" Text="新建规则" FontSize="16"
+            <TextBlock x:Name="FormTitle" Text="{i18n:Tr routing.toolbar.new}" FontSize="16"
                        FontWeight="SemiBold" />
-            <TextBlock Text="规则按列表顺序从上往下匹配，第一条命中的决定出口。"
+            <TextBlock Text="{i18n:Tr routing.flowHint}"
                        Classes="muted" TextWrapping="Wrap" />
 
             <StackPanel>
-              <TextBlock Text="规则名" Classes="field-label" />
-              <TextBox x:Name="FormName" Classes="input" Watermark="例如 公司内网直连" />
+              <TextBlock Text="{i18n:Tr routing.field.name}" Classes="field-label" />
+              <TextBox x:Name="FormName" Classes="input" Watermark="{i18n:Tr routing.nameWatermark}" />
             </StackPanel>
 
             <StackPanel>
-              <TextBlock Text="条件类型" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr routing.field.kind}" Classes="field-label" />
               <ComboBox x:Name="FormKind" Classes="input" HorizontalAlignment="Stretch">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="models:MatcherKind">
@@ -146,13 +147,13 @@
             </StackPanel>
 
             <StackPanel>
-              <TextBlock Text="条件值" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr routing.field.value}" Classes="field-label" />
               <Grid ColumnDefinitions="*,Auto">
                 <TextBox x:Name="FormValue" Classes="input" Watermark="example.com" />
                 <!-- Only a process matcher can be filled from the process table;
                      the button is hidden for the other nine kinds. -->
                 <Button x:Name="PickProcessButton" Grid.Column="1" Classes="btn"
-                        Content="选择进程"
+                        Content="{i18n:Tr process.pick}"
                         AutomationProperties.AutomationId="rule-pick-process"
                         Margin="8,0,0,0" Click="OnPickProcess" IsVisible="False" />
               </Grid>
@@ -161,13 +162,13 @@
             </StackPanel>
 
             <StackPanel>
-              <TextBlock Text="动作" Classes="field-label" />
+              <TextBlock Text="{i18n:Tr routing.col.action}" Classes="field-label" />
               <Border Classes="seg" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal">
-                  <Button x:Name="SegProxy" Content="代理" Click="OnActionPick" />
-                  <Button x:Name="SegDirect" Content="直连" Click="OnActionPick" />
-                  <Button x:Name="SegBlock" Content="拦截" Click="OnActionPick" />
-                  <Button x:Name="SegGroup" Content="策略组" Click="OnActionPick"
+                  <Button x:Name="SegProxy" Content="{i18n:Tr action.proxy}" Click="OnActionPick" />
+                  <Button x:Name="SegDirect" Content="{i18n:Tr action.direct}" Click="OnActionPick" />
+                  <Button x:Name="SegBlock" Content="{i18n:Tr action.block}" Click="OnActionPick" />
+                  <Button x:Name="SegGroup" Content="{i18n:Tr about.caps.groups}" Click="OnActionPick"
                           AutomationProperties.AutomationId="rule-action-group" />
                 </StackPanel>
               </Border>
@@ -189,8 +190,8 @@
             <TextBlock x:Name="FormError" Classes="field-error" IsVisible="False" />
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-              <Button Classes="btn" Content="取消" Click="OnFormCancel" />
-              <Button x:Name="FormSubmit" Classes="primary" Content="保存" Click="OnFormSubmit" />
+              <Button Classes="btn" Content="{i18n:Tr common.cancel}" Click="OnFormCancel" />
+              <Button x:Name="FormSubmit" Classes="primary" Content="{i18n:Tr common.save}" Click="OnFormSubmit" />
             </StackPanel>
 
           </StackPanel>
@@ -207,17 +208,17 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Classes="form">
-            <TextBlock Text="选择进程" FontSize="16" FontWeight="SemiBold" />
-            <TextBlock Text="按进程分流在 sing-box 上走 process_name 字段；Xray 的 process 匹配取决于内核版本与平台，本项目没在真机上验过。"
+            <TextBlock Text="{i18n:Tr process.pick}" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{i18n:Tr routing.processNote}"
                        Classes="muted" TextWrapping="Wrap" />
 
             <TextBox x:Name="ProcessFilter" Classes="input"
                      AutomationProperties.AutomationId="process-filter"
-                     Watermark="按名字过滤，例如 chrome.exe"
+                     Watermark="{i18n:Tr process.search}"
                      TextChanged="OnProcessFilterChanged" />
             <TextBlock x:Name="ProcessCount" Classes="muted" TextWrapping="Wrap" />
             <TextBlock x:Name="ProcessLoading" Classes="muted"
-                       Text="正在读进程列表…" IsVisible="False" />
+                       Text="{i18n:Tr process.loading}" IsVisible="False" />
             <Border x:Name="ProcessErrorBar" Classes="notice error" IsVisible="False">
               <TextBlock x:Name="ProcessErrorText" TextWrapping="Wrap" />
             </Border>
@@ -238,7 +239,7 @@
             </ListBox>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button Classes="btn" Content="取消"
+              <Button Classes="btn" Content="{i18n:Tr common.cancel}"
                       AutomationProperties.AutomationId="process-cancel"
                       Click="OnProcessCancel" />
             </StackPanel>
@@ -253,11 +254,11 @@
       <Border x:Name="ConfirmCard" Classes="dialog" MaxWidth="420" Margin="16"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Classes="form">
-          <TextBlock Text="删除这条规则？" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="{i18n:Tr routing.confirm.title}" FontSize="16" FontWeight="SemiBold" />
           <TextBlock x:Name="ConfirmText" Classes="muted" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Classes="btn" Content="取消" Click="OnConfirmCancel" />
-            <Button x:Name="ConfirmDelete" Classes="danger" Content="删除"
+            <Button Classes="btn" Content="{i18n:Tr common.cancel}" Click="OnConfirmCancel" />
+            <Button x:Name="ConfirmDelete" Classes="danger" Content="{i18n:Tr common.delete}"
                     Click="OnConfirmDelete" />
           </StackPanel>
         </StackPanel>

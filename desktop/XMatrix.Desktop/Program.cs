@@ -60,7 +60,7 @@ internal static class Program
             catch (Exception error)
             {
                 MainWindow.Log($"启动：拉起 core 时抛异常：{error.GetType().Name}: {error.Message}");
-                core = new CoreStartResult { Message = $"core 起不来：{error.Message}（日志：{CoreProcess.LogPath}）" };
+                core = new CoreStartResult { Message = Loc.F("core.err.failedWithLog", error.Message, CoreProcess.LogPath) };
             }
 
             if (core.Endpoint is { } endpoint)

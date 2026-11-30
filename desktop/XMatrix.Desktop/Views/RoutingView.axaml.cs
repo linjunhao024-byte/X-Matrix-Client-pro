@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using XMatrix.Desktop.Models;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Views;
 
@@ -117,13 +118,13 @@ public partial class RoutingView : UserControl
 
         if (!connected)
         {
-            SummaryText.Text = "core 未连接，读不到分流规则。";
+            SummaryText.Text = Loc.T("routing.error.coreDown");
             return;
         }
         int enabled = rules.Count(rule => rule.Enabled);
         SummaryText.Text = rules.Count == 0
-            ? "0 条规则"
-            : $"{rules.Count} 条规则 · {enabled} 条启用";
+            ? Loc.T("routing.count.zero")
+            : Loc.F("routing.count.summary", rules.Count, enabled);
     }
 
     /// <summary>
@@ -212,7 +213,7 @@ public partial class RoutingView : UserControl
         string domain = (TestBox.Text ?? string.Empty).Trim();
         if (domain.Length == 0)
         {
-            ShowNotice("先填一个域名，例如 a.example.com。", true);
+            ShowNotice(Loc.T("routing.test.needDomain"), true);
             return;
         }
         TestRequested?.Invoke(this, domain);
@@ -221,8 +222,8 @@ public partial class RoutingView : UserControl
     private void OnCreateOpen(object? sender, RoutedEventArgs e)
     {
         _editing = null;
-        FormTitle.Text = "新建规则";
-        FormSubmit.Content = "保存";
+        FormTitle.Text = Loc.T("routing.toolbar.new");
+        FormSubmit.Content = Loc.T("common.save");
         FormName.Text = string.Empty;
         FormKind.SelectedIndex = 0;
         FormValue.Text = string.Empty;
@@ -244,7 +245,7 @@ public partial class RoutingView : UserControl
         }
         var rule = row.Rule;
         _editing = rule;
-        FormTitle.Text = $"编辑「{rule.Name}」";
+        FormTitle.Text = Loc.F("groups.titleEdit", rule.Name);
         FormName.Text = rule.Name;
         FormKind.SelectedItem = RoutingMatchers.Find(rule.Matcher.Kind);
         FormValue.Text = rule.Matcher.ValueText;
@@ -267,13 +268,11 @@ public partial class RoutingView : UserControl
     {
         if (sender is Button { Content: string label })
         {
-            SetAction(label switch
-            {
-                "直连" => "direct",
-                "拦截" => "block",
-                "策略组" => "group",
-                _ => "proxy",
-            });
+            var kind = label == Loc.T("action.direct") ? "direct"
+                : label == Loc.T("action.block") ? "block"
+                : label == Loc.T("about.caps.groups") ? "group"
+                : "proxy";
+            SetAction(kind);
             PrepareGroupChoices((FormGroup.SelectedItem as GroupOption)?.Id);
         }
     }
@@ -316,14 +315,14 @@ public partial class RoutingView : UserControl
     {
         if (!_groupsKnown)
         {
-            FormGroupHint.Text = _groupsError ?? "这次没读到策略组列表。";
+            FormGroupHint.Text = _groupsError ?? Loc.T("ruleEditor.groupUnreadShort");
             SetGroupHintError(true);
             FormGroupHint.IsVisible = true;
             return;
         }
         if (_groups.Count == 0 && _groupOptions.Count == 0)
         {
-            FormGroupHint.Text = "还没有策略组，先去『策略组』页建一个";
+            FormGroupHint.Text = Loc.T("ruleEditor.groupNone");
             SetGroupHintError(false);
             FormGroupHint.IsVisible = true;
             return;
@@ -335,8 +334,8 @@ public partial class RoutingView : UserControl
         }
         SetGroupHintError(false);
         FormGroupHint.Text = FormGroup.SelectedItem is GroupOption option
-            ? $"走策略组「{option.Name}」"
-            : "先在上面选一个策略组。";
+            ? Loc.F("routing.rule.viaGroup", option.Name)
+            : Loc.T("ruleEditor.groupNoPick");
         FormGroupHint.IsVisible = true;
     }
 
@@ -364,23 +363,23 @@ public partial class RoutingView : UserControl
         string value = (FormValue.Text ?? string.Empty).Trim();
         if (name.Length == 0)
         {
-            ShowFormError("规则名不能为空。");
+            ShowFormError(Loc.T("routing.validation.name"));
             return;
         }
         if (value.Length == 0)
         {
-            ShowFormError("条件值不能为空。");
+            ShowFormError(Loc.T("routing.validation.value"));
             return;
         }
         if (FormKind.SelectedItem is not MatcherKind kind)
         {
-            ShowFormError("先选一个条件类型。");
+            ShowFormError(Loc.T("routing.validation.kind"));
             return;
         }
         if (kind.Kind == "port"
             && (!int.TryParse(value, out int port) || port <= 0 || port > 65535))
         {
-            ShowFormError("端口要填 1-65535 的数字。");
+            ShowFormError(Loc.T("routing.validation.port"));
             return;
         }
         GroupOption? group = null;
@@ -389,7 +388,7 @@ public partial class RoutingView : UserControl
             group = FormGroup.SelectedItem as GroupOption;
             if (group is null)
             {
-                ShowFormError("先选一个策略组。");
+                ShowFormError(Loc.T("routing.validation.group"));
                 return;
             }
         }
@@ -431,7 +430,7 @@ public partial class RoutingView : UserControl
         ProcessEmpty.IsVisible = false;
         ProcessList.IsVisible = false;
         ProcessList.ItemsSource = null;
-        ProcessLoading.Text = "正在读进程列表…";
+        ProcessLoading.Text = Loc.T("process.loading");
         ProcessLoading.IsVisible = true;
         PickerLayer.IsVisible = true;
         SizeDialogs();
@@ -468,13 +467,13 @@ public partial class RoutingView : UserControl
         ProcessList.IsVisible = result.Rows.Count > 0;
         ProcessEmpty.IsVisible = result.Rows.Count == 0;
         ProcessEmpty.Text = _processes.Count == 0
-            ? "core 这次没有返回任何进程"
-            : "没有匹配的进程";
+            ? Loc.T("process.none")
+            : Loc.T("process.empty");
         ProcessCount.Text = _processes.Count == 0
             ? string.Empty
             : result.Total > RoutingProcesses.MaxRows
-                ? $"匹配 {result.Total} 个，只显示前 {RoutingProcesses.MaxRows} 个，输入更多字收窄"
-                : $"匹配 {result.Total} 个进程";
+                ? Loc.F("process.matchedTruncated", result.Total, RoutingProcesses.MaxRows)
+                : Loc.F("process.matched", result.Total);
     }
 
     private void OnProcessFilterChanged(object? sender, TextChangedEventArgs e)
@@ -512,9 +511,9 @@ public partial class RoutingView : UserControl
         }
     }
 
-    private void OnMoveUp(object? sender, RoutedEventArgs e) => Move(sender, -1, "上");
+    private void OnMoveUp(object? sender, RoutedEventArgs e) => Move(sender, -1, Loc.T("routing.move.up"));
 
-    private void OnMoveDown(object? sender, RoutedEventArgs e) => Move(sender, 1, "下");
+    private void OnMoveDown(object? sender, RoutedEventArgs e) => Move(sender, 1, Loc.T("routing.move.down"));
 
     private void Move(object? sender, int delta, string direction)
     {
@@ -526,7 +525,7 @@ public partial class RoutingView : UserControl
         {
             // The arrows are disabled at either end, so this is only reachable
             // if the table changed under the click. Say it instead of nothing.
-            ShowNotice($"「{row.Name}」已经是最{direction}一条了。", true);
+            ShowNotice(Loc.F("routing.move.edge", row.Name, direction), true);
             return;
         }
         MoveRequested?.Invoke(this, (row.Id, delta));

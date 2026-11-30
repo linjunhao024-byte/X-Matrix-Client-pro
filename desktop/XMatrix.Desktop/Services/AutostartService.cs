@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using XMatrix.Desktop.Services;
 
 namespace XMatrix.Desktop.Services;
 
@@ -55,7 +56,7 @@ internal static class AutostartService
         error = string.Empty;
         if (!OperatingSystem.IsWindows())
         {
-            error = "非 Windows 系统，未写注册表。";
+            error = Loc.T("settings.autostart.notWindows");
             return false;
         }
 
@@ -64,7 +65,7 @@ internal static class AutostartService
             using RegistryKey? key = Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);
             if (key is null)
             {
-                error = $@"打不开 HKCU\{RunKeyPath}。";
+                error = Loc.F("settings.autostart.openFailed", RunKeyPath);
                 return false;
             }
 
@@ -73,7 +74,7 @@ internal static class AutostartService
                 string? executable = CurrentExecutablePath;
                 if (string.IsNullOrWhiteSpace(executable))
                 {
-                    error = "读不到当前 exe 路径，无法写开机自启。";
+                    error = Loc.T("settings.autostart.noExePath");
                     return false;
                 }
 
@@ -82,7 +83,7 @@ internal static class AutostartService
                 // logon. Refuse instead of writing a value that cannot work.
                 if (string.Equals(Path.GetFileName(executable), "dotnet.exe", StringComparison.OrdinalIgnoreCase))
                 {
-                    error = "当前由 dotnet.exe 托管运行（开发启动），未写注册表；请用发布后的 XMatrix.Desktop.exe 保存。";
+                    error = Loc.T("settings.autostart.devRun");
                     return false;
                 }
 
@@ -101,7 +102,7 @@ internal static class AutostartService
                 or IOException
                 or ObjectDisposedException)
         {
-            error = $@"写 HKCU\{RunKeyPath}\{ValueName} 失败：{failure.GetType().Name}: {failure.Message}";
+            error = Loc.F("settings.autostart.writeFailed", RunKeyPath, ValueName, failure.GetType().Name, failure.Message);
             return false;
         }
     }
