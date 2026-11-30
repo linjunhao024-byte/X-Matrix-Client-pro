@@ -907,6 +907,7 @@ mod tests {
     fn build_context(with_node: bool) -> CoreContext {
         let dir = temp_dir("routes");
         let state = AppState::load(Store::new(dir.join("store.json")));
+        freed_ports(&state);
         if with_node {
             state
                 .nodes
@@ -933,6 +934,7 @@ mod tests {
     fn harness_context() -> CoreContext {
         let seed = crate::engine::runtime::tests::harness(true, false);
         let state = AppState::load(Store::new(seed.dir.join("store.json")));
+        freed_ports(&state);
         state.nodes.write().push(crate::engine::runtime::tests::node());
         // Default ports belong to a real user's session; the fake runtime never
         // binds them, but `ensure_free` still refuses a port that is taken.
@@ -948,6 +950,17 @@ mod tests {
         ));
         let traffic = Arc::new(crate::engine::TrafficLog::new(seed.dir.join("traffic.jsonl")));
         CoreContext::new(state, Arc::clone(&seed.runtime), proxy, traffic)
+    }
+
+    /// Tests must not depend on which ports happen to be free on the machine
+    /// running them: the shipped defaults (2077 / 1024 / 7777) can be taken by
+    /// anything else. Every context builder pins them to freshly bound ports.
+    fn freed_ports(state: &crate::state::AppState) {
+        let mut settings = state.settings.write();
+        settings.mixed_port = free_port();
+        settings.http_port = 0;
+        settings.socks_port = 0;
+        settings.api_port = free_port();
     }
 
     fn free_port() -> u16 {

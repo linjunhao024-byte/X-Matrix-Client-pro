@@ -346,9 +346,9 @@ core 的 `ProxyGroup::validate()` 有三条硬约束，壳在提交前就该拦�
 
 | 分组 | 控件 | core 字段 | serde 默认 |
 | --- | --- | --- | --- |
-| 端口与监听 | 混合端口 | `mixed_port` (u16) | 7890 |
+| 端口与监听 | 混合端口 | `mixed_port` (u16) | 2077 |
 | | HTTP 端口 | `http_port` (u16，0=跟随混合) | 0 |
-| | SOCKS 端口 | `socks_port` (u16，0=跟随混合) | 0 |
+| | SOCKS 端口 | `socks_port` (u16，0=跟随混合) | 7777 |
 | | API 端口 | `api_port` (u16) | 9090 |
 | | 允许局域网连接 | `allow_lan` | false |
 | 系统代理 | 接管 Windows 系统代理 | `system_proxy` | false |

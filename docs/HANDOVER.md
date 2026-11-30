@@ -822,6 +822,14 @@ scp -i /c/Users/83611/.ssh/id_ed25519_cpc 本地文件 Administrator@100.115.220
 - 真机 12 条判据全过（§93）：四条注册、消息钩子、启停 0.2–0.7 s、显隐与前置、模式 `rule→global` 且 PID 变、测速 `delay_ms=30`、坏组合键隔离、`/shutdown` 干净、`ProxyEnable=0`。
 - 未验：真键盘（`PostMessage` 绕过键盘驱动与注册匹配）、1409 被占用时的页面提示、两条热键同值时 core 拒绝后壳的显示。
 
+### §0.51 默认端口改成 2077 / 7777 / 9090（2026-11-30）
+
+- 用户要求 2077 / 1024 / 7777；真机发现测试机 1024 属于 `services.exe`，用户确认 API 保留 **9090**。
+- `src-tauri/src/domain/settings.rs` 默认：混合 **2077**、HTTP **0**（跟随混合）、SOCKS **7777**、API **9090**；三条碰撞用例与默认断言同步。
+- `src-tauri/src/core/endpoints.rs` 新增 `freed_ports(&state)`，测试不再依赖机器上恰好空闲的端口（本机 7777 被占用曾让三条测试假红）。
+- 真机 `p-defaults.sh ports3`：默认值、`/status` 四端口、2077/7777 监听、`ProxyServer=127.0.0.1:2077`、配置含 2077/7777 不含 1024、停后 `ProxyEnable=0`、`/shutdown` 全过；core 10,999,808 B md5 `6bb3f0de7d6a9224db6f0494b53228e2`，`cargo test --lib` 669。
+- 详见 `docs/ACCEPTANCE.md` §95 与 `docs/ISSUES.md` I-15。
+
 ### §0.50 P4 切片 9：内核更新与服务模式（2026-11-30）
 
 - 新增 `desktop/XMatrix.Desktop/Models/KernelModels.cs`（95 行，字段对齐 core 的 `KernelRelease`/`KernelUpdate`/`ServiceState`）、`Services/KernelFormat.cs`（147 行纯函数：字节数/体积/版本比较/sha 截断）、`XMatrix.Desktop.Tests/KernelFormatTests.cs`（18 项）。

@@ -162,3 +162,10 @@
 - **修法**：`SyncNodeStatusAsync()` 末尾补 `ApplyStatusText()`（一处收口，删除与保存同时修好）；`StatusText` 加 `AutomationProperties.AutomationId="status-line"` 作自动化入口（本版 Avalonia 枚举不到，见 §88 坑 1）。
 - **复核（§88）**：真机 `j2-accept.sh i15 j2`，勾两行 → `删除勾选（2）` → `已删除 2 个节点。` → `s5 status after delete: 内核：未运行 · 系统代理：已关闭`；收尾 `HKCU ProxyEnable=0x0`。
 - **状态**：`已修并复核`
+
+## I-15 测试机上 1024 端口被 Windows 的 `services.exe` 占着（2026-11-30，§95）
+
+- **现象**：把默认 API 端口改成 1024 后，产品起内核被自己的端口预检拒掉，报「API 端口 1024 已被占用…」。
+- **原因**：`Get-NetTCPConnection -State Listen -LocalPort 1024` 的 `OwningProcess=736`，进程名 `services` —— Windows 自己持有，不是别的代理客户端。
+- **处置**：用户确认后 API 端口默认回到 9090；混合 2077、SOCKS 7777 保持不变（§95）。
+- **今后**：真机脚本不要假设 1024 可用；测「端口被占用」分支时本来就该用这种真实占用，别自己造。

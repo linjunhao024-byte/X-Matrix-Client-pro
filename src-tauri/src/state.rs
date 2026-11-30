@@ -359,7 +359,7 @@ mod tests {
 
         let state = AppState::load(Store::new(&path));
         assert!(state.nodes.read().is_empty());
-        assert_eq!(state.settings.read().mixed_port, 7890);
+        assert_eq!(state.settings.read().mixed_port, 2077);
         std::fs::remove_dir_all(&dir).ok();
     }
 

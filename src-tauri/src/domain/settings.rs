@@ -406,9 +406,9 @@ pub enum Language {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            mixed_port: 7890,
+            mixed_port: 2077,
             http_port: 0,
-            socks_port: 0,
+            socks_port: 7777,
             api_port: 9090,
             allow_lan: false,
             mode: ProxyMode::Rule,
@@ -693,7 +693,7 @@ mod tests {
 
     #[test]
     fn rejects_port_collision() {
-        let s = Settings { api_port: 7890, ..Default::default() };
+        let s = Settings { api_port: 2077, ..Default::default() };
         assert!(s.validate().is_err());
     }
 
@@ -965,7 +965,7 @@ mod tests {
         assert!(socks_is_api.validate().is_err());
 
         // Landing on the mixed port is the same as not splitting, not a clash.
-        let http_is_mixed = Settings { http_port: 7890, ..Default::default() };
+        let http_is_mixed = Settings { http_port: 2077, ..Default::default() };
         assert!(http_is_mixed.validate().is_ok());
     }
 

@@ -3817,3 +3817,51 @@ Avalonia 壳只跟 `x-matrix.exe --serve` 说话，而「启动自动连接、�
 ### 一句实话
 
 内核更新这条链**没有在真机上下载过 17 MB 的真实包**（云电脑到 GitHub 大约 5.5 KB/s，跑完要 50 分钟），所以「下载 → 校验 → 替换 → 旧文件留成 `.old` → 重启内核」这一段只有 §53 在 Tauri 版用镜像源验过，Avalonia 壳这一侧验到的是「查到上游 / 自定义路径被拒 / 文件未被改动」。非管理员被拒也验不了（云电脑 `EnableLUA=0`，任何进程都是管理员）。服务安装与卸载是本轮真跑过的，SCM 状态、`engines_dir`、卸载后 1060 都对得上。
+
+## §95 默认端口改到 2077 / 7777 / 9090（2026-11-30）
+
+用户要求把默认监听端口换成 2077 / 1024 / 7777。照做之后真机第一轮就撞上一件不能假装没看见的事：**测试机上 1024 被 Windows 自己的 `services.exe` 占着**，于是产品的端口预检如实拒绝启动内核。我把选择题交回用户，他选了「保留 9090 当 API」。最终默认值：
+
+| 项 | 端口 | 说明 |
+| --- | --- | --- |
+| 混合（HTTP + SOCKS 同端口） | **2077** | 系统代理指向它 |
+| HTTP | **0** | 0 = 跟随混合端口（沿用既有语义，不另开一个监听） |
+| SOCKS | **7777** | 单独给只认 SOCKS 的程序用 |
+| API（Clash 控制口） | **9090** | 1024 在测试机上被 `services.exe` 占着，用户确认回用 9090 |
+
+### 验法
+
+1. `src-tauri/src/domain/settings.rs` 的 `Default` 改成上表，`settings.rs` 的默认断言、三条碰撞用例（`http_is_api` / `socks_is_api` / `http_is_mixed`）一同更新。
+2. `cargo test --lib`：先因为本机 7777 正被占用红了三条测试 —— 改成 `src/core/endpoints.rs` 的 `freed_ports(&state)`（`mixed_port=free_port()`、`api_port=free_port()`、`http/socks=0`），**测试不再依赖机器上恰好空闲的端口**。
+3. `cargo build --release` → `x-matrix.exe` 10,999,808 B md5 `6bb3f0de7d6a9224db6f0494b53228e2`。
+4. 真机（`D:/tmp/shots/p-defaults.sh ports3`）：推 core 到 `C:\t6`，只留 `engines\`、**不放 store**（让产品自己造默认文档），`schtasks /it` 起 `x-matrix.exe --serve`，驱动读 `settings/get_settings` → `save_settings`（只把 `system_proxy` 改真、`last_node_id` 指向种子节点）→ `engine/engine_start` → 读 `/status`、监听表、注册表、生成的 `configs/xray.json` → `engine/engine_stop` → `/shutdown`。
+
+### 判据（全部来自 `del/p-ports3.txt`）
+
+| # | 判据 | 实测 | 结论 |
+| --- | --- | --- | --- |
+| 1 | 空 store 的默认值是 2077 / 0 / 7777 / 9090 | `s3 defaults: mixed=2077 http=0 socks=7777 api=9090` | ✅ |
+| 2 | 起内核后 `/status` 报四个端口 | `k1 … mixed_port=2077 http_port=2077 socks_port=7777 api_port=9090` | ✅ |
+| 3 | 2077 与 7777 真的在监听 | `k3 listen 2077=1 7777=1` | ✅ |
+| 4 | 系统代理指向混合端口 | `k5 ProxyServer REG_SZ 127.0.0.1:2077`、`k4 ProxyEnable=1` | ✅ |
+| 5 | 生成的配置里有 2077 与 7777、**没有** 1024 | `k6 cfg has 7777: True has 2077: True has 1024: False` | ✅ |
+| 6 | 停内核后系统代理被还原 | `x2 ProxyEnable REG_DWORD 0x0` | ✅ |
+| 7 | `/shutdown` 干净退出 | `x3 {"ok":true}` | ✅ |
+| 8 | 端口预检对占用端口说人话 | core 原话模板 `net/ports.rs:47`「{what} {port} 已被占用：可能是另一个代理客户端还在跑。先关掉它，或在设置里换一个端口」—— 1024 那轮实测触发 | ✅ |
+
+### 设计理由
+
+- **HTTP 仍然是 0**：产品一直把「混合端口」当成默认入口（系统代理只指它），单开 HTTP 是给「要喂给别人」的场景用的（§49），默认不占一个多余端口。
+- **API 端口不参与系统代理**：它只是 Clash 兼容控制口（策略组切换、连接表），用户日常不会去连它，所以撞车时的报错要能直接指到设置页。
+- **测试用 `free_port()` 而不是写死端口**：写死端口会让单测依赖「这台机器现在恰好没占这个端口」，本机 7777 被占用一次就把三条测试变成假红。产品行为由真机验，单测只验逻辑。
+
+### 坑
+
+1. **1024 在测试机上属于 `services.exe`**：`Get-NetTCPConnection -State Listen -LocalPort 1024` 报 `OwningProcess=736`、进程名 `services`。这是 Windows 自己长期持有的口，不是我们或别的代理客户端。用户确认后 API 回到 9090。
+2. **`netstat | findstr :1024` 在 cmd 里会被竖线吃掉**（报 netstat 用法），要么写 `.ps1` 用 `Get-NetTCPConnection`，要么 `^|` 转义。
+3. **种子节点的 serde tag 要大写**：`{"kind":"Vless",…}`、`{"kind":"Reality",…}`，因为 `domain::node` 的 tagged enum 没有 `rename_all`；写成小写会让整个 `upsert_node` 400。
+4. **`engine_start` 的 500 可能完全没正文**：`Invoke-WebRequest` 在 PowerShell 5.1 拿不到 4xx/5xx 的 body，我这轮先看到 `ERR …(500)… body=`，靠再跑一次把预检原话读出来；驱动里已改成从 `Exception.Response` 的 stream 里读。
+
+### 一句实话
+
+只验了「默认值 + 起停」这一条路：**没有**验「运行中改端口要不要重启」「单开 HTTP 端口（http_port>0）」以及「端口被占用时界面把原话显示出来」——前两条是产品既有行为（§49 验过 Tauri 版），第三条这次是 core 侧证据，壳侧提示留到后面的切片一起看。

@@ -36,6 +36,8 @@ https_proxy=http://127.0.0.1:10808 git push origin main
 
 改 Rust 的 `#[tauri::command]` 签名后必须 `npm run gen:contract`；新增 i18n 键必须走 `scripts/i18n-pairs.json` + `python scripts/gen_i18n.py`（三份字典会一起生成）。
 
+- **端口默认值 ✅ 2026-11-30（§95）**：混合 2077、SOCKS 7777、API 9090（1024 在测试机上属于 `services.exe`，用户确认回 9090）；`freed_ports()` 让单测不再依赖机器空闲端口。
+
 ## 3. 下一个任务：P1（把 98 条 IPC 映射成 core 路由）
 
 2026-11-28 用户改主意：**按 Clash 的 UI 质感、用原生框架重写**，选定 Avalonia + Rust sidecar。路线与判据在 `docs/REWRITE-PLAN.md`，P0 已完成（§66）。
